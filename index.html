@@ -3,52 +3,368 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f4f7f5" />
+  <meta name="theme-color" id="themeColorMeta" content="#f4f7f5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css" />
   <title>Smart Week Planner</title>
 </head>
 <body>
   <div class="app-shell">
+    <!-- Top Header -->
     <header class="topbar">
       <div class="brand-lockup">
         <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div><p class="eyebrow">YOUR WEEK, IN FOCUS</p><h1>Smart Week Planner</h1></div>
+        <div>
+          <div class="brand-title-row">
+            <h1>Smart Week Planner</h1>
+            <span class="greeting-inline" id="liveGreeting">Loading…</span>
+          </div>
+          <p class="eyebrow">YOUR WEEK, IN FOCUS</p>
+        </div>
       </div>
-      <div class="top-actions"><button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode">☼</button><button class="avatar" aria-label="Open profile">AM</button></div>
+
+      <div class="top-actions">
+        <button class="btn-pill" id="todayBtn" title="Jump to Today (T)">Today</button>
+        <div class="view-toggle" role="tablist" aria-label="Calendar view">
+          <button class="view-btn active" data-view="week" role="tab" aria-selected="true">Week</button>
+          <button class="view-btn" data-view="day" role="tab" aria-selected="false">Day</button>
+          <button class="view-btn" data-view="agenda" role="tab" aria-selected="false">Agenda</button>
+        </div>
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle theme">☾</button>
+        <button class="icon-btn" id="settingsBtn" aria-label="Open settings" title="Settings">⚙</button>
+        <button class="avatar-btn" id="avatarBtn" aria-label="Open profile and settings" title="Profile &amp; Settings">AM</button>
+      </div>
     </header>
 
     <main>
-      <section class="welcome-row">
-        <div><p class="eyebrow">MONDAY, NOVEMBER 30</p><h2>Good evening, Alex <span>✦</span></h2><p class="muted">A clear week starts with a clear plan.</p></div>
-        <button class="today-btn" id="todayBtn">Today</button>
+      <!-- Hero AI Command Bar (Above the Fold) -->
+      <section class="ai-command-card" aria-label="AI Quick Plan">
+        <div class="ai-input-row">
+          <div class="sparkle-badge" aria-hidden="true">✦</div>
+          <input
+            type="text"
+            id="aiCommandInput"
+            class="ai-input"
+            placeholder='Plan with a sentence… e.g. "Study chemistry Thu at 4pm for 90m"'
+            aria-label="Describe an event to plan"
+          />
+          <kbd class="kbd-hint" id="shortcutHint">⌘K</kbd>
+          <button class="primary-btn" id="aiReviewBtn">Review &amp; Add</button>
+        </div>
+
+        <div class="ai-chips-row">
+          <span class="ai-chips-label">Try:</span>
+          <button class="chip-btn" data-prompt="Study chemistry Thursday at 4pm for 90 minutes">Study chemistry Thu 4pm (90m)</button>
+          <button class="chip-btn" data-prompt="Gym every Monday and Wednesday at 6pm for 1 hour">Gym every Mon &amp; Wed 6pm</button>
+          <button class="chip-btn" data-prompt="Focus block Friday at 9:30am for 2 hours">Focus block Fri 9:30am</button>
+        </div>
+
+        <!-- Inline Editable AI Review Panel + Live Ghost Preview Controller -->
+        <div id="aiReviewPanel" class="ai-review-panel hidden" role="region" aria-label="AI event review">
+          <div class="ai-review-header">
+            <div class="ai-review-title">
+              <span>✦ Review &amp; tweak before adding</span>
+              <span class="status-pill" id="aiSourceBadge">Ready</span>
+            </div>
+            <span class="status-pill" id="ghostStatusBadge">Ghost preview live on grid</span>
+          </div>
+
+          <div id="aiClarificationBanner" class="clarification-banner hidden"></div>
+
+          <div class="review-grid">
+            <div class="field-group span-2">
+              <label class="field-label" for="revTitle">Title</label>
+              <input type="text" id="revTitle" class="field-control" placeholder="Event title" />
+            </div>
+
+            <div class="field-group span-2">
+              <span class="field-label">Days (tap to toggle)</span>
+              <div class="day-pill-picker" id="revDays" role="group" aria-label="Select days"></div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="revStart">Start Time</label>
+              <input type="time" id="revStart" class="field-control tabular" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="revDuration">Duration</label>
+              <select id="revDuration" class="field-control tabular">
+                <option value="30">30 min</option>
+                <option value="45">45 min</option>
+                <option value="60" selected>1 hour</option>
+                <option value="75">1h 15m</option>
+                <option value="90">1h 30m</option>
+                <option value="120">2 hours</option>
+                <option value="180">3 hours</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="revCategory">Category</label>
+              <select id="revCategory" class="field-control">
+                <option value="classes">Classes</option>
+                <option value="study">Study</option>
+                <option value="work">Work</option>
+                <option value="exercise">Exercise</option>
+                <option value="appointments">Appointments</option>
+                <option value="personal">Personal</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="revRepeat">Repeat</label>
+              <select id="revRepeat" class="field-control">
+                <option value="Once">Once</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Biweekly">Biweekly</option>
+                <option value="Weekdays">Weekdays</option>
+                <option value="Daily">Daily</option>
+              </select>
+            </div>
+
+            <div class="field-group span-2">
+              <label class="field-label" for="revLocation">Location (optional)</label>
+              <input type="text" id="revLocation" class="field-control" placeholder="e.g. Science Wing 110" />
+            </div>
+          </div>
+
+          <div class="ai-review-actions">
+            <button class="secondary-btn" id="revCancel">Cancel</button>
+            <button class="primary-btn" id="revConfirm">Add to schedule</button>
+          </div>
+        </div>
       </section>
 
-      <section class="week-toolbar" aria-label="Week navigation">
-        <button class="week-nav" id="prevWeek" aria-label="Previous week">‹</button>
-        <div class="week-label"><strong id="weekTitle">Nov 30 – Dec 6, 2026</strong><span id="weekCount">Week 49</span></div>
-        <button class="week-nav" id="nextWeek" aria-label="Next week">›</button>
-        <div class="view-toggle" role="tablist"><button class="view-btn active" data-view="week">Week</button><button class="view-btn" data-view="agenda">Agenda</button></div>
+      <!-- Week Navigation, Category Filters & Live Insights -->
+      <section class="controls-bar" aria-label="Schedule controls">
+        <div class="week-nav-group">
+          <button class="week-nav-btn" id="prevWeek" aria-label="Previous week" title="Previous week (←)">‹</button>
+          <div class="week-label">
+            <strong id="weekTitle">Nov 30 – Dec 6, 2026</strong>
+            <span id="weekCount">Week 49</span>
+          </div>
+          <button class="week-nav-btn" id="nextWeek" aria-label="Next week" title="Next week (→)">›</button>
+        </div>
+
+        <div class="filter-pills" id="categoryFilters" role="group" aria-label="Filter by category"></div>
+
+        <div class="insights-strip">
+          <div class="kpi-pill tabular">
+            <span class="kpi-muted">This week:</span>
+            <strong id="kpiSummary">0 events · 0h</strong>
+          </div>
+          <div class="kpi-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span class="kpi-muted">Next up:</span>
+            <strong id="kpiNextUp">All clear</strong>
+          </div>
+        </div>
       </section>
 
+      <!-- Mobile / Day-View 7-Day Interactive Strip -->
+      <section id="mobileDayStrip" class="day-strip" aria-label="Select day"></section>
+
+      <!-- Main Calendar & Agenda Views -->
       <section id="scheduleView" class="schedule-card" aria-label="Weekly schedule"></section>
       <section id="agendaView" class="agenda-view hidden" aria-label="Agenda"></section>
-
-      <section class="quick-add">
-        <div class="quick-add-copy"><div class="sparkle">✦</div><div><strong>Plan with a sentence</strong><p>Try “Study chemistry Thursday at 4pm for 90 minutes”</p></div></div>
-        <button class="primary-btn" id="openAdd">＋ Add with AI</button>
-      </section>
-
-      <section class="insights-grid">
-        <article class="insight-card"><div class="insight-icon mint">◷</div><div><p class="eyebrow">THIS WEEK</p><strong id="eventCount">12 events</strong><p class="muted">3 hours of focus time</p></div></article>
-        <article class="insight-card"><div class="insight-icon peach">⌁</div><div><p class="eyebrow">NEXT UP</p><strong>Biology lecture</strong><p class="muted">Tomorrow · 9:30 AM</p></div></article>
-      </section>
     </main>
 
-    <nav class="bottom-nav" aria-label="Primary navigation"><button class="nav-item active"><span>▦</span>Schedule</button><button class="nav-item" id="navAdd"><span>✦</span>Add</button><button class="nav-item"><span>⚙</span>Settings</button></nav>
+    <!-- Mobile iOS Safe-Area Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button class="nav-item active" id="navSchedule"><span>▦</span>Schedule</button>
+      <button class="nav-item-cta" id="navAdd"><span>✦</span>AI Plan</button>
+      <button class="nav-item" id="navSettings"><span>⚙</span>Settings</button>
+    </nav>
   </div>
 
-  <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close-btn" id="closeModal" aria-label="Close">×</button><p class="eyebrow">SMART INPUT</p><h2 id="modalTitle">What would you like to plan?</h2><p class="muted">Describe an event naturally. You can review everything before it is added.</p><textarea id="eventPrompt" rows="3" placeholder="e.g. Team project every Tuesday at 3pm for 90 minutes"></textarea><div class="chips"><button data-prompt="Study chemistry Thursday at 4pm for 90 minutes">Study chemistry Thursday at 4pm</button><button data-prompt="Gym every Monday and Wednesday at 6pm">Gym every Monday and Wednesday</button></div><div class="modal-actions"><button class="secondary-btn" id="cancelModal">Cancel</button><button class="primary-btn" id="parsePrompt">Review event</button></div><div id="parseResult" class="parse-result hidden"></div></section></div>
+  <!-- Event Inspector & Manual Create Modal -->
+  <div class="modal-backdrop hidden" id="inspectorBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="inspectorHeading">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" id="inspectorEyebrow">EVENT DETAILS</p>
+          <h2 id="inspectorHeading">Edit Event</h2>
+        </div>
+        <button class="close-btn" id="inspectorClose" aria-label="Close">×</button>
+      </div>
+
+      <form id="inspectorForm" class="modal-form">
+        <div class="field-group">
+          <label class="field-label" for="insTitle">Title</label>
+          <input type="text" id="insTitle" class="field-control" required placeholder="Event name" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="insDay">Day</label>
+            <select id="insDay" class="field-control"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insCategory">Category</label>
+            <select id="insCategory" class="field-control">
+              <option value="classes">Classes</option>
+              <option value="study">Study</option>
+              <option value="work">Work</option>
+              <option value="exercise">Exercise</option>
+              <option value="appointments">Appointments</option>
+              <option value="personal">Personal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="insStart">Start Time</label>
+            <input type="time" id="insStart" class="field-control tabular" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insDuration">Duration</label>
+            <select id="insDuration" class="field-control tabular">
+              <option value="30">30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">1 hour</option>
+              <option value="75">1h 15m</option>
+              <option value="90">1h 30m</option>
+              <option value="120">2 hours</option>
+              <option value="180">3 hours</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="insRepeat">Repeat</label>
+            <select id="insRepeat" class="field-control">
+              <option value="Once">Once</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Biweekly">Biweekly</option>
+              <option value="Weekdays">Weekdays</option>
+              <option value="Daily">Daily</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insLocation">Location</label>
+            <input type="text" id="insLocation" class="field-control" placeholder="Optional room or place" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Color Tag</span>
+          <div class="swatch-row" id="insSwatches"></div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="insNotes">Notes</label>
+          <textarea id="insNotes" rows="2" class="field-control" placeholder="Optional notes or checklist"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <div style="display:flex;gap:8px">
+            <button type="button" class="danger-btn" id="insDelete">Delete</button>
+            <button type="button" class="secondary-btn" id="insDuplicate">Duplicate</button>
+            <button type="button" class="secondary-btn hidden" id="insUseAi">✦ Use AI instead</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="secondary-btn" id="insCancel">Cancel</button>
+            <button type="submit" class="primary-btn" id="insSave">Save</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Settings Slide-Over Drawer -->
+  <div class="drawer-backdrop hidden" id="settingsBackdrop">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+      <div class="modal-head" style="margin-bottom:0">
+        <div>
+          <p class="eyebrow">PREFERENCES</p>
+          <h2 id="settingsHeading">Settings</h2>
+        </div>
+        <button class="close-btn" id="settingsClose" aria-label="Close settings">×</button>
+      </div>
+
+      <div class="settings-section">
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="setName">Your Name</label>
+            <input type="text" id="setName" class="field-control" maxlength="24" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="setInitials">Initials</label>
+            <input type="text" id="setInitials" class="field-control" maxlength="3" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Appearance</span>
+          <div class="segmented-3" id="setThemeSeg">
+            <button type="button" class="seg-btn" data-theme="system">System</button>
+            <button type="button" class="seg-btn" data-theme="light">Light</button>
+            <button type="button" class="seg-btn" data-theme="dark">Dark</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Time Format</span>
+          <div class="segmented-2" id="setFormatSeg">
+            <button type="button" class="seg-btn" data-format="12h">12-hour</button>
+            <button type="button" class="seg-btn" data-format="24h">24-hour</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">Week Starts On</span>
+          <div class="segmented-2" id="setWeekStartSeg">
+            <button type="button" class="seg-btn" data-weekstart="mon">Monday</button>
+            <button type="button" class="seg-btn" data-weekstart="sun">Sunday</button>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="setStartHour">Day Starts</label>
+            <select id="setStartHour" class="field-control">
+              <option value="6">6:00 AM</option>
+              <option value="7">7:00 AM</option>
+              <option value="8">8:00 AM</option>
+              <option value="9">9:00 AM</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="setEndHour">Day Ends</label>
+            <select id="setEndHour" class="field-control">
+              <option value="19">7:00 PM</option>
+              <option value="20">8:00 PM</option>
+              <option value="21">9:00 PM</option>
+              <option value="22">10:00 PM</option>
+              <option value="23">11:00 PM</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <span class="field-label">Calendar &amp; Data</span>
+        <button type="button" class="primary-btn" id="exportIcsBtn">Export to Apple / iOS Calendar (.ics)</button>
+        <button type="button" class="secondary-btn" id="resetSamplesBtn">Reset to sample week</button>
+      </div>
+
+      <p class="muted" style="font-size:11.5px">
+        Shortcuts: <strong>⌘/Ctrl+K</strong> AI bar · <strong>←/→</strong> change week · <strong>T</strong> Today · <strong>1/2/3</strong> Week/Day/Agenda
+      </p>
+    </aside>
+  </div>
+
+  <!-- Undo / Action Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastMessage"></span>
+    <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
+  </div>
 
   <script src="app.js"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>

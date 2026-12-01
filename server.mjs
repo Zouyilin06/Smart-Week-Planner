@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseNaturalLanguage } from './parser.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 function fallback(prompt) {
   const lower = prompt.toLowerCase(), names = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];

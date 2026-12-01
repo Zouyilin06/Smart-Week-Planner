@@ -56,7 +56,9 @@
   --ev-slate-ink: #2f403b;
   --ev-slate-bar: #6c837c;
 
-  /* Elevation & Layout */
+  /* Elevation, Apple WWDC23 Spring Curves & Layout */
+  --spring-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-snappy: cubic-bezier(0.2, 1.18, 0.36, 1);
   --shadow-sm: 0 2px 8px rgba(20, 48, 39, 0.05);
   --shadow-md: 0 10px 28px rgba(20, 48, 39, 0.07);
   --shadow-lg: 0 22px 52px rgba(16, 40, 30, 0.18);
@@ -67,6 +69,14 @@
 
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color-scheme: light;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* Apple .smooth (bounce: 0) & .snappy (subtle overshoot) spring approximations */
+    --spring-smooth: linear(0, 0.008 1.5%, 0.032 3.2%, 0.12 6.8%, 0.43 15.5%, 0.69 24.5%, 0.855 34%, 0.942 44.5%, 0.981 56%, 0.995 69%, 0.999 84%, 1);
+    --spring-snappy: linear(0, 0.009 1.4%, 0.038 2.9%, 0.145 6.1%, 0.51 13.8%, 0.82 22.5%, 0.99 32%, 1.042 40.5%, 1.032 50%, 1.006 62%, 0.998 76%, 1);
+  }
 }
 
 body.dark {
@@ -729,6 +739,10 @@ textarea:focus-visible {
   background: var(--today-wash);
 }
 
+.day-head.drag-target-head {
+  background: var(--accent-soft);
+}
+
 .day-head .day-name {
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -871,20 +885,49 @@ textarea:focus-visible {
   cursor: grab;
   touch-action: none;
   user-select: none;
+  will-change: transform;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-  transition: transform 120ms ease, box-shadow 140ms ease, opacity 120ms ease;
+  transition:
+    left 280ms var(--spring-smooth),
+    width 280ms var(--spring-smooth),
+    transform 240ms var(--spring-snappy),
+    box-shadow 220ms ease,
+    opacity 180ms ease;
 }
 
 .event:hover {
-  transform: translateY(-1px);
+  transform: translateY(-1px) scale(1.01);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
   z-index: 15;
 }
 
 .event.drag-origin {
-  opacity: 0.28;
+  opacity: 0.24;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft) !important;
+  color: transparent !important;
   transform: none;
   box-shadow: none;
+  pointer-events: none;
+}
+
+.event.is-resizing {
+  transition: none;
+  z-index: 24;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.18);
+}
+
+.event.is-resizing-settling {
+  transition: height 260ms var(--spring-snappy), box-shadow 220ms ease;
+}
+
+.event.just-dropped {
+  animation: iosSettleFlash 340ms var(--spring-snappy);
+}
+
+@keyframes iosSettleFlash {
+  0% { transform: scale(1.03); box-shadow: 0 10px 24px rgba(33, 99, 81, 0.2); }
+  100% { transform: scale(1); }
 }
 
 .event-top {
@@ -959,18 +1002,79 @@ textarea:focus-visible {
   opacity: 0.45;
 }
 
-/* Live Drop Preview during 15-minute Drag */
-.event-drop-preview {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  border-radius: 9px;
-  padding: 6px 8px;
-  z-index: 22;
+/* Apple iOS Calendar Lift-and-Drop Floating Card & Magnetic 15m Slot */
+.ios-drag-floating {
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-radius: 10px;
+  padding: 5px 7px 8px;
+  z-index: 100;
   pointer-events: none;
-  outline: 2px solid var(--accent);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
   overflow: hidden;
+  will-change: transform;
+  transform-origin: center center;
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.24),
+    0 8px 18px rgba(0, 0, 0, 0.12);
+}
+
+.ios-drag-floating strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ios-drag-floating.settling {
+  transition:
+    transform 300ms var(--spring-snappy),
+    width 260ms var(--spring-smooth),
+    height 260ms var(--spring-smooth),
+    box-shadow 260ms ease,
+    opacity 200ms ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.ios-snap-target {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border-radius: 9px;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+  opacity: 0.72;
+  z-index: 3;
+  pointer-events: none;
+  transition:
+    top 175ms var(--spring-snappy),
+    height 175ms var(--spring-snappy),
+    transform 140ms var(--spring-snappy);
+}
+
+.ios-snap-target.detent-tick {
+  transform: scale(1.018);
+  opacity: 0.92;
+}
+
+.drag-axis-pill {
+  position: absolute;
+  right: 4px;
+  transform: translateY(-50%);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 750;
+  padding: 3px 6px;
+  border-radius: 99px;
+  z-index: 25;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  transition: top 140ms var(--spring-snappy);
+  font-variant-numeric: tabular-nums;
 }
 
 .drag-time-badge {
@@ -986,12 +1090,12 @@ textarea:focus-visible {
 }
 
 /* Semantic Event Color Variants */
-.event.mint, .event-drop-preview.mint { background: var(--ev-mint-bg); color: var(--ev-mint-ink); border-left: 3.5px solid var(--ev-mint-bar); }
-.event.peach, .event-drop-preview.peach { background: var(--ev-peach-bg); color: var(--ev-peach-ink); border-left: 3.5px solid var(--ev-peach-bar); }
-.event.lilac, .event-drop-preview.lilac { background: var(--ev-lilac-bg); color: var(--ev-lilac-ink); border-left: 3.5px solid var(--ev-lilac-bar); }
-.event.blue, .event-drop-preview.blue { background: var(--ev-blue-bg); color: var(--ev-blue-ink); border-left: 3.5px solid var(--ev-blue-bar); }
-.event.rose, .event-drop-preview.rose { background: var(--ev-rose-bg); color: var(--ev-rose-ink); border-left: 3.5px solid var(--ev-rose-bar); }
-.event.slate, .event-drop-preview.slate { background: var(--ev-slate-bg); color: var(--ev-slate-ink); border-left: 3.5px solid var(--ev-slate-bar); }
+.event.mint, .ios-drag-floating.mint { background: var(--ev-mint-bg); color: var(--ev-mint-ink); border-left: 3.5px solid var(--ev-mint-bar); }
+.event.peach, .ios-drag-floating.peach { background: var(--ev-peach-bg); color: var(--ev-peach-ink); border-left: 3.5px solid var(--ev-peach-bar); }
+.event.lilac, .ios-drag-floating.lilac { background: var(--ev-lilac-bg); color: var(--ev-lilac-ink); border-left: 3.5px solid var(--ev-lilac-bar); }
+.event.blue, .ios-drag-floating.blue { background: var(--ev-blue-bg); color: var(--ev-blue-ink); border-left: 3.5px solid var(--ev-blue-bar); }
+.event.rose, .ios-drag-floating.rose { background: var(--ev-rose-bg); color: var(--ev-rose-ink); border-left: 3.5px solid var(--ev-rose-bar); }
+.event.slate, .ios-drag-floating.slate { background: var(--ev-slate-bg); color: var(--ev-slate-ink); border-left: 3.5px solid var(--ev-slate-bar); }
 
 /* Live Dashed Ghost Preview from AI Chat */
 .event-ghost {

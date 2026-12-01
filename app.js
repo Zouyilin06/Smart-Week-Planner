@@ -123,6 +123,20 @@ function snap15(hoursFloat) {
   return Math.round(hoursFloat * 4) / 4;
 }
 
+function stepSpring(cur, target, vel, stiffness, damping, dt) {
+  const clamped = Math.min(0.032, Math.max(0.001, dt));
+  const steps = clamped > 0.016 ? 2 : 1;
+  const subDt = clamped / steps;
+  let x = cur;
+  let v = vel;
+  for (let i = 0; i < steps; i++) {
+    const force = -stiffness * (x - target) - damping * v;
+    v += force * subDt;
+    x += v * subDt;
+  }
+  return [x, v];
+}
+
 function toIsoDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -496,7 +510,7 @@ function renderCalendar() {
     if (isToday) todayVisible = true;
     const isWeekend = dayIndex >= 5;
     return `
-      <div class="day-head ${isToday ? 'today' : ''} ${isWeekend ? 'weekend' : ''}">
+      <div class="day-head ${isToday ? 'today' : ''} ${isWeekend ? 'weekend' : ''}" data-day-head="${dayIndex}">
         <div class="day-name">${DAYS[dayIndex].short}</div>
         <div class="day-num tabular">${dateObj.getDate()}</div>
       </div>
@@ -604,7 +618,30 @@ function renderCalendar() {
 }
 
 function attachEventDragHandlers(container, gridStart, gridEnd) {
-  // 1. Bottom-edge 15-minute resize
+  const timeAxis = container.querySelector('.time-axis');
+
+  const clearSettleArtifacts = () => {
+    document.querySelectorAll('.ios-drag-floating').forEach((el) => el.remove());
+  };
+
+  const showAxisPill = (hourFloat, labelText) => {
+    if (!timeAxis) return null;
+    let pill = timeAxis.querySelector('.drag-axis-pill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.className = 'drag-axis-pill';
+      timeAxis.appendChild(pill);
+    }
+    pill.style.top = `${(hourFloat - gridStart) * HOUR_HEIGHT}px`;
+    pill.textContent = labelText;
+    return pill;
+  };
+
+  const removeAxisPill = () => {
+    timeAxis?.querySelector('.drag-axis-pill')?.remove();
+  };
+
+  // 1. Bottom-edge 15-minute smooth resize (60fps fluid height + 15m snap settle)
   container.querySelectorAll('.event-resize-handle').forEach((handle) => {
     handle.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -618,50 +655,69 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
 
       const startY = e.clientY;
       const origDuration = ev.duration;
-      let currentDuration = origDuration;
+      const maxDur = Math.max(0.25, Math.min(24, gridEnd) - ev.start);
+      let snappedDuration = origDuration;
       let didResize = false;
 
       document.body.classList.add('is-resizing-event');
+      card.classList.add('is-resizing');
       const timeLabelEl = card.querySelector('.ev-time');
 
       const onMove = (moveEvent) => {
         const deltaHours = (moveEvent.clientY - startY) / HOUR_HEIGHT;
-        const maxDur = Math.max(0.25, Math.min(24, gridEnd) - ev.start);
-        currentDuration = Math.max(0.25, Math.min(maxDur, snap15(origDuration + deltaHours)));
-        if (Math.abs(currentDuration - origDuration) >= 0.25) didResize = true;
+        const fluidDuration = Math.max(0.25, Math.min(maxDur, origDuration + deltaHours));
+        const nextSnap = Math.max(0.25, Math.min(maxDur, snap15(fluidDuration)));
 
-        card.style.height = `${Math.max(22, currentDuration * HOUR_HEIGHT - 4)}px`;
-        if (timeLabelEl) {
-          timeLabelEl.textContent = fmtRange(ev.start, currentDuration);
+        if (Math.abs(deltaHours) * HOUR_HEIGHT >= 3) didResize = true;
+        card.style.height = `${Math.max(22, fluidDuration * HOUR_HEIGHT - 4)}px`;
+
+        if (nextSnap !== snappedDuration) {
+          snappedDuration = nextSnap;
+          if (navigator.vibrate) navigator.vibrate(5);
         }
+        if (timeLabelEl) {
+          timeLabelEl.textContent = fmtRange(ev.start, snappedDuration);
+        }
+        showAxisPill(ev.start + snappedDuration, fmtHourFloat(ev.start + snappedDuration, false));
       };
 
-      const cleanup = () => {
+      const cleanupListeners = () => {
         document.body.classList.remove('is-resizing-event');
+        removeAxisPill();
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onCancel);
       };
 
       const onUp = () => {
-        cleanup();
-        if (didResize && Math.abs(currentDuration - origDuration) > 0.001) {
-          ev.duration = currentDuration;
+        cleanupListeners();
+        card.classList.remove('is-resizing');
+
+        if (!didResize || Math.abs(snappedDuration - origDuration) <= 0.001) {
+          card.classList.add('is-resizing-settling');
+          card.style.height = `${Math.max(26, origDuration * HOUR_HEIGHT - 4)}px`;
+          setTimeout(() => renderCalendar(), 250);
+          return;
+        }
+
+        card.classList.add('is-resizing-settling');
+        card.style.height = `${Math.max(26, snappedDuration * HOUR_HEIGHT - 4)}px`;
+        setTimeout(() => {
+          ev.duration = snappedDuration;
           saveEvents();
           renderAll();
-          const mins = Math.round(currentDuration * 60);
+          const mins = Math.round(snappedDuration * 60);
           showToast(`Resized "${ev.title}" to ${mins} min`, () => {
             ev.duration = origDuration;
             saveEvents();
             renderAll();
           });
-        } else {
-          renderCalendar();
-        }
+        }, 230);
       };
 
       const onCancel = () => {
-        cleanup();
+        cleanupListeners();
+        card.classList.remove('is-resizing');
         renderCalendar();
       };
 
@@ -671,7 +727,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
     });
   });
 
-  // 2. Move event across days & 15-minute time slots (click without drag opens Inspector)
+  // 2. Apple iOS Calendar Lift, 60fps Spring Follow, 15m Magnetic Snap & Spring Drop
   container.querySelectorAll('.event[data-event-id]').forEach((card) => {
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -689,33 +745,88 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
       if (!ev) return;
 
       const cardRect = card.getBoundingClientRect();
+      const pointerOffsetX = e.clientX - cardRect.left;
       const pointerOffsetY = e.clientY - cardRect.top;
       const startX = e.clientX;
       const startY = e.clientY;
       const origDay = ev.day;
       const origStart = ev.start;
 
+      let pointerX = e.clientX;
+      let pointerY = e.clientY;
       let isDragging = false;
       let targetDay = origDay;
       let targetStart = origStart;
-      let previewEl = null;
+      let matchedColEl = null;
+
+      let floatingEl = null;
+      let snapTargetEl = null;
+      let rafId = null;
+      let lastFrameTs = 0;
+      let tickTimer = null;
+
+      // Damped spring state for floating card
+      let sx = cardRect.left;
+      let sy = cardRect.top;
+      let vx = 0;
+      let vy = 0;
+      let sScale = 1;
+      let vScale = 0;
+      let sTilt = 0;
+      let vTilt = 0;
 
       const dayColumns = [...container.querySelectorAll('.day-column[data-day]')];
 
-      const ensurePreview = () => {
-        if (previewEl) return previewEl;
-        previewEl = document.createElement('div');
-        previewEl.className = `event-drop-preview ${ev.color}`;
-        previewEl.style.height = `${Math.max(26, ev.duration * HOUR_HEIGHT - 4)}px`;
-        previewEl.innerHTML = `
+      const highlightDayHeader = (dayIdx) => {
+        container.querySelectorAll('.day-head.drag-target-head').forEach((h) => h.classList.remove('drag-target-head'));
+        if (dayIdx !== null) {
+          container.querySelector(`.day-head[data-day-head="${dayIdx}"]`)?.classList.add('drag-target-head');
+        }
+      };
+
+      const startDragVisuals = () => {
+        clearSettleArtifacts();
+        document.body.classList.add('is-dragging-event');
+        card.classList.add('drag-origin');
+
+        floatingEl = document.createElement('div');
+        floatingEl.className = `ios-drag-floating ${ev.color}`;
+        floatingEl.style.width = `${cardRect.width}px`;
+        floatingEl.style.height = `${cardRect.height}px`;
+        floatingEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) scale(1)`;
+        floatingEl.innerHTML = `
           <div class="event-top"><strong>${escapeHtml(ev.title)}</strong></div>
-          <span class="drag-time-badge"></span>
+          <span class="drag-time-badge">${DAYS[origDay].short} · ${fmtRange(origStart, ev.duration)}</span>
         `;
-        return previewEl;
+        document.body.appendChild(floatingEl);
+
+        snapTargetEl = document.createElement('div');
+        snapTargetEl.className = 'ios-snap-target';
+        snapTargetEl.style.height = `${Math.max(26, ev.duration * HOUR_HEIGHT - 4)}px`;
+
+        lastFrameTs = performance.now();
+        const tickFrame = (nowTs) => {
+          if (!isDragging || !floatingEl) return;
+          const dt = (nowTs - lastFrameTs) / 1000;
+          lastFrameTs = nowTs;
+
+          const destX = pointerX - pointerOffsetX;
+          const destY = pointerY - pointerOffsetY;
+
+          [sx, vx] = stepSpring(sx, destX, vx, 560, 38, dt);
+          [sy, vy] = stepSpring(sy, destY, vy, 560, 38, dt);
+          [sScale, vScale] = stepSpring(sScale, 1.038, vScale, 420, 26, dt);
+
+          const targetTilt = Math.max(-1.8, Math.min(1.8, vx * 0.0022));
+          [sTilt, vTilt] = stepSpring(sTilt, targetTilt, vTilt, 320, 24, dt);
+
+          floatingEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) scale(${sScale.toFixed(4)}) rotate(${sTilt.toFixed(2)}deg)`;
+          rafId = requestAnimationFrame(tickFrame);
+        };
+        rafId = requestAnimationFrame(tickFrame);
       };
 
       const updateDropTarget = (clientX, clientY) => {
-        // Pick horizontal column matching pointer X (clamped to first/last visible column)
         let matchedCol = dayColumns[0];
         for (const col of dayColumns) {
           const r = col.getBoundingClientRect();
@@ -727,44 +838,66 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
         }
         if (!matchedCol) return;
 
-        targetDay = Number(matchedCol.dataset.day);
+        matchedColEl = matchedCol;
+        const nextDay = Number(matchedCol.dataset.day);
         const colRect = matchedCol.getBoundingClientRect();
         const rawStart = gridStart + (clientY - colRect.top - pointerOffsetY) / HOUR_HEIGHT;
         const maxStart = Math.max(gridStart, gridEnd - ev.duration);
-        targetStart = Math.max(gridStart, Math.min(maxStart, snap15(rawStart)));
+        const nextStart = Math.max(gridStart, Math.min(maxStart, snap15(rawStart)));
 
-        const prev = ensurePreview();
-        if (prev.parentElement !== matchedCol) {
-          matchedCol.appendChild(prev);
+        const boundaryChanged = nextDay !== targetDay || Math.abs(nextStart - targetStart) > 0.001;
+        targetDay = nextDay;
+        targetStart = nextStart;
+
+        if (snapTargetEl) {
+          if (snapTargetEl.parentElement !== matchedCol) {
+            matchedCol.appendChild(snapTargetEl);
+          }
+          snapTargetEl.style.top = `${(targetStart - gridStart) * HOUR_HEIGHT + 2}px`;
+
+          if (boundaryChanged) {
+            snapTargetEl.classList.add('detent-tick');
+            clearTimeout(tickTimer);
+            tickTimer = setTimeout(() => snapTargetEl?.classList.remove('detent-tick'), 115);
+            if (navigator.vibrate) navigator.vibrate(5);
+          }
         }
-        prev.style.top = `${(targetStart - gridStart) * HOUR_HEIGHT + 2}px`;
-        const badge = prev.querySelector('.drag-time-badge');
+
+        const badge = floatingEl?.querySelector('.drag-time-badge');
         if (badge) {
           badge.textContent = `${DAYS[targetDay].short} · ${fmtRange(targetStart, ev.duration)}`;
         }
+        showAxisPill(targetStart, fmtHourFloat(targetStart, false));
+        highlightDayHeader(targetDay);
       };
 
-      const cleanup = () => {
-        document.body.classList.remove('is-dragging-event');
-        card.classList.remove('drag-origin');
-        if (previewEl) {
-          previewEl.remove();
-          previewEl = null;
+      const stopTracking = () => {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
         }
+        clearTimeout(tickTimer);
+        document.body.classList.remove('is-dragging-event');
+        snapTargetEl?.remove();
+        snapTargetEl = null;
+        removeAxisPill();
+        highlightDayHeader(null);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onCancel);
       };
 
       const onMove = (moveEvent) => {
-        const dist = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
+        pointerX = moveEvent.clientX;
+        pointerY = moveEvent.clientY;
+        const dist = Math.hypot(pointerX - startX, pointerY - startY);
+
         if (!isDragging && dist >= 5) {
           isDragging = true;
-          document.body.classList.add('is-dragging-event');
-          card.classList.add('drag-origin');
-        }
-        if (isDragging) {
-          updateDropTarget(moveEvent.clientX, moveEvent.clientY);
+          startDragVisuals();
+          updateDropTarget(pointerX, pointerY);
+        } else if (isDragging) {
+          updateDropTarget(pointerX, pointerY);
         }
       };
 
@@ -772,32 +905,66 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
         const wasDragging = isDragging;
         const finalDay = targetDay;
         const finalStart = targetStart;
-        cleanup();
+        const dropCol = matchedColEl;
+        stopTracking();
 
         if (!wasDragging) {
           openInspectorEdit(eventId);
           return;
         }
 
-        if (finalDay !== origDay || Math.abs(finalStart - origStart) > 0.001) {
-          ev.day = finalDay;
-          ev.start = finalStart;
-          saveEvents();
-          renderAll();
-          showToast(
-            `Moved "${ev.title}" to ${DAYS[finalDay].short} · ${fmtHourFloat(finalStart, false)}`,
-            () => {
-              ev.day = origDay;
-              ev.start = origStart;
+        // Apple spring settle from lifted floating position into the exact slot rect
+        if (floatingEl && dropCol) {
+          const dropRect = dropCol.getBoundingClientRect();
+          const destX = dropRect.left + 3;
+          const destY = dropRect.top + (finalStart - gridStart) * HOUR_HEIGHT + 2;
+          const destW = Math.max(40, dropRect.width - 6);
+          const destH = Math.max(26, ev.duration * HOUR_HEIGHT - 4);
+
+          const settlingCard = floatingEl;
+          settlingCard.classList.add('settling');
+          void settlingCard.offsetWidth; // ensure transition triggers cleanly
+          settlingCard.style.width = `${destW}px`;
+          settlingCard.style.height = `${destH}px`;
+          settlingCard.style.transform = `translate3d(${destX}px, ${destY}px, 0) scale(1) rotate(0deg)`;
+
+          setTimeout(() => {
+            settlingCard.remove();
+            card.classList.remove('drag-origin');
+
+            if (finalDay !== origDay || Math.abs(finalStart - origStart) > 0.001) {
+              ev.day = finalDay;
+              ev.start = finalStart;
               saveEvents();
               renderAll();
+
+              const landed = [...container.querySelectorAll('.event[data-event-id]')].find((el) => el.dataset.eventId === eventId);
+              if (landed) {
+                landed.classList.add('just-dropped');
+                setTimeout(() => landed.classList.remove('just-dropped'), 360);
+              }
+
+              showToast(
+                `Moved "${ev.title}" to ${DAYS[finalDay].short} · ${fmtHourFloat(finalStart, false)}`,
+                () => {
+                  ev.day = origDay;
+                  ev.start = origStart;
+                  saveEvents();
+                  renderAll();
+                }
+              );
             }
-          );
+          }, 280);
+        } else {
+          floatingEl?.remove();
+          card.classList.remove('drag-origin');
         }
       };
 
       const onCancel = () => {
-        cleanup();
+        stopTracking();
+        floatingEl?.remove();
+        card.classList.remove('drag-origin');
       };
 
       window.addEventListener('pointermove', onMove);

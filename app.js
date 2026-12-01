@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Smart Week Planner — Application Logic
+   Smart Week Planner — 15-Min Drag/Resize & AI Chat Terminal
    ========================================================================== */
 
 const STORAGE_EVENTS = 'smart-planner-events';
 const STORAGE_SETTINGS = 'smart-planner-settings';
-const HOUR_HEIGHT = 56;
+const HOUR_HEIGHT = 56; // 14px per 15-minute increment
 
 const DAYS = [
   { index: 0, short: 'MON', pill: 'Mo', full: 'Monday' },
@@ -116,8 +116,12 @@ function saveEvents() {
 }
 
 /* ==========================================================================
-   Date & Time Utilities
+   Date, Time & 15-Minute Snap Utilities
    ========================================================================== */
+
+function snap15(hoursFloat) {
+  return Math.round(hoursFloat * 4) / 4;
+}
 
 function toIsoDate(date) {
   const y = date.getFullYear();
@@ -209,6 +213,19 @@ const initialSettings = loadSettings();
 const nowInit = new Date();
 const isMobileInit = typeof window !== 'undefined' && window.innerWidth < 768;
 
+function createWelcomeMessage() {
+  return {
+    id: 'msg-welcome',
+    role: 'assistant',
+    html: `<p>Hi <strong>${escapeHtml(initialSettings.name || 'Alex')}</strong> — tell me what you'd like to schedule in plain English.</p><p>You can also <strong>drag any event</strong> across days or <strong>15-minute intervals</strong>, or drag its bottom edge to resize.</p>`,
+    starters: [
+      'Study chemistry Thursday at 4:15pm for 90 minutes',
+      'Gym every Monday and Wednesday at 6pm for 1 hour',
+      'Focus block Friday 9:30am to 11:15am'
+    ]
+  };
+}
+
 const state = {
   settings: initialSettings,
   events: loadEvents(),
@@ -216,10 +233,12 @@ const state = {
   view: isMobileInit ? 'day' : 'week',
   selectedDay: getMondayIndex(nowInit),
   activeCategory: 'all',
-  aiDraft: null,
-  inspector: null, // { mode: 'edit'|'create', eventId?: string }
+  aiDraft: null, // Active ghost preview shown on calendar
+  pendingClarification: null, // Incomplete draft waiting on user follow-up
+  chatMessages: [createWelcomeMessage()],
+  isSendingChat: false,
+  inspectorEventId: null,
   inspectorColor: 'mint',
-  undoSnapshot: null,
   toastTimer: null
 };
 
@@ -357,7 +376,7 @@ function renderInsights() {
   const roundedHours = Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
   const summaryEl = document.getElementById('kpiSummary');
   if (summaryEl) {
-    summaryEl.textContent = `${visible.length} ${visible.length === 1 ? 'event' : 'events'} · ${roundedHours}h scheduled`;
+    summaryEl.textContent = `${visible.length} ${visible.length === 1 ? 'event' : 'events'} · ${roundedHours}h`;
   }
 
   const nextEl = document.getElementById('kpiNextUp');
@@ -430,7 +449,7 @@ function renderDayStrip() {
 }
 
 /* ==========================================================================
-   Proportional Calendar Grid & Agenda Renderer
+   Proportional Calendar Grid + 15-Min Drag & Resize
    ========================================================================== */
 
 function getGridBounds(eventsList) {
@@ -500,27 +519,27 @@ function renderCalendar() {
     const isToday = toIsoDate(dateObj) === todayIso;
     const isWeekend = dayIndex >= 5;
 
-    const slotsHtml = Array.from({ length: totalHours }, (_, i) => {
-      const hr = gridStart + i;
-      return `<div class="hour-slot" style="height:${HOUR_HEIGHT}px" data-day="${dayIndex}" data-hour="${hr}"></div>`;
-    }).join('');
+    const slotsHtml = Array.from({ length: totalHours }, () =>
+      `<div class="hour-slot" style="height:${HOUR_HEIGHT}px"></div>`
+    ).join('');
 
     const dayEvents = layoutOverlappingEvents(filtered.filter((e) => e.day === dayIndex));
     const eventsHtml = dayEvents.map((ev) => {
       const top = (ev.start - gridStart) * HOUR_HEIGHT + 2;
-      const height = Math.max(34, ev.duration * HOUR_HEIGHT - 4);
+      const height = Math.max(26, ev.duration * HOUR_HEIGHT - 4);
       const widthPct = 100 / ev.totalCols;
       const leftPct = ev.col * widthPct;
       const repeatMark = ev.repeat && ev.repeat !== 'Once' ? `<span class="ev-repeat-icon" title="${escapeHtml(ev.repeat)}">↻</span>` : '';
       const locHtml = ev.location && height >= 64 ? `<span class="ev-loc">${escapeHtml(ev.location)}</span>` : '';
 
       return `
-        <button
-          type="button"
+        <div
+          role="button"
+          tabindex="0"
           class="event ${escapeHtml(ev.color)}"
           data-event-id="${escapeHtml(ev.id)}"
-          style="top:${top}px;height:${height}px;left:calc(${leftPct}% + 4px);width:calc(${widthPct}% - 8px);"
-          title="${escapeHtml(ev.title)} (${fmtRange(ev.start, ev.duration)})"
+          style="top:${top}px;height:${height}px;left:calc(${leftPct}% + 3px);width:calc(${widthPct}% - 6px);"
+          title="${escapeHtml(ev.title)} (${fmtRange(ev.start, ev.duration)}) — Drag to move in 15m steps, click to edit"
         >
           <div class="event-top">
             <strong>${escapeHtml(ev.title)}</strong>
@@ -528,7 +547,8 @@ function renderCalendar() {
           </div>
           <span class="ev-time">${fmtRange(ev.start, ev.duration)}</span>
           ${locHtml}
-        </button>
+          <div class="event-resize-handle" data-resize-id="${escapeHtml(ev.id)}" title="Drag bottom edge to resize in 15m steps"></div>
+        </div>
       `;
     }).join('');
 
@@ -536,10 +556,10 @@ function renderCalendar() {
     if (state.aiDraft && state.aiDraft.start !== null && state.aiDraft.days.includes(dayIndex)) {
       const durHours = (state.aiDraft.durationMinutes || 60) / 60;
       const top = (state.aiDraft.start - gridStart) * HOUR_HEIGHT + 2;
-      const height = Math.max(34, durHours * HOUR_HEIGHT - 4);
+      const height = Math.max(26, durHours * HOUR_HEIGHT - 4);
       const ghostColor = CATEGORY_TO_COLOR[state.aiDraft.category] || 'mint';
       ghostHtml = `
-        <div class="event event-ghost ${ghostColor}" style="top:${top}px;height:${height}px;left:4px;right:4px;">
+        <div class="event event-ghost ${ghostColor}" style="top:${top}px;height:${height}px;left:3px;right:3px;">
           <div class="event-top">
             <strong>✦ ${escapeHtml(state.aiDraft.title || 'New event')}</strong>
           </div>
@@ -553,7 +573,7 @@ function renderCalendar() {
       : '';
 
     return `
-      <div class="day-column ${isToday ? 'today' : ''} ${isWeekend ? 'weekend' : ''}" style="height:${totalHeight}px">
+      <div class="day-column ${isToday ? 'today' : ''} ${isWeekend ? 'weekend' : ''}" data-day="${dayIndex}" data-grid-start="${gridStart}" data-grid-end="${gridEnd}" style="height:${totalHeight}px">
         ${slotsHtml}
         ${eventsHtml}
         ${ghostHtml}
@@ -580,17 +600,210 @@ function renderCalendar() {
     </div>
   `;
 
-  container.querySelectorAll('.hour-slot').forEach((slot) => {
-    slot.onclick = () => {
-      openInspectorCreate(Number(slot.dataset.day), Number(slot.dataset.hour));
-    };
+  attachEventDragHandlers(container, gridStart, gridEnd);
+}
+
+function attachEventDragHandlers(container, gridStart, gridEnd) {
+  // 1. Bottom-edge 15-minute resize
+  container.querySelectorAll('.event-resize-handle').forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.stopPropagation();
+      e.preventDefault();
+
+      const eventId = handle.dataset.resizeId;
+      const ev = state.events.find((x) => x.id === eventId);
+      const card = handle.closest('.event');
+      if (!ev || !card) return;
+
+      const startY = e.clientY;
+      const origDuration = ev.duration;
+      let currentDuration = origDuration;
+      let didResize = false;
+
+      document.body.classList.add('is-resizing-event');
+      const timeLabelEl = card.querySelector('.ev-time');
+
+      const onMove = (moveEvent) => {
+        const deltaHours = (moveEvent.clientY - startY) / HOUR_HEIGHT;
+        const maxDur = Math.max(0.25, Math.min(24, gridEnd) - ev.start);
+        currentDuration = Math.max(0.25, Math.min(maxDur, snap15(origDuration + deltaHours)));
+        if (Math.abs(currentDuration - origDuration) >= 0.25) didResize = true;
+
+        card.style.height = `${Math.max(22, currentDuration * HOUR_HEIGHT - 4)}px`;
+        if (timeLabelEl) {
+          timeLabelEl.textContent = fmtRange(ev.start, currentDuration);
+        }
+      };
+
+      const cleanup = () => {
+        document.body.classList.remove('is-resizing-event');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+      };
+
+      const onUp = () => {
+        cleanup();
+        if (didResize && Math.abs(currentDuration - origDuration) > 0.001) {
+          ev.duration = currentDuration;
+          saveEvents();
+          renderAll();
+          const mins = Math.round(currentDuration * 60);
+          showToast(`Resized "${ev.title}" to ${mins} min`, () => {
+            ev.duration = origDuration;
+            saveEvents();
+            renderAll();
+          });
+        } else {
+          renderCalendar();
+        }
+      };
+
+      const onCancel = () => {
+        cleanup();
+        renderCalendar();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    });
   });
 
-  container.querySelectorAll('.event[data-event-id]').forEach((btn) => {
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      openInspectorEdit(btn.dataset.eventId);
-    };
+  // 2. Move event across days & 15-minute time slots (click without drag opens Inspector)
+  container.querySelectorAll('.event[data-event-id]').forEach((card) => {
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openInspectorEdit(card.dataset.eventId);
+      }
+    });
+
+    card.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.event-resize-handle')) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+      const eventId = card.dataset.eventId;
+      const ev = state.events.find((x) => x.id === eventId);
+      if (!ev) return;
+
+      const cardRect = card.getBoundingClientRect();
+      const pointerOffsetY = e.clientY - cardRect.top;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origDay = ev.day;
+      const origStart = ev.start;
+
+      let isDragging = false;
+      let targetDay = origDay;
+      let targetStart = origStart;
+      let previewEl = null;
+
+      const dayColumns = [...container.querySelectorAll('.day-column[data-day]')];
+
+      const ensurePreview = () => {
+        if (previewEl) return previewEl;
+        previewEl = document.createElement('div');
+        previewEl.className = `event-drop-preview ${ev.color}`;
+        previewEl.style.height = `${Math.max(26, ev.duration * HOUR_HEIGHT - 4)}px`;
+        previewEl.innerHTML = `
+          <div class="event-top"><strong>${escapeHtml(ev.title)}</strong></div>
+          <span class="drag-time-badge"></span>
+        `;
+        return previewEl;
+      };
+
+      const updateDropTarget = (clientX, clientY) => {
+        // Pick horizontal column matching pointer X (clamped to first/last visible column)
+        let matchedCol = dayColumns[0];
+        for (const col of dayColumns) {
+          const r = col.getBoundingClientRect();
+          if (clientX >= r.left && clientX <= r.right) {
+            matchedCol = col;
+            break;
+          }
+          if (clientX > r.right) matchedCol = col;
+        }
+        if (!matchedCol) return;
+
+        targetDay = Number(matchedCol.dataset.day);
+        const colRect = matchedCol.getBoundingClientRect();
+        const rawStart = gridStart + (clientY - colRect.top - pointerOffsetY) / HOUR_HEIGHT;
+        const maxStart = Math.max(gridStart, gridEnd - ev.duration);
+        targetStart = Math.max(gridStart, Math.min(maxStart, snap15(rawStart)));
+
+        const prev = ensurePreview();
+        if (prev.parentElement !== matchedCol) {
+          matchedCol.appendChild(prev);
+        }
+        prev.style.top = `${(targetStart - gridStart) * HOUR_HEIGHT + 2}px`;
+        const badge = prev.querySelector('.drag-time-badge');
+        if (badge) {
+          badge.textContent = `${DAYS[targetDay].short} · ${fmtRange(targetStart, ev.duration)}`;
+        }
+      };
+
+      const cleanup = () => {
+        document.body.classList.remove('is-dragging-event');
+        card.classList.remove('drag-origin');
+        if (previewEl) {
+          previewEl.remove();
+          previewEl = null;
+        }
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+      };
+
+      const onMove = (moveEvent) => {
+        const dist = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
+        if (!isDragging && dist >= 5) {
+          isDragging = true;
+          document.body.classList.add('is-dragging-event');
+          card.classList.add('drag-origin');
+        }
+        if (isDragging) {
+          updateDropTarget(moveEvent.clientX, moveEvent.clientY);
+        }
+      };
+
+      const onUp = () => {
+        const wasDragging = isDragging;
+        const finalDay = targetDay;
+        const finalStart = targetStart;
+        cleanup();
+
+        if (!wasDragging) {
+          openInspectorEdit(eventId);
+          return;
+        }
+
+        if (finalDay !== origDay || Math.abs(finalStart - origStart) > 0.001) {
+          ev.day = finalDay;
+          ev.start = finalStart;
+          saveEvents();
+          renderAll();
+          showToast(
+            `Moved "${ev.title}" to ${DAYS[finalDay].short} · ${fmtHourFloat(finalStart, false)}`,
+            () => {
+              ev.day = origDay;
+              ev.start = origStart;
+              saveEvents();
+              renderAll();
+            }
+          );
+        }
+      };
+
+      const onCancel = () => {
+        cleanup();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    });
   });
 }
 
@@ -615,7 +828,6 @@ function renderAgenda() {
             <h3>${DAYS[dayIndex].full}, ${formattedDate}</h3>
             ${isToday ? '<span class="today-badge">Today</span>' : ''}
           </div>
-          <button type="button" class="secondary-btn agenda-add-btn" data-day="${dayIndex}" style="padding:5px 10px;font-size:11px">＋ Add</button>
         </div>
         ${dayEvents.length ? `
           <div class="agenda-events">
@@ -629,21 +841,13 @@ function renderAgenda() {
               </button>
             `).join('')}
           </div>
-        ` : `
-          <div class="agenda-empty-row">
-            <p class="muted">Nothing scheduled — click ＋ Add or use the AI bar above.</p>
-          </div>
-        `}
+        ` : `<p class="muted">Nothing scheduled — message Planner AI to add an event.</p>`}
       </div>
     `;
   }).join('');
 
   container.querySelectorAll('.agenda-event').forEach((btn) => {
     btn.onclick = () => openInspectorEdit(btn.dataset.eventId);
-  });
-
-  container.querySelectorAll('.agenda-add-btn').forEach((btn) => {
-    btn.onclick = () => openInspectorCreate(Number(btn.dataset.day), 9);
   });
 }
 
@@ -686,7 +890,7 @@ function renderAll() {
 }
 
 /* ==========================================================================
-   AI Parsing, Editable Review Panel & Ghost Preview
+   Natural-Language Parser & Multi-Turn Conversational AI Chatbox
    ========================================================================== */
 
 function localParse(prompt) {
@@ -726,7 +930,9 @@ function localParse(prompt) {
     const endMin = toMinutes(rangeMatch[4], rangeMatch[5], endMer);
     durationMinutes = (endMin - startMin + 1440) % 1440 || 60;
   } else {
-    const single = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) || lower.match(/(?:at|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+    const single = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)
+      || lower.match(/(?:at|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i)
+      || lower.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
     if (single) startMin = toMinutes(single[1], single[2], single[3]?.toLowerCase() || '');
   }
 
@@ -749,7 +955,7 @@ function localParse(prompt) {
     ? 'exercise'
     : /class|lecture|lab|lesson/i.test(lower)
       ? 'classes'
-      : /study|homework|revision|exam/i.test(lower)
+      : /study|homework|revision|exam|focus/i.test(lower)
         ? 'study'
         : /work|meeting|project|shift/i.test(lower)
           ? 'work'
@@ -764,14 +970,15 @@ function localParse(prompt) {
     .replace(new RegExp(`\\b(${names.join('|')}|${shortNames.join('|')})\\b`, 'gi'), '')
     .replace(/[^a-zA-Z0-9\s]+/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim() || 'New event';
+    .trim();
 
   const startTime = startMin === null
     ? null
     : `${String(Math.floor(startMin / 60) % 24).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
 
   return {
-    title,
+    title: title || 'New event',
+    rawTitleFound: Boolean(title),
     dayOfWeek,
     recurrenceDays,
     startTime,
@@ -781,9 +988,9 @@ function localParse(prompt) {
     location: null,
     clarificationNeeded: startMin === null || recurrenceDays.length === 0,
     clarificationQuestion: startMin === null
-      ? 'Choose a start time below to preview and add this event.'
+      ? 'What time should this start?'
       : recurrenceDays.length === 0
-        ? 'Select one or more days below to schedule this event.'
+        ? 'Which day(s) should this happen?'
         : null
   };
 }
@@ -797,8 +1004,14 @@ async function parseEventPrompt(prompt) {
     });
     if (!response.ok) throw new Error('Parser unavailable');
     const data = await response.json();
+    const badge = document.getElementById('chatEngineBadge');
+    if (badge) {
+      badge.textContent = data.source?.startsWith('gemini') ? 'Gemini + Rules' : 'Local rules';
+    }
     return { ...data.event, source: data.source || 'AI' };
   } catch {
+    const badge = document.getElementById('chatEngineBadge');
+    if (badge) badge.textContent = 'Local parser';
     return { ...localParse(prompt), source: 'local-fallback' };
   }
 }
@@ -808,142 +1021,351 @@ function normalizeRepeatLabel(rec) {
   return map[String(rec || 'once').toLowerCase()] || 'Once';
 }
 
-function renderAiReviewPanel() {
-  const panel = document.getElementById('aiReviewPanel');
-  if (!panel) return;
-  if (!state.aiDraft) {
-    panel.classList.add('hidden');
-    return;
-  }
-  panel.classList.remove('hidden');
-
-  const d = state.aiDraft;
-  const sourceBadge = document.getElementById('aiSourceBadge');
-  if (sourceBadge) {
-    sourceBadge.textContent = d.source?.startsWith('gemini') ? 'Gemini + Rules' : 'Local Parser';
-  }
-
-  document.getElementById('revTitle').value = d.title;
-  document.getElementById('revStart').value = d.start !== null ? floatToTimeInput(d.start) : '';
-  document.getElementById('revStart').classList.toggle('needs-attention', d.start === null);
-
-  const durSelect = document.getElementById('revDuration');
-  const durStr = String(d.durationMinutes || 60);
-  if (![...durSelect.options].some((o) => o.value === durStr)) {
-    const opt = document.createElement('option');
-    opt.value = durStr;
-    opt.textContent = `${durStr} min`;
-    durSelect.appendChild(opt);
-  }
-  durSelect.value = durStr;
-
-  document.getElementById('revCategory').value = d.category || 'personal';
-  document.getElementById('revRepeat').value = d.repeat || 'Once';
-  document.getElementById('revLocation').value = d.location || '';
-
-  const daysWrap = document.getElementById('revDays');
-  daysWrap.innerHTML = getDisplayDayOrder().map((idx) => {
-    const active = d.days.includes(idx) ? 'active' : '';
-    return `<button type="button" class="day-pill-btn ${active}" data-day="${idx}">${DAYS[idx].pill}</button>`;
-  }).join('');
-
-  daysWrap.querySelectorAll('.day-pill-btn').forEach((btn) => {
-    btn.onclick = () => {
-      const idx = Number(btn.dataset.day);
-      const pos = d.days.indexOf(idx);
-      if (pos >= 0) d.days.splice(pos, 1);
-      else d.days.push(idx);
-      d.days.sort((a, b) => a - b);
-      syncAiReviewValidation();
-      renderAiReviewPanel();
-      renderCalendar();
-    };
-  });
-
-  syncAiReviewValidation();
-}
-
-function syncAiReviewValidation() {
-  const d = state.aiDraft;
-  if (!d) return;
-
-  const missing = [];
-  if (!d.title.trim()) missing.push('title');
-  if (!d.days.length) missing.push('at least one day');
-  if (d.start === null) missing.push('start time');
-
-  const banner = document.getElementById('aiClarificationBanner');
-  const confirmBtn = document.getElementById('revConfirm');
-  const ghostBadge = document.getElementById('ghostStatusBadge');
-
-  if (missing.length) {
-    banner.textContent = d.clarificationQuestion || `Please set ${missing.join(' and ')} below.`;
-    banner.classList.remove('hidden');
-    confirmBtn.disabled = true;
-    confirmBtn.textContent = 'Add to schedule';
-    if (ghostBadge) ghostBadge.textContent = 'Waiting for time/day';
-  } else {
-    banner.classList.add('hidden');
-    confirmBtn.disabled = false;
-    confirmBtn.textContent = d.days.length > 1 ? `Add ${d.days.length} events` : 'Add to schedule';
-    if (ghostBadge) ghostBadge.textContent = 'Ghost preview live on grid';
-  }
-}
-
-async function runAiCommand(overridePrompt) {
-  const input = document.getElementById('aiCommandInput');
-  const prompt = (overridePrompt ?? input.value).trim();
-  if (!prompt) {
-    input.focus();
-    return;
-  }
-  input.value = prompt;
-
-  const btn = document.getElementById('aiReviewBtn');
-  btn.disabled = true;
-  btn.textContent = 'Parsing…';
-
-  const parsed = await parseEventPrompt(prompt);
-  btn.disabled = false;
-  btn.textContent = 'Review & Add';
-
+function parsedToDraft(parsed) {
   let days = Array.isArray(parsed.recurrenceDays) && parsed.recurrenceDays.length
     ? [...new Set(parsed.recurrenceDays)].filter((n) => n >= 0 && n <= 6)
     : (parsed.dayOfWeek !== null && parsed.dayOfWeek !== undefined ? [parsed.dayOfWeek] : []);
 
-  if (!days.length && parsed.recurrence === 'weekdays') {
-    days = [0, 1, 2, 3, 4];
-  } else if (!days.length && parsed.recurrence === 'daily') {
-    days = [0, 1, 2, 3, 4, 5, 6];
-  }
+  if (!days.length && parsed.recurrence === 'weekdays') days = [0, 1, 2, 3, 4];
+  else if (!days.length && parsed.recurrence === 'daily') days = [0, 1, 2, 3, 4, 5, 6];
 
-  const startFloat = parsed.startTime ? timeInputToFloat(parsed.startTime) : null;
+  const start = parsed.startTime ? snap15(timeInputToFloat(parsed.startTime)) : null;
 
-  state.aiDraft = {
-    title: parsed.title || 'New event',
-    days,
-    start: startFloat,
-    durationMinutes: parsed.durationMinutes || 60,
+  return {
+    title: (parsed.title || '').trim() || 'New event',
+    days: days.sort((a, b) => a - b),
+    start,
+    durationMinutes: Math.max(15, Math.round((parsed.durationMinutes || 60) / 15) * 15),
     category: CATEGORY_TO_COLOR[parsed.category] ? parsed.category : 'personal',
     repeat: normalizeRepeatLabel(parsed.recurrence),
     location: parsed.location || '',
     source: parsed.source || 'local',
-    clarificationQuestion: parsed.clarificationQuestion
+    status: 'draft' // 'draft' | 'added' | 'dismissed'
   };
+}
 
-  renderAiReviewPanel();
+function mergeFollowUpDraft(pending, parsed) {
+  const next = parsedToDraft(parsed);
+  const hasNewDays = next.days.length > 0;
+  const hasNewStart = next.start !== null;
+  const meaningfulTitle = parsed.title && parsed.title.toLowerCase() !== 'new event' && parsed.title.trim().length > 1;
+
+  return {
+    ...pending,
+    title: pending.title === 'New event' && meaningfulTitle ? next.title : pending.title,
+    days: hasNewDays ? next.days : pending.days,
+    start: hasNewStart ? next.start : pending.start,
+    durationMinutes: parsed.durationMinutes ? next.durationMinutes : pending.durationMinutes,
+    repeat: parsed.recurrence && parsed.recurrence !== 'once' ? next.repeat : pending.repeat,
+    category: parsed.category && parsed.category !== 'personal' ? next.category : pending.category,
+    location: next.location || pending.location,
+    source: next.source,
+    status: 'draft'
+  };
+}
+
+function draftIsReady(draft) {
+  return Boolean(draft && draft.title.trim() && draft.days.length > 0 && draft.start !== null);
+}
+
+function buildAssistantSummaryHtml(draft) {
+  const dayNames = draft.days.map((d) => DAYS[d].short).join(', ');
+  const durHours = draft.durationMinutes / 60;
+
+  if (!draftIsReady(draft)) {
+    const missing = [];
+    if (!draft.days.length) missing.push('which day(s)');
+    if (draft.start === null) missing.push('what start time');
+    return `<p>Got <strong>${escapeHtml(draft.title)}</strong> — ${missing.join(' and ')} should I put it on?</p><p>Reply here (for example <em>"Thursday at 3:30pm"</em>) or pick directly below.</p>`;
+  }
+
+  return `<p>Ready to schedule <strong>${escapeHtml(draft.title)}</strong> on <strong>${escapeHtml(dayNames)}</strong> from <strong>${fmtRange(draft.start, durHours)}</strong> (${draft.durationMinutes} min · ${escapeHtml(draft.category)}).</p><p>Previewing on your calendar — adjust anything below or click <strong>Add to schedule</strong>.</p>`;
+}
+
+function renderChatMessages() {
+  const list = document.getElementById('chatMessages');
+  if (!list) return;
+
+  list.innerHTML = state.chatMessages.map((msg) => {
+    if (msg.role === 'user') {
+      return `
+        <div class="chat-msg user">
+          <div class="chat-user-bubble">${escapeHtml(msg.text)}</div>
+        </div>
+      `;
+    }
+
+    if (msg.typing) {
+      return `
+        <div class="chat-msg assistant">
+          <div class="chat-ai-avatar" aria-hidden="true">✦</div>
+          <div class="chat-ai-content">
+            <div class="chat-ai-bubble">
+              <div class="typing-dots" aria-label="Thinking"><span></span><span></span><span></span></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const startersHtml = msg.starters ? `
+      <div class="chat-starters">
+        ${msg.starters.map((s) => `<button type="button" class="starter-chip" data-starter="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')}
+      </div>
+    ` : '';
+
+    let cardHtml = '';
+    if (msg.draft) {
+      const d = msg.draft;
+      if (d.status === 'added') {
+        const dayNames = d.days.map((idx) => DAYS[idx].short).join(', ');
+        cardHtml = `
+          <div class="chat-event-card settled">
+            <div class="chat-settled-bar">
+              <span>✓ Added "${escapeHtml(d.title)}" (${escapeHtml(dayNames)} · ${fmtHourFloat(d.start, false)})</span>
+            </div>
+          </div>
+        `;
+      } else if (d.status === 'dismissed') {
+        cardHtml = `
+          <div class="chat-event-card settled">
+            <div class="chat-settled-bar" style="color:var(--muted)">
+              <span>Dismissed draft</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const ready = draftIsReady(d);
+        const durStr = String(d.durationMinutes);
+        const durOptions = [15, 30, 45, 60, 75, 90, 105, 120, 180];
+        if (!durOptions.includes(d.durationMinutes)) durOptions.push(d.durationMinutes);
+        durOptions.sort((a, b) => a - b);
+
+        cardHtml = `
+          <div class="chat-event-card" data-msg-id="${escapeHtml(msg.id)}">
+            <div class="chat-card-head">
+              <span class="field-label">${ready ? 'Live preview on grid' : 'Needs details'}</span>
+              <span class="status-pill">${escapeHtml(d.source?.startsWith('gemini') ? 'Gemini' : 'Smart AI')}</span>
+            </div>
+
+            <div class="chat-card-grid">
+              <div class="field-group span-2">
+                <label class="field-label">Title</label>
+                <input type="text" class="field-control chat-field-title" value="${escapeHtml(d.title)}" />
+              </div>
+
+              <div class="field-group span-2">
+                <span class="field-label">Days</span>
+                <div class="day-pill-picker">
+                  ${getDisplayDayOrder().map((idx) => `
+                    <button type="button" class="day-pill-btn ${d.days.includes(idx) ? 'active' : ''}" data-day="${idx}">${DAYS[idx].pill}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Start (15m)</label>
+                <input type="time" step="900" class="field-control tabular chat-field-start ${d.start === null ? 'needs-attention' : ''}" value="${d.start !== null ? floatToTimeInput(d.start) : ''}" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Duration</label>
+                <select class="field-control tabular chat-field-dur">
+                  ${durOptions.map((m) => `<option value="${m}" ${String(m) === durStr ? 'selected' : ''}>${m >= 60 ? `${(m / 60).toFixed(m % 60 ? 2 : 0).replace(/\.00$/, '')}h` : `${m}m`} (${m}m)</option>`).join('')}
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Category</label>
+                <select class="field-control chat-field-cat">
+                  ${['classes', 'study', 'work', 'exercise', 'appointments', 'personal'].map((c) => `
+                    <option value="${c}" ${d.category === c ? 'selected' : ''}>${c[0].toUpperCase() + c.slice(1)}</option>
+                  `).join('')}
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label">Repeat</label>
+                <select class="field-control chat-field-rep">
+                  ${['Once', 'Weekly', 'Biweekly', 'Weekdays', 'Daily'].map((r) => `
+                    <option value="${r}" ${d.repeat === r ? 'selected' : ''}>${r}</option>
+                  `).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div class="chat-card-actions">
+              <button type="button" class="secondary-btn chat-dismiss-btn">Dismiss</button>
+              <button type="button" class="primary-btn chat-confirm-btn" ${ready ? '' : 'disabled'}>
+                ${d.days.length > 1 ? `Add ${d.days.length} events` : 'Add to schedule'}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    return `
+      <div class="chat-msg assistant">
+        <div class="chat-ai-avatar" aria-hidden="true">✦</div>
+        <div class="chat-ai-content">
+          <div class="chat-ai-bubble">
+            ${msg.html}
+            ${startersHtml}
+          </div>
+          ${cardHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Wire starter chips
+  list.querySelectorAll('.starter-chip').forEach((chip) => {
+    chip.onclick = () => sendChatMessage(chip.dataset.starter);
+  });
+
+  // Wire active draft cards
+  list.querySelectorAll('.chat-event-card[data-msg-id]').forEach((cardEl) => {
+    const msg = state.chatMessages.find((m) => m.id === cardEl.dataset.msgId);
+    if (!msg?.draft) return;
+    const d = msg.draft;
+
+    const syncDraftUi = (reRenderCard = false) => {
+      state.aiDraft = draftIsReady(d) ? d : null;
+      if (!draftIsReady(d)) state.pendingClarification = d;
+      else state.pendingClarification = null;
+
+      const btn = cardEl.querySelector('.chat-confirm-btn');
+      if (btn) {
+        btn.disabled = !draftIsReady(d);
+        btn.textContent = d.days.length > 1 ? `Add ${d.days.length} events` : 'Add to schedule';
+      }
+      if (reRenderCard) renderChatMessages();
+      renderCalendar();
+    };
+
+    cardEl.querySelector('.chat-field-title').oninput = (e) => {
+      d.title = e.target.value;
+      syncDraftUi(false);
+    };
+    cardEl.querySelectorAll('.day-pill-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.day);
+        const pos = d.days.indexOf(idx);
+        if (pos >= 0) d.days.splice(pos, 1);
+        else d.days.push(idx);
+        d.days.sort((a, b) => a - b);
+        syncDraftUi(true);
+      };
+    });
+    cardEl.querySelector('.chat-field-start').onchange = (e) => {
+      const val = timeInputToFloat(e.target.value);
+      d.start = val !== null ? snap15(val) : null;
+      e.target.classList.toggle('needs-attention', d.start === null);
+      syncDraftUi(false);
+    };
+    cardEl.querySelector('.chat-field-dur').onchange = (e) => {
+      d.durationMinutes = Number(e.target.value) || 60;
+      syncDraftUi(false);
+    };
+    cardEl.querySelector('.chat-field-cat').onchange = (e) => {
+      d.category = e.target.value;
+      syncDraftUi(false);
+    };
+    cardEl.querySelector('.chat-field-rep').onchange = (e) => {
+      d.repeat = e.target.value;
+    };
+    cardEl.querySelector('.chat-dismiss-btn').onclick = () => {
+      d.status = 'dismissed';
+      if (state.aiDraft === d) state.aiDraft = null;
+      if (state.pendingClarification === d) state.pendingClarification = null;
+      renderChatMessages();
+      renderCalendar();
+    };
+    cardEl.querySelector('.chat-confirm-btn').onclick = () => commitChatDraft(msg);
+  });
+
+  list.scrollTop = list.scrollHeight;
+}
+
+async function sendChatMessage(overrideText) {
+  if (state.isSendingChat) return;
+  const input = document.getElementById('chatInput');
+  const text = (overrideText ?? input.value).trim();
+  if (!text) {
+    input.focus();
+    return;
+  }
+
+  if (!overrideText) {
+    input.value = '';
+    input.style.height = 'auto';
+  }
+
+  state.isSendingChat = true;
+  document.getElementById('chatSendBtn').disabled = true;
+
+  // Mark any previous open draft as dismissed so only the newest proposal stays live
+  for (const m of state.chatMessages) {
+    if (m.draft && m.draft.status === 'draft' && m.draft !== state.pendingClarification) {
+      m.draft.status = 'dismissed';
+    }
+  }
+
+  const typingId = `typing-${Date.now()}`;
+  state.chatMessages.push({ id: `u-${Date.now()}`, role: 'user', text });
+  state.chatMessages.push({ id: typingId, role: 'assistant', typing: true });
+  renderChatMessages();
+
+  const parsed = await parseEventPrompt(text);
+
+  let draft;
+  if (state.pendingClarification) {
+    // Dismiss previous incomplete card visually and merge into new reply
+    for (const m of state.chatMessages) {
+      if (m.draft === state.pendingClarification) m.draft.status = 'dismissed';
+    }
+    draft = mergeFollowUpDraft(state.pendingClarification, parsed);
+  } else {
+    draft = parsedToDraft(parsed);
+  }
+
+  // Replace typing indicator with real assistant reply
+  const typingIdx = state.chatMessages.findIndex((m) => m.id === typingId);
+  const replyMsg = {
+    id: `a-${Date.now()}`,
+    role: 'assistant',
+    html: buildAssistantSummaryHtml(draft),
+    draft
+  };
+  if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
+  else state.chatMessages.push(replyMsg);
+
+  if (draftIsReady(draft)) {
+    state.aiDraft = draft;
+    state.pendingClarification = null;
+  } else {
+    state.aiDraft = null;
+    state.pendingClarification = draft;
+  }
+
+  state.isSendingChat = false;
+  document.getElementById('chatSendBtn').disabled = false;
+
+  renderChatMessages();
   renderCalendar();
 }
 
-function commitAiDraft() {
-  const d = state.aiDraft;
-  if (!d || !d.title.trim() || !d.days.length || d.start === null) return;
+function commitChatDraft(msg) {
+  const d = msg.draft;
+  if (!draftIsReady(d)) return;
 
   const color = CATEGORY_TO_COLOR[d.category] || 'mint';
-  const duration = Math.max(0.25, (d.durationMinutes || 60) / 60);
+  const duration = Math.max(0.25, d.durationMinutes / 60);
+  const addedIds = [];
 
   for (const dayIdx of d.days) {
-    state.events.push({
+    const newEv = {
       id: makeId(),
       title: d.title.trim(),
       day: dayIdx,
@@ -954,20 +1376,30 @@ function commitAiDraft() {
       repeat: d.repeat,
       location: d.location.trim(),
       notes: ''
-    });
+    };
+    state.events.push(newEv);
+    addedIds.push(newEv.id);
   }
 
-  const count = d.days.length;
+  d.status = 'added';
   state.aiDraft = null;
-  document.getElementById('aiCommandInput').value = '';
+  state.pendingClarification = null;
   saveEvents();
-  renderAiReviewPanel();
+  renderChatMessages();
   renderAll();
-  showToast(count > 1 ? `Added ${count} events to schedule` : `Added "${d.title.trim()}"`);
+
+  showToast(
+    addedIds.length > 1 ? `Added ${addedIds.length} events for "${d.title.trim()}"` : `Added "${d.title.trim()}"`,
+    () => {
+      state.events = state.events.filter((e) => !addedIds.includes(e.id));
+      saveEvents();
+      renderAll();
+    }
+  );
 }
 
 /* ==========================================================================
-   Event Inspector (Create / Edit / Duplicate / Delete + Undo Toast)
+   Event Inspector (Edit / Duplicate / Delete + Undo Toast)
    ========================================================================== */
 
 function populateInspectorDayOptions() {
@@ -1001,12 +1433,10 @@ function openInspectorEdit(eventId) {
   const ev = state.events.find((e) => e.id === eventId);
   if (!ev) return;
 
-  state.inspector = { mode: 'edit', eventId: ev.id };
+  state.inspectorEventId = ev.id;
   state.inspectorColor = ev.color;
 
   populateInspectorDayOptions();
-  document.getElementById('inspectorEyebrow').textContent = 'EVENT DETAILS';
-  document.getElementById('inspectorHeading').textContent = 'Edit Event';
   document.getElementById('insTitle').value = ev.title;
   document.getElementById('insDay').value = String(ev.day);
   document.getElementById('insCategory').value = ev.category || 'personal';
@@ -1025,40 +1455,13 @@ function openInspectorEdit(eventId) {
   }
   durSelect.value = durMins;
 
-  document.getElementById('insDelete').classList.remove('hidden');
-  document.getElementById('insDuplicate').classList.remove('hidden');
-  document.getElementById('insUseAi').classList.add('hidden');
-  renderInspectorSwatches();
-  document.getElementById('inspectorBackdrop').classList.remove('hidden');
-  document.getElementById('insTitle').focus();
-}
-
-function openInspectorCreate(dayIndex, hour) {
-  state.inspector = { mode: 'create' };
-  state.inspectorColor = 'mint';
-
-  populateInspectorDayOptions();
-  document.getElementById('inspectorEyebrow').textContent = 'NEW EVENT';
-  document.getElementById('inspectorHeading').textContent = `Schedule on ${DAYS[dayIndex].full}`;
-  document.getElementById('insTitle').value = '';
-  document.getElementById('insDay').value = String(dayIndex);
-  document.getElementById('insCategory').value = 'study';
-  document.getElementById('insStart').value = floatToTimeInput(hour);
-  document.getElementById('insDuration').value = '60';
-  document.getElementById('insRepeat').value = 'Once';
-  document.getElementById('insLocation').value = '';
-  document.getElementById('insNotes').value = '';
-
-  document.getElementById('insDelete').classList.add('hidden');
-  document.getElementById('insDuplicate').classList.add('hidden');
-  document.getElementById('insUseAi').classList.remove('hidden');
   renderInspectorSwatches();
   document.getElementById('inspectorBackdrop').classList.remove('hidden');
   document.getElementById('insTitle').focus();
 }
 
 function closeInspector() {
-  state.inspector = null;
+  state.inspectorEventId = null;
   document.getElementById('inspectorBackdrop').classList.add('hidden');
 }
 
@@ -1168,8 +1571,17 @@ function exportCalendarIcs() {
    Event Wiring & Keyboard Shortcuts
    ========================================================================== */
 
+function openChatDrawer() {
+  const panel = document.getElementById('aiChatPanel');
+  panel.classList.add('chat-open');
+  setTimeout(() => document.getElementById('chatInput').focus(), 100);
+}
+
+function closeChatDrawer() {
+  document.getElementById('aiChatPanel').classList.remove('chat-open');
+}
+
 function bindEvents() {
-  // Platform-appropriate shortcut badge
   const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
   const hint = document.getElementById('shortcutHint');
   if (hint) hint.textContent = isMac ? '⌘K' : 'Ctrl K';
@@ -1194,6 +1606,12 @@ function bindEvents() {
     saveSettings();
     applyTheme();
   };
+  document.getElementById('openChatBtn').onclick = () => {
+    const panel = document.getElementById('aiChatPanel');
+    if (panel.classList.contains('chat-open')) closeChatDrawer();
+    else openChatDrawer();
+  };
+  document.getElementById('chatCloseBtn').onclick = closeChatDrawer;
   document.getElementById('settingsBtn').onclick = openSettings;
   document.getElementById('avatarBtn').onclick = openSettings;
 
@@ -1207,65 +1625,36 @@ function bindEvents() {
 
   // Mobile bottom navigation
   document.getElementById('navSchedule').onclick = () => {
+    closeChatDrawer();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   document.getElementById('navAdd').onclick = () => {
-    const input = document.getElementById('aiCommandInput');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => input.focus(), 180);
+    const panel = document.getElementById('aiChatPanel');
+    if (panel.classList.contains('chat-open')) closeChatDrawer();
+    else openChatDrawer();
   };
   document.getElementById('navSettings').onclick = openSettings;
 
-  // AI Command Bar
-  const aiInput = document.getElementById('aiCommandInput');
-  aiInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+  // AI Chat Composer
+  const chatInput = document.getElementById('chatInput');
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = `${Math.min(110, chatInput.scrollHeight)}px`;
+  });
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      runAiCommand();
+      sendChatMessage();
     }
   });
-  document.getElementById('aiReviewBtn').onclick = () => runAiCommand();
-  document.querySelectorAll('.chip-btn').forEach((chip) => {
-    chip.onclick = () => runAiCommand(chip.dataset.prompt);
-  });
-
-  // Inline AI Review Panel controls (live-updates ghost preview)
-  document.getElementById('revTitle').oninput = (e) => {
-    if (!state.aiDraft) return;
-    state.aiDraft.title = e.target.value;
-    syncAiReviewValidation();
-    renderCalendar();
-  };
-  document.getElementById('revStart').onchange = (e) => {
-    if (!state.aiDraft) return;
-    state.aiDraft.start = timeInputToFloat(e.target.value);
-    syncAiReviewValidation();
-    renderCalendar();
-  };
-  document.getElementById('revDuration').onchange = (e) => {
-    if (!state.aiDraft) return;
-    state.aiDraft.durationMinutes = Number(e.target.value) || 60;
-    renderCalendar();
-  };
-  document.getElementById('revCategory').onchange = (e) => {
-    if (!state.aiDraft) return;
-    state.aiDraft.category = e.target.value;
-    renderCalendar();
-  };
-  document.getElementById('revRepeat').onchange = (e) => {
-    if (!state.aiDraft) return;
-    state.aiDraft.repeat = e.target.value;
-  };
-  document.getElementById('revLocation').oninput = (e) => {
-    if (!state.aiDraft) return;
-    state.aiDraft.location = e.target.value;
-  };
-  document.getElementById('revCancel').onclick = () => {
+  document.getElementById('chatSendBtn').onclick = () => sendChatMessage();
+  document.getElementById('chatClearBtn').onclick = () => {
     state.aiDraft = null;
-    renderAiReviewPanel();
+    state.pendingClarification = null;
+    state.chatMessages = [createWelcomeMessage()];
+    renderChatMessages();
     renderCalendar();
   };
-  document.getElementById('revConfirm').onclick = commitAiDraft;
 
   // Inspector Modal
   document.getElementById('inspectorClose').onclick = closeInspector;
@@ -1280,17 +1669,9 @@ function bindEvents() {
       renderInspectorSwatches();
     }
   };
-  document.getElementById('insUseAi').onclick = () => {
-    const dayIdx = Number(document.getElementById('insDay').value);
-    const startFloat = timeInputToFloat(document.getElementById('insStart').value) ?? 9;
-    closeInspector();
-    const input = document.getElementById('aiCommandInput');
-    input.value = `on ${DAYS[dayIdx].full} at ${fmtHourFloat(startFloat, false)} for 1 hour `;
-    input.focus();
-  };
   document.getElementById('insDuplicate').onclick = () => {
-    if (!state.inspector?.eventId) return;
-    const orig = state.events.find((e) => e.id === state.inspector.eventId);
+    if (!state.inspectorEventId) return;
+    const orig = state.events.find((e) => e.id === state.inspectorEventId);
     if (!orig) return;
     state.events.push({ ...orig, id: makeId(), title: `${orig.title} (copy)` });
     saveEvents();
@@ -1299,8 +1680,8 @@ function bindEvents() {
     showToast(`Duplicated "${orig.title}"`);
   };
   document.getElementById('insDelete').onclick = () => {
-    if (!state.inspector?.eventId) return;
-    const idx = state.events.findIndex((e) => e.id === state.inspector.eventId);
+    if (!state.inspectorEventId) return;
+    const idx = state.events.findIndex((e) => e.id === state.inspectorEventId);
     if (idx < 0) return;
     const removed = state.events[idx];
     state.events.splice(idx, 1);
@@ -1315,29 +1696,24 @@ function bindEvents() {
   };
   document.getElementById('inspectorForm').onsubmit = (e) => {
     e.preventDefault();
+    const ev = state.events.find((x) => x.id === state.inspectorEventId);
+    if (!ev) return;
+
     const title = document.getElementById('insTitle').value.trim() || 'Untitled event';
     const day = Number(document.getElementById('insDay').value);
     const category = document.getElementById('insCategory').value;
-    const start = timeInputToFloat(document.getElementById('insStart').value) ?? 9;
+    const parsedStart = timeInputToFloat(document.getElementById('insStart').value);
+    const start = parsedStart !== null ? snap15(parsedStart) : ev.start;
     const duration = Math.max(0.25, Number(document.getElementById('insDuration').value) / 60);
     const repeat = document.getElementById('insRepeat').value;
     const location = document.getElementById('insLocation').value.trim();
     const notes = document.getElementById('insNotes').value.trim();
 
-    if (state.inspector?.mode === 'edit') {
-      const ev = state.events.find((x) => x.id === state.inspector.eventId);
-      if (ev) {
-        Object.assign(ev, { title, day, category, start, duration, repeat, location, notes, color: state.inspectorColor });
-      }
-      showToast(`Saved "${title}"`);
-    } else {
-      state.events.push({ id: makeId(), title, day, category, start, duration, repeat, location, notes, color: state.inspectorColor });
-      showToast(`Added "${title}"`);
-    }
-
+    Object.assign(ev, { title, day, category, start, duration, repeat, location, notes, color: state.inspectorColor });
     saveEvents();
     closeInspector();
     renderAll();
+    showToast(`Saved "${title}"`);
   };
 
   // Settings Drawer
@@ -1369,6 +1745,7 @@ function bindEvents() {
       saveSettings();
       openSettings();
       renderAll();
+      renderChatMessages();
     };
   });
   document.querySelectorAll('#setWeekStartSeg .seg-btn').forEach((btn) => {
@@ -1379,6 +1756,7 @@ function bindEvents() {
       saveSettings();
       openSettings();
       renderAll();
+      renderChatMessages();
     };
   });
   document.getElementById('setStartHour').onchange = (e) => {
@@ -1415,17 +1793,13 @@ function bindEvents() {
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      document.getElementById('aiCommandInput').focus();
+      openChatDrawer();
       return;
     }
     if (e.key === 'Escape') {
       if (!document.getElementById('inspectorBackdrop').classList.contains('hidden')) closeInspector();
       else if (!document.getElementById('settingsBackdrop').classList.contains('hidden')) closeSettings();
-      else if (state.aiDraft) {
-        state.aiDraft = null;
-        renderAiReviewPanel();
-        renderCalendar();
-      }
+      else if (document.getElementById('aiChatPanel').classList.contains('chat-open')) closeChatDrawer();
       return;
     }
     const tag = document.activeElement?.tagName;
@@ -1447,6 +1821,7 @@ function bindEvents() {
    ========================================================================== */
 
 bindEvents();
+renderChatMessages();
 renderAll();
 setInterval(() => {
   renderHeaderMeta();

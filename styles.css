@@ -11,7 +11,7 @@
   --ink: #162320;
   --muted: #5e7069;
   --line: #dce6e0;
-  --line-subtle: rgba(220, 230, 224, 0.65);
+  --line-subtle: rgba(220, 230, 224, 0.68);
 
   /* Brand & Status Accents */
   --accent: #216351;
@@ -29,7 +29,7 @@
   /* Calendar Surface Accents */
   --weekend-bg: rgba(22, 35, 32, 0.02);
   --today-wash: rgba(33, 99, 81, 0.055);
-  --slot-hover: rgba(33, 99, 81, 0.045);
+  --slot-hover: rgba(33, 99, 81, 0.03);
 
   /* Category / Event Palette (6 semantic variants) */
   --ev-mint-bg: #dcf1e9;
@@ -74,7 +74,7 @@ body.dark {
   --bg: #0e1513;
   --surface: #151f1c;
   --surface-2: #1c2925;
-  --surface-glass: rgba(21, 31, 28, 0.88);
+  --surface-glass: rgba(21, 31, 28, 0.9);
   --ink: #ecf5f1;
   --muted: #8ea59c;
   --line: #253630;
@@ -96,7 +96,7 @@ body.dark {
   /* Calendar Surface Accents */
   --weekend-bg: rgba(255, 255, 255, 0.02);
   --today-wash: rgba(56, 168, 136, 0.08);
-  --slot-hover: rgba(56, 168, 136, 0.08);
+  --slot-hover: rgba(56, 168, 136, 0.05);
 
   /* Dark-Adapted Translucent Jewel Event Tints */
   --ev-mint-bg: rgba(45, 138, 110, 0.24);
@@ -151,6 +151,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+body.is-dragging-event,
+body.is-dragging-event * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+body.is-resizing-event,
+body.is-resizing-event * {
+  cursor: ns-resize !important;
+  user-select: none !important;
+}
+
 button,
 input,
 select,
@@ -197,7 +209,6 @@ textarea:focus-visible {
   margin: 0;
 }
 
-/* Custom Subtle Scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -215,9 +226,9 @@ textarea:focus-visible {
    ========================================================================== */
 
 .app-shell {
-  max-width: 1240px;
+  max-width: 1460px;
   margin: 0 auto;
-  padding: 20px 28px 64px;
+  padding: 18px 24px 48px;
 }
 
 .topbar {
@@ -225,7 +236,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .brand-lockup {
@@ -303,6 +314,19 @@ textarea:focus-visible {
   background: var(--surface-2);
 }
 
+.chat-toggle-btn {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(33, 99, 81, 0.22);
+}
+
 .icon-btn {
   width: 36px;
   height: 36px;
@@ -366,75 +390,6 @@ textarea:focus-visible {
   box-shadow: var(--shadow-sm);
 }
 
-/* ==========================================================================
-   Hero AI Command Bar (Above the Fold)
-   ========================================================================== */
-
-.ai-command-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  padding: 14px 16px;
-  box-shadow: var(--shadow-md);
-  margin-bottom: 16px;
-}
-
-.ai-input-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sparkle-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(33, 99, 81, 0.24);
-}
-
-.ai-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  font-size: 14px;
-  font-weight: 500;
-  padding: 8px 4px;
-  color: var(--ink);
-}
-
-.ai-input::placeholder {
-  color: var(--muted);
-}
-
-.ai-input:focus-visible {
-  outline: none;
-}
-
-.ai-command-card:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-md);
-}
-
-.kbd-hint {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 4px 8px;
-  flex-shrink: 0;
-}
-
 .primary-btn {
   background: var(--accent);
   color: #ffffff;
@@ -453,7 +408,7 @@ textarea:focus-visible {
 }
 
 .primary-btn:disabled {
-  opacity: 0.48;
+  opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
 }
@@ -487,158 +442,19 @@ textarea:focus-visible {
   opacity: 0.85;
 }
 
-.ai-chips-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-subtle);
-}
+/* ==========================================================================
+   Two-Column Workspace Grid (Calendar Left + AI Chat Terminal Right)
+   ========================================================================== */
 
-.ai-chips-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  margin-right: 2px;
-}
-
-.chip-btn {
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 11px;
-  font-weight: 600;
-  transition: transform 120ms ease, opacity 150ms ease;
-}
-
-.chip-btn:hover {
-  opacity: 0.86;
-  transform: translateY(-1px);
-}
-
-/* Inline Editable AI Review Panel */
-.ai-review-panel {
-  margin-top: 12px;
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  border: 1.5px solid var(--accent);
-}
-
-.ai-review-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.ai-review-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.status-pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 99px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.clarification-banner {
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--warning-bg);
-  color: var(--warning-ink);
-  border: 1px solid var(--warning-line);
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.review-grid {
+.workspace-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 375px;
+  gap: 18px;
+  align-items: start;
 }
 
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.field-group.span-2 {
-  grid-column: span 2;
-}
-
-.field-label {
-  font-size: 10px;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-}
-
-.field-control {
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 8px 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.field-control.needs-attention {
-  border-color: var(--coral);
-  box-shadow: 0 0 0 2px var(--coral-soft);
-}
-
-.day-pill-picker {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.day-pill-btn {
-  flex: 1;
-  min-width: 30px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
-  transition: all 140ms ease;
-}
-
-.day-pill-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.ai-review-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+.calendar-pane {
+  min-width: 0;
 }
 
 /* ==========================================================================
@@ -650,7 +466,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 12px;
 }
 
@@ -680,7 +496,7 @@ textarea:focus-visible {
 }
 
 .week-label {
-  min-width: 175px;
+  min-width: 170px;
 }
 
 .week-label strong {
@@ -701,18 +517,18 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .filter-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
+  gap: 5px;
+  padding: 5px 10px;
   border-radius: 99px;
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   transition: all 150ms ease;
@@ -730,8 +546,8 @@ textarea:focus-visible {
 }
 
 .cat-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -750,13 +566,13 @@ textarea:focus-visible {
 .kpi-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 6px 11px;
   border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .kpi-pill .kpi-muted {
@@ -849,7 +665,7 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   Proportional Calendar Grid (Continuous Day Columns)
+   Proportional Calendar Grid & 15-Minute Drag-and-Drop
    ========================================================================== */
 
 .schedule-card {
@@ -865,7 +681,7 @@ textarea:focus-visible {
 }
 
 .calendar-frame {
-  min-width: 780px;
+  min-width: 720px;
 }
 
 .calendar-frame.day-mode {
@@ -874,13 +690,13 @@ textarea:focus-visible {
 
 .cal-header-row {
   display: grid;
-  grid-template-columns: 64px repeat(7, minmax(100px, 1fr));
+  grid-template-columns: 62px repeat(7, minmax(92px, 1fr));
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
 
 .calendar-frame.day-mode .cal-header-row {
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 62px 1fr;
 }
 
 .tz-corner {
@@ -895,7 +711,7 @@ textarea:focus-visible {
 }
 
 .day-head {
-  padding: 12px 8px;
+  padding: 12px 6px;
   border-right: 1px solid var(--line);
   text-align: center;
   transition: background-color 150ms ease;
@@ -926,10 +742,10 @@ textarea:focus-visible {
 
 .day-head .day-num {
   margin: 5px auto 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 750;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -943,12 +759,12 @@ textarea:focus-visible {
 
 .cal-body {
   display: grid;
-  grid-template-columns: 64px repeat(7, minmax(100px, 1fr));
+  grid-template-columns: 62px repeat(7, minmax(92px, 1fr));
   position: relative;
 }
 
 .calendar-frame.day-mode .cal-body {
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 62px 1fr;
 }
 
 .time-axis {
@@ -961,7 +777,7 @@ textarea:focus-visible {
   position: absolute;
   right: 8px;
   transform: translateY(-50%);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -970,13 +786,13 @@ textarea:focus-visible {
 
 .now-pill {
   position: absolute;
-  right: 5px;
+  right: 4px;
   transform: translateY(-50%);
   background: var(--coral);
   color: #ffffff;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 750;
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 99px;
   z-index: 12;
   font-variant-numeric: tabular-nums;
@@ -1001,17 +817,24 @@ textarea:focus-visible {
 }
 
 .hour-slot {
+  position: relative;
   border-bottom: 1px solid var(--line-subtle);
-  cursor: pointer;
-  transition: background-color 120ms ease;
+}
+
+/* Subtle 30-minute guideline to make 15-min drag boundaries obvious */
+.hour-slot::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-bottom: 1px dashed var(--line-subtle);
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .hour-slot:last-child {
   border-bottom: 0;
-}
-
-.hour-slot:hover {
-  background: var(--slot-hover);
 }
 
 /* Current Time Line inside Today Column Only */
@@ -1037,22 +860,31 @@ textarea:focus-visible {
   box-shadow: 0 0 0 2px var(--surface);
 }
 
-/* Event Blocks */
+/* Draggable Event Blocks */
 .event {
   position: absolute;
   border-radius: 9px;
-  padding: 6px 8px;
+  padding: 5px 7px 8px;
   overflow: hidden;
   z-index: 4;
   text-align: left;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-  transition: transform 120ms ease, box-shadow 140ms ease, z-index 0s;
+  transition: transform 120ms ease, box-shadow 140ms ease, opacity 120ms ease;
 }
 
 .event:hover {
   transform: translateY(-1px);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
   z-index: 15;
+}
+
+.event.drag-origin {
+  opacity: 0.28;
+  transform: none;
+  box-shadow: none;
 }
 
 .event-top {
@@ -1064,7 +896,7 @@ textarea:focus-visible {
 
 .event strong {
   display: block;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
@@ -1080,9 +912,9 @@ textarea:focus-visible {
 
 .event .ev-time {
   display: block;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
-  opacity: 0.85;
+  opacity: 0.88;
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -1100,27 +932,532 @@ textarea:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* Semantic Event Color Variants */
-.event.mint { background: var(--ev-mint-bg); color: var(--ev-mint-ink); border-left: 3.5px solid var(--ev-mint-bar); }
-.event.peach { background: var(--ev-peach-bg); color: var(--ev-peach-ink); border-left: 3.5px solid var(--ev-peach-bar); }
-.event.lilac { background: var(--ev-lilac-bg); color: var(--ev-lilac-ink); border-left: 3.5px solid var(--ev-lilac-bar); }
-.event.blue { background: var(--ev-blue-bg); color: var(--ev-blue-ink); border-left: 3.5px solid var(--ev-blue-bar); }
-.event.rose { background: var(--ev-rose-bg); color: var(--ev-rose-ink); border-left: 3.5px solid var(--ev-rose-bar); }
-.event.slate { background: var(--ev-slate-bg); color: var(--ev-slate-ink); border-left: 3.5px solid var(--ev-slate-bar); }
+/* Bottom 15-min Resize Handle */
+.event-resize-handle {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 7px;
+  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-/* Live Dashed Ghost Preview for AI Review */
+.event-resize-handle::after {
+  content: "";
+  width: 22px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.event:hover .event-resize-handle::after {
+  opacity: 0.45;
+}
+
+/* Live Drop Preview during 15-minute Drag */
+.event-drop-preview {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  border-radius: 9px;
+  padding: 6px 8px;
+  z-index: 22;
+  pointer-events: none;
+  outline: 2px solid var(--accent);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.drag-time-badge {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantic Event Color Variants */
+.event.mint, .event-drop-preview.mint { background: var(--ev-mint-bg); color: var(--ev-mint-ink); border-left: 3.5px solid var(--ev-mint-bar); }
+.event.peach, .event-drop-preview.peach { background: var(--ev-peach-bg); color: var(--ev-peach-ink); border-left: 3.5px solid var(--ev-peach-bar); }
+.event.lilac, .event-drop-preview.lilac { background: var(--ev-lilac-bg); color: var(--ev-lilac-ink); border-left: 3.5px solid var(--ev-lilac-bar); }
+.event.blue, .event-drop-preview.blue { background: var(--ev-blue-bg); color: var(--ev-blue-ink); border-left: 3.5px solid var(--ev-blue-bar); }
+.event.rose, .event-drop-preview.rose { background: var(--ev-rose-bg); color: var(--ev-rose-ink); border-left: 3.5px solid var(--ev-rose-bar); }
+.event.slate, .event-drop-preview.slate { background: var(--ev-slate-bg); color: var(--ev-slate-ink); border-left: 3.5px solid var(--ev-slate-bar); }
+
+/* Live Dashed Ghost Preview from AI Chat */
 .event-ghost {
   z-index: 11;
   border: 2px dashed var(--accent);
   border-left-width: 3.5px;
   border-left-style: solid;
   pointer-events: none;
+  cursor: default;
   animation: ghostPulse 1.8s ease-in-out infinite;
 }
 
 @keyframes ghostPulse {
   0%, 100% { opacity: 0.96; }
   50% { opacity: 0.72; }
+}
+
+/* ==========================================================================
+   Side AI Chatbox Terminal (ChatGPT / Gemini Style)
+   ========================================================================== */
+
+.ai-chat-panel {
+  position: sticky;
+  top: 18px;
+  height: calc(100vh - 96px);
+  min-height: 540px;
+  max-height: 820px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sparkle-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(33, 99, 81, 0.22);
+}
+
+.chat-title-wrap strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+
+.chat-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.chat-online-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-clear-btn {
+  padding: 5px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.chat-clear-btn:hover {
+  color: var(--ink);
+}
+
+.chat-close-btn {
+  display: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chat-msg {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  animation: msgFadeIn 180ms ease;
+}
+
+@keyframes msgFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-msg.user {
+  justify-content: flex-end;
+}
+
+.chat-user-bubble {
+  background: var(--accent);
+  color: #ffffff;
+  padding: 9px 13px;
+  border-radius: 16px 16px 4px 16px;
+  max-width: 86%;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 500;
+  word-break: break-word;
+  box-shadow: 0 3px 10px rgba(33, 99, 81, 0.18);
+}
+
+.chat-ai-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.chat-ai-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-ai-bubble {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px 16px 16px 16px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.chat-ai-bubble p {
+  margin: 0;
+}
+
+.chat-ai-bubble p + p {
+  margin-top: 6px;
+}
+
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.starter-chip {
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.starter-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Typing dots animation */
+.typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+}
+
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: dotBounce 1.1s infinite ease-in-out;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* Inline Event Card inside AI Chat Reply */
+.chat-event-card {
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  border-radius: 13px;
+  padding: 11px;
+  display: grid;
+  gap: 9px;
+  box-shadow: var(--shadow-sm);
+}
+
+.chat-event-card.settled {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+
+.chat-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.status-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.chat-card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.chat-card-grid .span-2 {
+  grid-column: span 2;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-label {
+  font-size: 9.5px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+
+.field-control {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.modal .field-control,
+.drawer .field-control {
+  background: var(--surface);
+}
+
+.field-control.needs-attention {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 2px var(--coral-soft);
+}
+
+.day-pill-picker {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.day-pill-btn {
+  height: 29px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  transition: all 130ms ease;
+}
+
+.day-pill-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.chat-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.chat-card-actions .primary-btn {
+  padding: 7px 12px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+
+.chat-card-actions .secondary-btn {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  border-radius: 9px;
+}
+
+.chat-settled-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--accent-ink);
+}
+
+/* Chat Composer Dock */
+.chat-composer {
+  padding: 11px 13px 13px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 7px 8px 7px 12px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.composer-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.chat-textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  resize: none;
+  font-size: 13px;
+  line-height: 1.45;
+  max-height: 110px;
+  padding: 4px 0;
+  color: var(--ink);
+}
+
+.chat-textarea::placeholder {
+  color: var(--muted);
+}
+
+.chat-textarea:focus-visible {
+  outline: none;
+}
+
+.chat-send-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, transform 120ms ease, opacity 150ms ease;
+}
+
+.chat-send-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.chat-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 0 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.kbd-hint {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 5px;
 }
 
 /* ==========================================================================
@@ -1183,6 +1520,7 @@ textarea:focus-visible {
   padding: 11px 14px;
   border-radius: 11px;
   text-align: left;
+  cursor: pointer;
   transition: transform 120ms ease, box-shadow 140ms ease;
 }
 
@@ -1216,13 +1554,6 @@ body.dark .agenda-repeat-tag {
   background: rgba(255, 255, 255, 0.09);
 }
 
-.agenda-empty-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 /* ==========================================================================
    Modals & Settings Slide-Over Drawer
    ========================================================================== */
@@ -1235,7 +1566,7 @@ body.dark .agenda-repeat-tag {
   display: grid;
   place-items: center;
   padding: 18px;
-  z-index: 40;
+  z-index: 45;
 }
 
 .modal {
@@ -1329,7 +1660,6 @@ body.dark .agenda-repeat-tag {
   gap: 8px;
 }
 
-/* Settings Slide-Over Drawer */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -1337,7 +1667,7 @@ body.dark .agenda-repeat-tag {
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: flex-end;
-  z-index: 45;
+  z-index: 48;
 }
 
 .drawer {
@@ -1427,11 +1757,43 @@ body.dark .agenda-repeat-tag {
 }
 
 /* ==========================================================================
-   Mobile & iOS PWA Safe Area
+   Responsive Breakpoints (Tablet Drawer & iOS Mobile PWA)
    ========================================================================== */
 
 .bottom-nav {
   display: none;
+}
+
+@media (max-width: 1059px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-toggle-btn {
+    display: inline-flex;
+  }
+
+  .ai-chat-panel {
+    display: none;
+    position: fixed;
+    top: auto;
+    right: 14px;
+    left: 14px;
+    bottom: 14px;
+    height: min(78vh, 640px);
+    min-height: 0;
+    max-height: none;
+    z-index: 42;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .ai-chat-panel.chat-open {
+    display: flex;
+  }
+
+  .chat-close-btn {
+    display: inline-flex;
+  }
 }
 
 @media (max-width: 767px) {
@@ -1447,28 +1809,17 @@ body.dark .agenda-repeat-tag {
     font-size: 15.5px;
   }
 
-  .kbd-hint {
+  .chat-toggle-btn {
     display: none;
   }
 
-  .ai-input-row {
-    flex-wrap: wrap;
+  .top-actions .btn-pill {
+    display: none;
   }
 
-  .ai-input-row .primary-btn {
-    width: 100%;
-  }
-
-  .review-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .field-group.span-2 {
-    grid-column: span 2;
-  }
-
-  .controls-bar {
-    gap: 10px;
+  .view-toggle .view-btn {
+    padding: 5px 9px;
+    font-size: 11px;
   }
 
   .week-nav-group {
@@ -1481,13 +1832,11 @@ body.dark .agenda-repeat-tag {
     min-width: 0;
   }
 
-  .view-toggle .view-btn {
-    padding: 5px 9px;
-    font-size: 11px;
-  }
-
-  .top-actions .btn-pill {
-    display: none;
+  .ai-chat-panel {
+    left: 8px;
+    right: 8px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    height: min(74vh, 580px);
   }
 
   .bottom-nav {

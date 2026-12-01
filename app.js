@@ -1173,7 +1173,7 @@ async function parseEventPrompt(prompt) {
     const data = await response.json();
     const badge = document.getElementById('chatEngineBadge');
     if (badge) {
-      badge.textContent = data.source?.startsWith('gemini') ? 'Gemini + Rules' : 'Local rules';
+      badge.textContent = data.source?.startsWith('openrouter') ? 'OpenRouter + Rules' : data.source?.startsWith('gemini') ? 'Gemini + Rules' : 'Local rules';
     }
     return { ...data.event, source: data.source || 'AI' };
   } catch {
@@ -1312,7 +1312,7 @@ function renderChatMessages() {
           <div class="chat-event-card" data-msg-id="${escapeHtml(msg.id)}">
             <div class="chat-card-head">
               <span class="field-label">${ready ? 'Live preview on grid' : 'Needs details'}</span>
-              <span class="status-pill">${escapeHtml(d.source?.startsWith('gemini') ? 'Gemini' : 'Smart AI')}</span>
+              <span class="status-pill">${escapeHtml(d.source?.startsWith('openrouter') ? 'OpenRouter' : d.source?.startsWith('gemini') ? 'Gemini' : 'Smart AI')}</span>
             </div>
 
             <div class="chat-card-grid">

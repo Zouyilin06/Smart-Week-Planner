@@ -65,6 +65,28 @@ module.exports = async function handler(req, res) {
   if (!prompt) return res.status(400).json({ error: 'A prompt is required.' });
   const { parseNaturalLanguage } = await import('../parser.mjs');
   const extracted = parseNaturalLanguage(prompt);
+  if (process.env.OPENROUTER_API_KEY) {
+    const model = (process.env.OPENROUTER_MODEL || 'baidu/ernie-5.5-flash-preview:free').replace(/["'\\\r\n].*$/, '').trim();
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': process.env.OPENROUTER_SITE_URL || 'http://localhost:4173', 'X-Title': 'Smart Week Planner' },
+      body: JSON.stringify({ model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Parse calendar requests into valid JSON. Never guess missing times or days. Monday is day 0. Return title, dayOfWeek, recurrenceDays, startTime HH:mm, endTime HH:mm, durationMinutes, recurrence, category, location, reminderMinutes, clarificationNeeded, clarificationQuestion.' }, { role: 'user', content: JSON.stringify({ currentDate: new Date().toISOString().slice(0, 10), timezone: 'Asia/Shanghai', prompt }) }] })
+    });
+    const data = await response.json();
+    if (!response.ok) return res.status(502).json({ error: data.error?.message || 'The OpenRouter parser is unavailable.' });
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) return res.status(502).json({ error: 'OpenRouter returned an empty response.' });
+    const modelEvent = JSON.parse(text.replace(/^```json\s*/i, '').replace(/\s*```$/, ''));
+    const event = { ...modelEvent };
+    for (const key of ['dayOfWeek', 'date', 'startTime', 'endTime', 'durationMinutes', 'recurrence', 'recurrenceDays', 'startDate', 'category', 'reminderMinutes']) {
+      if (extracted[key] !== null && extracted[key] !== undefined && ((key === 'recurrenceDays' && extracted[key].length) || key !== 'recurrenceDays')) event[key] = extracted[key];
+    }
+    if (!modelEvent.title || modelEvent.title.toLowerCase() === 'new event') event.title = extracted.title;
+    event.clarificationNeeded = extracted.clarificationNeeded;
+    event.clarificationQuestion = extracted.clarificationQuestion;
+    event.issues = extracted.issues;
+    return res.status(200).json({ event, source: 'openrouter+rules' });
+  }
   if (!process.env.GEMINI_API_KEY) return res.status(200).json({ event: extracted, source: 'local-rules' });
 
   const model = (process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite').replace(/["'\\\r\n].*$/, '').trim();

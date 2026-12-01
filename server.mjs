@@ -27,6 +27,46 @@ function fallback(prompt) {
 
 async function parse(prompt) {
   const extracted = parseNaturalLanguage(prompt);
+  if (process.env.OPENROUTER_API_KEY) {
+    const model = (process.env.OPENROUTER_MODEL || 'baidu/ernie-5.5-flash-preview:free').replace(/["'\\\r\n].*$/, '').trim();
+    console.log(`[parser] calling OpenRouter model ${model}`);
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'HTTP-Referer': process.env.OPENROUTER_SITE_URL || 'http://localhost:4173',
+        'X-Title': 'Smart Week Planner'
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: 'Parse calendar requests into valid JSON. Never guess missing times or days. Monday is day 0. Return fields title, dayOfWeek, recurrenceDays, startTime HH:mm, endTime HH:mm, durationMinutes, recurrence, category, location, reminderMinutes, clarificationNeeded, clarificationQuestion. Preserve explicit facts from the user.' },
+          { role: 'user', content: JSON.stringify({ currentDate: new Date().toISOString().slice(0, 10), timezone: 'Asia/Shanghai', prompt }) }
+        ]
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      console.error(`[parser] OpenRouter request failed with HTTP ${response.status}: ${data.error?.message || 'unknown error'}`);
+      throw new Error(data.error?.message || 'OpenRouter request failed');
+    }
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new Error('OpenRouter returned an empty response.');
+    const modelEvent = JSON.parse(text.replace(/^```json\s*/i, '').replace(/\s*```$/, ''));
+    const event = { ...modelEvent };
+    for (const key of ['dayOfWeek', 'date', 'startTime', 'endTime', 'durationMinutes', 'recurrence', 'recurrenceDays', 'startDate', 'category', 'reminderMinutes']) {
+      if (extracted[key] !== null && extracted[key] !== undefined && ((key === 'recurrenceDays' && extracted[key].length) || key !== 'recurrenceDays')) event[key] = extracted[key];
+    }
+    if (!modelEvent.title || modelEvent.title.toLowerCase() === 'new event') event.title = extracted.title;
+    event.clarificationNeeded = extracted.clarificationNeeded;
+    event.clarificationQuestion = extracted.clarificationQuestion;
+    event.issues = extracted.issues;
+    console.log('[parser] OpenRouter response received');
+    return { event, source: 'openrouter+rules' };
+  }
   if (!process.env.GEMINI_API_KEY) {
     console.log('[parser] local fallback (GEMINI_API_KEY is not set)');
     return { event: extracted, source: 'local-rules' };

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f7f5" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>Smart Week Planner</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div><p class="eyebrow">YOUR WEEK, IN FOCUS</p><h1>Smart Week Planner</h1></div>
+      </div>
+      <div class="top-actions"><button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode">☼</button><button class="avatar" aria-label="Open profile">AM</button></div>
+    </header>
+
+    <main>
+      <section class="welcome-row">
+        <div><p class="eyebrow">MONDAY, NOVEMBER 30</p><h2>Good evening, Alex <span>✦</span></h2><p class="muted">A clear week starts with a clear plan.</p></div>
+        <button class="today-btn" id="todayBtn">Today</button>
+      </section>
+
+      <section class="week-toolbar" aria-label="Week navigation">
+        <button class="week-nav" id="prevWeek" aria-label="Previous week">‹</button>
+        <div class="week-label"><strong id="weekTitle">Nov 30 – Dec 6, 2026</strong><span id="weekCount">Week 49</span></div>
+        <button class="week-nav" id="nextWeek" aria-label="Next week">›</button>
+        <div class="view-toggle" role="tablist"><button class="view-btn active" data-view="week">Week</button><button class="view-btn" data-view="agenda">Agenda</button></div>
+      </section>
+
+      <section id="scheduleView" class="schedule-card" aria-label="Weekly schedule"></section>
+      <section id="agendaView" class="agenda-view hidden" aria-label="Agenda"></section>
+
+      <section class="quick-add">
+        <div class="quick-add-copy"><div class="sparkle">✦</div><div><strong>Plan with a sentence</strong><p>Try “Study chemistry Thursday at 4pm for 90 minutes”</p></div></div>
+        <button class="primary-btn" id="openAdd">＋ Add with AI</button>
+      </section>
+
+      <section class="insights-grid">
+        <article class="insight-card"><div class="insight-icon mint">◷</div><div><p class="eyebrow">THIS WEEK</p><strong id="eventCount">12 events</strong><p class="muted">3 hours of focus time</p></div></article>
+        <article class="insight-card"><div class="insight-icon peach">⌁</div><div><p class="eyebrow">NEXT UP</p><strong>Biology lecture</strong><p class="muted">Tomorrow · 9:30 AM</p></div></article>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Primary navigation"><button class="nav-item active"><span>▦</span>Schedule</button><button class="nav-item" id="navAdd"><span>✦</span>Add</button><button class="nav-item"><span>⚙</span>Settings</button></nav>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close-btn" id="closeModal" aria-label="Close">×</button><p class="eyebrow">SMART INPUT</p><h2 id="modalTitle">What would you like to plan?</h2><p class="muted">Describe an event naturally. You can review everything before it is added.</p><textarea id="eventPrompt" rows="3" placeholder="e.g. Team project every Tuesday at 3pm for 90 minutes"></textarea><div class="chips"><button data-prompt="Study chemistry Thursday at 4pm for 90 minutes">Study chemistry Thursday at 4pm</button><button data-prompt="Gym every Monday and Wednesday at 6pm">Gym every Monday and Wednesday</button></div><div class="modal-actions"><button class="secondary-btn" id="cancelModal">Cancel</button><button class="primary-btn" id="parsePrompt">Review event</button></div><div id="parseResult" class="parse-result hidden"></div></section></div>
+
+  <script src="app.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>

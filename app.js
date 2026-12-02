@@ -47,11 +47,26 @@ const CATEGORY_TO_COLOR = {
 };
 
 const UI_STYLES = [
-  { key: 'a', label: 'A · Linear Precision', dna: 'coss ui · Radix Themes · Vercel AI Elements', lightBg: '#f8f9fa', darkBg: '#0b0d10' },
-  { key: 'b', label: 'B · Cupertino Glass', dna: 'HeroUI · KokonutUI · Tremor · CopilotKit', lightBg: '#eef4ff', darkBg: '#090e1c' },
-  { key: 'c', label: 'C · Swiss Editorial', dna: 'Park UI · Catalyst · assistant-ui · DayPicker', lightBg: '#faf8f5', darkBg: '#141210' },
-  { key: 'd', label: 'D · Expressive Studio', dna: 'daisyUI v5 · Cult UI · Schedule-X', lightBg: '#eef2f6', darkBg: '#0f172a' }
+  { key: 'a', label: 'A · Linear Precision', dna: 'Dot-grid · JetBrains Mono · Mechanical snap · Vercel AI Trace', lightBg: '#fafafa', darkBg: '#0b0d10' },
+  { key: 'b', label: 'B · Cupertino Glass', dna: 'Aurora orbs · Frosted Bento Row · Plus Jakarta · iOS Spring', lightBg: '#e8f1ff', darkBg: '#070b18' },
+  { key: 'c', label: 'C · Swiss Editorial', dna: '3-Col Broadsheet · Mini-Month Rail · Instrument Serif · Calm Glide', lightBg: '#faf8f5', darkBg: '#161514' },
+  { key: 'd', label: 'D · Expressive Studio', dna: 'Left AI Coach · Blueprint Stripes · 2px Tactile · Elastic Bounce', lightBg: '#eef2f6', darkBg: '#0f172a' }
 ];
+
+function getDragSpringProfile() {
+  switch (state.settings.uiStyle) {
+    case 'a':
+      return { stiffness: 920, damping: 60, liftScale: 1.015, maxTilt: 0, tiltFactor: 0, settleMs: 170 };
+    case 'b':
+      return { stiffness: 520, damping: 32, liftScale: 1.045, maxTilt: 2.0, tiltFactor: 0.0024, settleMs: 300 };
+    case 'c':
+      return { stiffness: 420, damping: 42, liftScale: 1.012, maxTilt: 0, tiltFactor: 0, settleMs: 320 };
+    case 'd':
+      return { stiffness: 360, damping: 20, liftScale: 1.06, maxTilt: 3.0, tiltFactor: 0.0032, settleMs: 340 };
+    default:
+      return { stiffness: 560, damping: 38, liftScale: 1.038, maxTilt: 1.8, tiltFactor: 0.0022, settleMs: 280 };
+  }
+}
 
 const DEFAULT_SETTINGS = {
   name: 'Alex',
@@ -253,6 +268,7 @@ const state = {
   settings: initialSettings,
   events: loadEvents(),
   weekStart: getStartOfWeek(nowInit, initialSettings.weekStart),
+  miniMonthDate: new Date(nowInit.getFullYear(), nowInit.getMonth(), 1),
   view: isMobileInit ? 'day' : 'week',
   selectedDay: getMondayIndex(nowInit),
   activeCategory: 'all',
@@ -858,6 +874,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
         snapTargetEl.style.height = `${Math.max(26, ev.duration * HOUR_HEIGHT - 4)}px`;
 
         lastFrameTs = performance.now();
+        const springProf = getDragSpringProfile();
         const tickFrame = (nowTs) => {
           if (!isDragging || !floatingEl) return;
           const dt = (nowTs - lastFrameTs) / 1000;
@@ -866,11 +883,14 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
           const destX = pointerX - pointerOffsetX;
           const destY = pointerY - pointerOffsetY;
 
-          [sx, vx] = stepSpring(sx, destX, vx, 560, 38, dt);
-          [sy, vy] = stepSpring(sy, destY, vy, 560, 38, dt);
-          [sScale, vScale] = stepSpring(sScale, 1.038, vScale, 420, 26, dt);
+          [sx, vx] = stepSpring(sx, destX, vx, springProf.stiffness, springProf.damping, dt);
+          [sy, vy] = stepSpring(sy, destY, vy, springProf.stiffness, springProf.damping, dt);
+          [sScale, vScale] = stepSpring(sScale, springProf.liftScale, vScale, springProf.stiffness * 0.78, springProf.damping * 0.78, dt);
 
-          const targetTilt = Math.max(-1.8, Math.min(1.8, vx * 0.0022));
+          const rawTilt = vx * springProf.tiltFactor;
+          const targetTilt = springProf.maxTilt > 0
+            ? Math.max(-springProf.maxTilt, Math.min(springProf.maxTilt, rawTilt))
+            : 0;
           [sTilt, vTilt] = stepSpring(sTilt, targetTilt, vTilt, 320, 24, dt);
 
           floatingEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) scale(${sScale.toFixed(4)}) rotate(${sTilt.toFixed(2)}deg)`;
@@ -966,8 +986,9 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
           return;
         }
 
-        // Apple spring settle from lifted floating position into the exact slot rect
+        // Style-specific spring settle from lifted floating position into the exact slot rect
         if (floatingEl && dropCol) {
+          const dropProf = getDragSpringProfile();
           const dropRect = dropCol.getBoundingClientRect();
           const destX = dropRect.left + 3;
           const destY = dropRect.top + (finalStart - gridStart) * HOUR_HEIGHT + 2;
@@ -976,6 +997,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
 
           const settlingCard = floatingEl;
           settlingCard.classList.add('settling');
+          settlingCard.style.transitionDuration = `${dropProf.settleMs}ms`;
           void settlingCard.offsetWidth; // ensure transition triggers cleanly
           settlingCard.style.width = `${destW}px`;
           settlingCard.style.height = `${destH}px`;
@@ -1007,7 +1029,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
                 }
               );
             }
-          }, 280);
+          }, dropProf.settleMs);
         } else {
           floatingEl?.remove();
           card.classList.remove('drag-origin');
@@ -1097,6 +1119,199 @@ function syncViewVisibility() {
   document.getElementById('agendaView')?.classList.toggle('hidden', state.view !== 'agenda');
 }
 
+function renderBentoRow() {
+  const row = document.getElementById('bentoRow');
+  if (!row) return;
+
+  const totalHours = state.events.reduce((sum, ev) => sum + ev.duration, 0);
+  const roundedHours = Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
+
+  // Category share segments
+  const catOrder = ['classes', 'study', 'work', 'exercise', 'appointments', 'personal'];
+  const segmentsHtml = catOrder.map((catId) => {
+    const hrs = state.events.filter((e) => e.category === catId).reduce((s, e) => s + e.duration, 0);
+    if (!hrs || !totalHours) return '';
+    const pct = Math.max(6, (hrs / totalHours) * 100);
+    const meta = CATEGORIES.find((c) => c.id === catId);
+    return `<span class="bento-bar-seg" style="width:${pct.toFixed(1)}%;background:${meta?.dot || '#6c837c'}" title="${meta?.label || catId}: ${hrs.toFixed(1)}h"></span>`;
+  }).join('');
+
+  // Scan Mon-Fri for open >= 90-minute focus blocks
+  let openBlockCount = 0;
+  let bestGapLabel = 'No 90m+ weekday gaps';
+  let bestGapDur = 0;
+  const startB = state.settings.startHour;
+  const endB = state.settings.endHour;
+
+  for (let d = 0; d < 5; d++) {
+    const busy = state.events
+      .filter((e) => e.day === d)
+      .map((e) => [Math.max(startB, e.start), Math.min(endB, e.start + e.duration)])
+      .filter(([s, e]) => e > s)
+      .sort((a, b) => a[0] - b[0]);
+
+    let cursor = startB;
+    const gaps = [];
+    for (const [s, e] of busy) {
+      if (s - cursor >= 1.5) gaps.push([cursor, s]);
+      cursor = Math.max(cursor, e);
+    }
+    if (endB - cursor >= 1.5) gaps.push([cursor, endB]);
+
+    openBlockCount += gaps.length;
+    for (const [gs, ge] of gaps) {
+      if (ge - gs > bestGapDur) {
+        bestGapDur = ge - gs;
+        bestGapLabel = `${DAYS[d].short} · ${fmtHourFloat(gs, false)} – ${fmtHourFloat(ge, false)}`;
+      }
+    }
+  }
+
+  // Next up event
+  const now = new Date();
+  const todayIdx = getMondayIndex(now);
+  const nowHour = now.getHours() + now.getMinutes() / 60;
+  const order = getDisplayDayOrder();
+  const todayPos = order.indexOf(todayIdx);
+  const upcoming = [...state.events]
+    .map((ev) => {
+      let deltaDays = order.indexOf(ev.day) - todayPos;
+      if (deltaDays < 0 || (deltaDays === 0 && ev.start + ev.duration <= nowHour)) deltaDays += 7;
+      return { ev, score: deltaDays * 24 + ev.start };
+    })
+    .sort((a, b) => a.score - b.score);
+  const nextEv = upcoming[0]?.ev || null;
+
+  row.innerHTML = `
+    <article class="bento-card">
+      <div class="bento-top">
+        <span class="eyebrow">WEEKLY LOAD</span>
+        <span class="status-pill tabular">${state.events.length} events</span>
+      </div>
+      <div class="bento-value tabular">${roundedHours} hrs</div>
+      <div class="bento-bar-track">${segmentsHtml || '<span class="bento-bar-seg" style="width:100%;background:var(--line)"></span>'}</div>
+    </article>
+
+    <article class="bento-card">
+      <div class="bento-top">
+        <span class="eyebrow">OPEN FOCUS WINDOWS</span>
+        <span class="status-pill tabular">${openBlockCount} free (90m+)</span>
+      </div>
+      <div class="bento-value tabular">${bestGapDur ? `${bestGapDur.toFixed(1).replace(/\.0$/, '')}h longest` : 'Booked'}</div>
+      <div class="bento-sub">${escapeHtml(bestGapLabel)}</div>
+    </article>
+
+    <article class="bento-card">
+      <div class="bento-top">
+        <span class="eyebrow">UP NEXT</span>
+        <span class="pulse-dot" aria-hidden="true"></span>
+      </div>
+      ${nextEv ? `
+        <button type="button" class="bento-next-btn" data-bento-ev="${escapeHtml(nextEv.id)}">
+          <div style="font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(nextEv.title)}</div>
+          <div class="bento-sub">${DAYS[nextEv.day].short} · ${fmtRange(nextEv.start, nextEv.duration)}</div>
+        </button>
+      ` : `<div class="bento-sub">All clear for the week</div>`}
+    </article>
+  `;
+
+  row.querySelector('.bento-next-btn')?.addEventListener('click', (e) => {
+    openInspectorEdit(e.currentTarget.dataset.bentoEv);
+  });
+}
+
+function renderEditorialRail() {
+  const rail = document.getElementById('editorialRail');
+  if (!rail) return;
+
+  const viewDate = state.miniMonthDate || state.weekStart;
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const monthLabel = viewDate.toLocaleDateString([], { month: 'long', year: 'numeric' });
+  const firstOfMonth = new Date(year, month, 1);
+  const startOffset = state.settings.weekStart === 'sun' ? firstOfMonth.getDay() : getMondayIndex(firstOfMonth);
+  const gridOrigin = new Date(year, month, 1 - startOffset);
+
+  const todayIso = toIsoDate(new Date());
+  const weekStartIso = toIsoDate(getStartOfWeek(state.weekStart, state.settings.weekStart));
+  const weekEndObj = new Date(state.weekStart.getFullYear(), state.weekStart.getMonth(), state.weekStart.getDate() + 6);
+  const weekEndIso = toIsoDate(weekEndObj);
+
+  const dayHeaders = state.settings.weekStart === 'sun'
+    ? ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+    : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  const miniCells = Array.from({ length: 42 }, (_, i) => {
+    const cellDate = new Date(gridOrigin.getFullYear(), gridOrigin.getMonth(), gridOrigin.getDate() + i);
+    const iso = toIsoDate(cellDate);
+    const outside = cellDate.getMonth() !== month;
+    const isToday = iso === todayIso;
+    const inWeek = iso >= weekStartIso && iso <= weekEndIso;
+    return `
+      <button type="button" class="mini-day-btn ${outside ? 'outside' : ''} ${inWeek ? 'in-week' : ''} ${isToday ? 'is-today' : ''}" data-jump-iso="${iso}">
+        ${cellDate.getDate()}
+      </button>
+    `;
+  }).join('');
+
+  const catListHtml = CATEGORIES.map((cat) => {
+    const hrs = cat.id === 'all'
+      ? state.events.reduce((s, e) => s + e.duration, 0)
+      : state.events.filter((e) => e.category === cat.id).reduce((s, e) => s + e.duration, 0);
+    const active = state.activeCategory === cat.id ? 'active' : '';
+    return `
+      <button type="button" class="rail-cat-btn ${active}" data-rail-cat="${cat.id}">
+        <span class="rail-cat-left"><span class="cat-dot" style="background:${cat.dot}"></span>${cat.label}</span>
+        <span class="tabular">${hrs.toFixed(1).replace(/\.0$/, '')}h</span>
+      </button>
+    `;
+  }).join('');
+
+  rail.innerHTML = `
+    <div class="rail-card">
+      <div class="mini-month-head">
+        <span class="mini-month-title">${escapeHtml(monthLabel)}</span>
+        <div class="mini-nav-btns">
+          <button type="button" class="mini-nav-btn" id="miniPrevMonth" aria-label="Previous month">‹</button>
+          <button type="button" class="mini-nav-btn" id="miniNextMonth" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <div class="mini-weekdays">${dayHeaders.map((h) => `<span>${h}</span>`).join('')}</div>
+      <div class="mini-days-grid">${miniCells}</div>
+    </div>
+
+    <div class="rail-card">
+      <div class="eyebrow">CALENDAR INDEX</div>
+      <div class="rail-cat-list">${catListHtml}</div>
+    </div>
+  `;
+
+  rail.querySelector('#miniPrevMonth').onclick = () => {
+    state.miniMonthDate = new Date(year, month - 1, 1);
+    renderEditorialRail();
+  };
+  rail.querySelector('#miniNextMonth').onclick = () => {
+    state.miniMonthDate = new Date(year, month + 1, 1);
+    renderEditorialRail();
+  };
+  rail.querySelectorAll('.mini-day-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const [y, m, d] = btn.dataset.jumpIso.split('-').map(Number);
+      const picked = new Date(y, m - 1, d);
+      state.weekStart = getStartOfWeek(picked, state.settings.weekStart);
+      state.selectedDay = getMondayIndex(picked);
+      state.miniMonthDate = new Date(y, m - 1, 1);
+      renderAll();
+    };
+  });
+  rail.querySelectorAll('.rail-cat-btn').forEach((btn) => {
+    btn.onclick = () => {
+      state.activeCategory = btn.dataset.railCat;
+      renderAll();
+    };
+  });
+}
+
 function renderAll() {
   applyUiStyle();
   applyTheme();
@@ -1104,6 +1319,8 @@ function renderAll() {
   updateWeekLabels();
   renderCategoryFilters();
   renderInsights();
+  renderBentoRow();
+  renderEditorialRail();
   renderDayStrip();
   syncViewVisibility();
   renderCalendar();
@@ -1335,6 +1552,13 @@ function renderChatMessages() {
       </div>
     ` : '';
 
+    const traceHtml = msg.trace ? `
+      <details class="cot-trace">
+        <summary>${escapeHtml(msg.trace.summary)}</summary>
+        <div class="cot-trace-body">${escapeHtml(msg.trace.detail)}</div>
+      </details>
+    ` : '';
+
     let cardHtml = '';
     if (msg.draft) {
       const d = msg.draft;
@@ -1432,6 +1656,7 @@ function renderChatMessages() {
         <div class="chat-ai-content">
           <div class="chat-ai-bubble">
             ${msg.html}
+            ${traceHtml}
             ${startersHtml}
           </div>
           ${cardHtml}
@@ -1551,12 +1776,24 @@ async function sendChatMessage(overrideText) {
     draft = parsedToDraft(parsed);
   }
 
+  // Build Vercel AI Elements-style Chain-of-Thought trace
+  const conflicts = draftIsReady(draft)
+    ? state.events.filter((e) => draft.days.includes(e.day) && e.start < draft.start + draft.durationMinutes / 60 && e.start + e.duration > draft.start).length
+    : 0;
+  const trace = {
+    summary: draftIsReady(draft)
+      ? `Parse trace · ${conflicts ? `${conflicts} overlap${conflicts > 1 ? 's' : ''}` : 'No conflicts'}`
+      : 'Parse trace · Needs missing slot',
+    detail: `engine=${draft.source} | days=[${draft.days.map((d) => DAYS[d].short).join(',') || 'none'}] | start=${draft.start !== null ? fmtHourFloat(draft.start, false) : 'missing'} | dur=${draft.durationMinutes}m | cat=${draft.category}`
+  };
+
   // Replace typing indicator with real assistant reply
   const typingIdx = state.chatMessages.findIndex((m) => m.id === typingId);
   const replyMsg = {
     id: `a-${Date.now()}`,
     role: 'assistant',
     html: buildAssistantSummaryHtml(draft),
+    trace,
     draft
   };
   if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
@@ -1810,16 +2047,19 @@ function bindEvents() {
   // Topbar actions
   document.getElementById('prevWeek').onclick = () => {
     state.weekStart.setDate(state.weekStart.getDate() - 7);
+    state.miniMonthDate = new Date(state.weekStart.getFullYear(), state.weekStart.getMonth(), 1);
     renderAll();
   };
   document.getElementById('nextWeek').onclick = () => {
     state.weekStart.setDate(state.weekStart.getDate() + 7);
+    state.miniMonthDate = new Date(state.weekStart.getFullYear(), state.weekStart.getMonth(), 1);
     renderAll();
   };
   document.getElementById('todayBtn').onclick = () => {
     const today = new Date();
     state.weekStart = getStartOfWeek(today, state.settings.weekStart);
     state.selectedDay = getMondayIndex(today);
+    state.miniMonthDate = new Date(today.getFullYear(), today.getMonth(), 1);
     renderAll();
   };
   document.getElementById('themeBtn').onclick = () => {

@@ -8,10 +8,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="styles.css?v=6" />
   <title>Smart Week Planner</title>
 </head>
 <body>
+  <!-- Ambient Background Layer (Dot Grid / Aurora Orbs / Archival Paper / Studio Stripes) -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -75,8 +85,11 @@
       </div>
     </section>
 
-    <!-- Two-Column Workspace: Calendar Left + ChatGPT/Gemini AI Terminal Right -->
+    <!-- Dynamic Multi-Architecture Workspace: Editorial Rail (C) + Calendar + Side AI Chat -->
     <main class="workspace-grid">
+      <!-- Style C Editorial Left Rail (Mini-Month + Vertical Category Index) -->
+      <aside class="editorial-rail" id="editorialRail" aria-label="Calendar navigation and index"></aside>
+
       <div class="calendar-pane">
         <!-- Week Navigation, Category Filters & Live Insights -->
         <section class="controls-bar" aria-label="Schedule controls">
@@ -103,6 +116,9 @@
             </div>
           </div>
         </section>
+
+        <!-- Style B Cupertino Glass Bento Analytics Row -->
+        <section class="bento-row" id="bentoRow" aria-label="Weekly focus analytics"></section>
 
         <!-- Mobile / Day-View 7-Day Interactive Strip -->
         <section id="mobileDayStrip" class="day-strip" aria-label="Select day"></section>
@@ -346,7 +362,7 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

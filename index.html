@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <title>Smart Week Planner</title>
 </head>
 <body>
@@ -39,6 +39,41 @@
         <button class="avatar-btn" id="avatarBtn" aria-label="Open profile and settings" title="Profile &amp; Settings">AM</button>
       </div>
     </header>
+
+    <!-- Live A / B / C / D Design System Switcher Slider -->
+    <section class="style-switcher-bar" id="styleSwitcherBar" aria-label="UI Style Switcher">
+      <div class="style-switcher-info">
+        <div class="style-badge-row">
+          <span class="eyebrow">UI STYLE</span>
+          <span class="style-active-badge" id="styleBadge">A · Linear Precision</span>
+        </div>
+        <span class="style-meta-text" id="styleMeta">coss ui · Radix Themes · Vercel AI Elements</span>
+      </div>
+
+      <div class="style-slider-wrap">
+        <input
+          type="range"
+          id="styleSlider"
+          class="style-slider"
+          min="0"
+          max="3"
+          step="1"
+          value="0"
+          aria-label="Slide between UI styles A, B, C, and D"
+        />
+        <div class="style-stops" role="group" aria-label="Style presets">
+          <button type="button" class="style-stop active" data-style-stop="a">A · Linear</button>
+          <button type="button" class="style-stop" data-style-stop="b">B · Glass</button>
+          <button type="button" class="style-stop" data-style-stop="c">C · Editorial</button>
+          <button type="button" class="style-stop" data-style-stop="d">D · Studio</button>
+        </div>
+      </div>
+
+      <div class="style-switcher-actions">
+        <button type="button" class="style-original-btn" id="styleOriginalBtn" title="Switch back to original Organic Sage">Original Sage</button>
+        <button type="button" class="chat-clear-btn" id="styleToggleBarBtn" title="Minimize or expand style bar">Hide</button>
+      </div>
+    </section>
 
     <!-- Two-Column Workspace: Calendar Left + ChatGPT/Gemini AI Terminal Right -->
     <main class="workspace-grid">
@@ -311,7 +346,7 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

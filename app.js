@@ -46,10 +46,19 @@ const CATEGORY_TO_COLOR = {
   personal: 'slate'
 };
 
+const UI_STYLES = [
+  { key: 'a', label: 'A · Linear Precision', dna: 'coss ui · Radix Themes · Vercel AI Elements', lightBg: '#f8f9fa', darkBg: '#0b0d10' },
+  { key: 'b', label: 'B · Cupertino Glass', dna: 'HeroUI · KokonutUI · Tremor · CopilotKit', lightBg: '#eef4ff', darkBg: '#090e1c' },
+  { key: 'c', label: 'C · Swiss Editorial', dna: 'Park UI · Catalyst · assistant-ui · DayPicker', lightBg: '#faf8f5', darkBg: '#141210' },
+  { key: 'd', label: 'D · Expressive Studio', dna: 'daisyUI v5 · Cult UI · Schedule-X', lightBg: '#eef2f6', darkBg: '#0f172a' }
+];
+
 const DEFAULT_SETTINGS = {
   name: 'Alex',
   initials: 'AM',
   theme: 'system', // 'system' | 'light' | 'dark'
+  uiStyle: 'a', // 'a' | 'b' | 'c' | 'd' | 'organic'
+  styleBarCollapsed: false,
   timeFormat: '12h', // '12h' | '24h'
   weekStart: 'mon', // 'mon' | 'sun'
   startHour: 8,
@@ -268,11 +277,55 @@ function isDarkActive() {
   return systemDarkMedia ? systemDarkMedia.matches : false;
 }
 
+function getActiveStyleMeta() {
+  const found = UI_STYLES.find((s) => s.key === state.settings.uiStyle);
+  if (found) return found;
+  return { key: 'organic', label: 'Original · Organic Sage', dna: 'Sage Studio · Forest Obsidian', lightBg: '#f4f7f5', darkBg: '#0e1513' };
+}
+
+function applyUiStyle() {
+  const styleKey = state.settings.uiStyle || 'a';
+  if (styleKey === 'organic') {
+    delete document.body.dataset.style;
+  } else {
+    document.body.dataset.style = styleKey;
+  }
+
+  const metaObj = getActiveStyleMeta();
+  const idx = UI_STYLES.findIndex((s) => s.key === styleKey);
+  const slider = document.getElementById('styleSlider');
+  if (slider) {
+    const sliderIdx = idx >= 0 ? idx : 0;
+    slider.value = String(sliderIdx);
+    const pct = idx >= 0 ? (sliderIdx / (UI_STYLES.length - 1)) * 100 : 0;
+    slider.style.setProperty('--slider-pct', `${pct}%`);
+  }
+
+  const badge = document.getElementById('styleBadge');
+  if (badge) badge.textContent = metaObj.label;
+
+  const metaEl = document.getElementById('styleMeta');
+  if (metaEl) metaEl.textContent = metaObj.dna;
+
+  document.querySelectorAll('.style-stop').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.styleStop === styleKey);
+  });
+
+  const origBtn = document.getElementById('styleOriginalBtn');
+  if (origBtn) origBtn.classList.toggle('active', styleKey === 'organic');
+
+  const bar = document.getElementById('styleSwitcherBar');
+  const toggleBtn = document.getElementById('styleToggleBarBtn');
+  if (bar) bar.classList.toggle('collapsed', Boolean(state.settings.styleBarCollapsed));
+  if (toggleBtn) toggleBtn.textContent = state.settings.styleBarCollapsed ? 'Show styles' : 'Hide';
+}
+
 function applyTheme() {
   const dark = isDarkActive();
   document.body.classList.toggle('dark', dark);
+  const styleMeta = getActiveStyleMeta();
   const meta = document.getElementById('themeColorMeta');
-  if (meta) meta.setAttribute('content', dark ? '#0e1513' : '#f4f7f5');
+  if (meta) meta.setAttribute('content', dark ? styleMeta.darkBg : styleMeta.lightBg);
   const btn = document.getElementById('themeBtn');
   if (btn) {
     btn.textContent = dark ? '☼' : '☾';
@@ -1045,6 +1098,7 @@ function syncViewVisibility() {
 }
 
 function renderAll() {
+  applyUiStyle();
   applyTheme();
   renderHeaderMeta();
   updateWeekLabels();
@@ -1773,6 +1827,35 @@ function bindEvents() {
     saveSettings();
     applyTheme();
   };
+
+  // Live A / B / C / D Style Switcher Slider
+  const setStyle = (styleKey) => {
+    state.settings.uiStyle = styleKey;
+    saveSettings();
+    applyUiStyle();
+    applyTheme();
+  };
+
+  const styleSlider = document.getElementById('styleSlider');
+  if (styleSlider) {
+    const onSlide = () => {
+      const idx = Math.max(0, Math.min(UI_STYLES.length - 1, Number(styleSlider.value)));
+      setStyle(UI_STYLES[idx].key);
+    };
+    styleSlider.addEventListener('input', onSlide);
+    styleSlider.addEventListener('change', onSlide);
+  }
+
+  document.querySelectorAll('.style-stop').forEach((btn) => {
+    btn.onclick = () => setStyle(btn.dataset.styleStop);
+  });
+
+  document.getElementById('styleOriginalBtn').onclick = () => setStyle('organic');
+  document.getElementById('styleToggleBarBtn').onclick = () => {
+    state.settings.styleBarCollapsed = !state.settings.styleBarCollapsed;
+    saveSettings();
+    applyUiStyle();
+  };
   document.getElementById('openChatBtn').onclick = () => {
     const panel = document.getElementById('aiChatPanel');
     if (panel.classList.contains('chat-open')) closeChatDrawer();
@@ -1978,6 +2061,15 @@ function bindEvents() {
     else if (e.key === '1') { state.view = 'week'; renderAll(); }
     else if (e.key === '2') { state.view = 'day'; renderAll(); }
     else if (e.key === '3') { state.view = 'agenda'; renderAll(); }
+    else if (e.key === '[' || e.key === ']') {
+      const curIdx = UI_STYLES.findIndex((s) => s.key === state.settings.uiStyle);
+      const baseIdx = curIdx >= 0 ? curIdx : 0;
+      const nextIdx = (baseIdx + (e.key === ']' ? 1 : -1) + UI_STYLES.length) % UI_STYLES.length;
+      state.settings.uiStyle = UI_STYLES[nextIdx].key;
+      saveSettings();
+      applyUiStyle();
+      applyTheme();
+    }
   });
 
   window.addEventListener('resize', renderDayStrip);

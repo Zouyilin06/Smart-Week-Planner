@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-planner-v4';
+const CACHE_NAME = 'smart-planner-v5';
 
 self.addEventListener('install', () => self.skipWaiting());
 

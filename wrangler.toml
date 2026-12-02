@@ -1,0 +1,6 @@
+name = "smart-week-planner"
+compatibility_date = "2026-12-02"
+pages_build_output_dir = "."
+
+[vars]
+OPENROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"

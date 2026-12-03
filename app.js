@@ -135,8 +135,8 @@ function loadEvents() {
   }
 }
 
-function saveEvents() {
-  localStorage.setItem(STORAGE_EVENTS, JSON.stringify(state.events));
+function saveEvents(events = state.events) {
+  localStorage.setItem(STORAGE_EVENTS, JSON.stringify(events));
 }
 
 /* ==========================================================================
@@ -259,7 +259,8 @@ function createWelcomeMessage() {
     starters: [
       'Study chemistry Thursday at 4:15pm for 90 minutes',
       'Gym every Monday and Wednesday at 6pm for 1 hour',
-      'Focus block Friday 9:30am to 11:15am'
+      'Focus block Friday 9:30am to 11:15am',
+      'Delete all Gym events'
     ]
   };
 }
@@ -1520,6 +1521,154 @@ function buildAssistantSummaryHtml(draft) {
   return `<p>Ready to schedule <strong>${escapeHtml(draft.title)}</strong> on <strong>${escapeHtml(dayNames)}</strong> from <strong>${fmtRange(draft.start, durHours)}</strong> (${draft.durationMinutes} min · ${escapeHtml(draft.category)}).</p><p>Previewing on your calendar — adjust anything below or click <strong>Add to schedule</strong>.</p>`;
 }
 
+function parseDeleteCommand(text) {
+  const command = text.trim().match(/^(?:(?:please|can you|could you|would you)\s+)*(?:delete|remove|cancel)\b\s*(.*)$/isu);
+  if (!command) return null;
+
+  let target = command[1].replace(/\s+/g, ' ').replace(/[.!?]+$/, '').replace(/\s+please$/i, '').trim();
+  const all = /^all(?:\s|$)/i.test(target);
+  if (all) target = target.replace(/^all(?:\s+of(?=\s|$))?\s*/i, '');
+  target = target.replace(/^(?:my|the)\s+/i, '');
+
+  if (/\b(?:except|excluding|today|tomorrow|yesterday|occurrences?)\b|\b(?:this|next|last)\s+(?:week|\w+day)\b|\b\d{4}-\d{2}-\d{2}\b/i.test(target)) {
+    return { question: 'I can remove saved calendar entries. To select one, give its title and weekday, for example “Delete Gym on Monday”.' };
+  }
+
+  let startMinutes = null;
+  const time = target.match(/\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
+  if (time) {
+    const hour = Number(time[1]);
+    const minute = Number(time[2] ?? 0);
+    const period = time[3]?.toLowerCase();
+    if (minute > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) {
+      return { question: 'What start time should I match? Use a time like 6 PM or 18:00.' };
+    }
+    if (!period && !time[2] && hour >= 1 && hour <= 12) {
+      return { question: 'Which start time should I match, AM or PM? Try “Delete Gym at 6 PM”.' };
+    }
+    startMinutes = (period ? hour % 12 + (period === 'pm' ? 12 : 0) : hour) * 60 + minute;
+    target = target.slice(0, time.index);
+  }
+
+  const day = target.match(/\s+on\s+([a-z]+)$/i);
+  const dayIndex = day ? DAYS.findIndex(({ short, full }) => [short.toLowerCase(), full.toLowerCase()].includes(day[1].toLowerCase())) : -1;
+  if (dayIndex >= 0) target = target.slice(0, day.index);
+
+  const title = target.replace(/(?:^|\s+)(?:even|events?)$/i, '').trim().replace(/^["“]|["”]$/g, '');
+  if (!/[\p{L}\p{N}]/u.test(title)) return { question: 'Which event should I remove? Give me its title, for example “Delete all Gym events”.' };
+  return { title, all, dayIndex, startMinutes };
+}
+
+function buildDeleteReply(command) {
+  if (command.question) return { role: 'assistant', html: `<p>${escapeHtml(command.question)}</p>` };
+
+  const title = command.title.toLowerCase();
+  const escapedTitle = title.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+  const titlePattern = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedTitle}(?=$|[^\\p{L}\\p{N}])`, 'u');
+  const matches = state.events.filter((event) =>
+    (command.dayIndex < 0 || command.dayIndex === event.day) &&
+    (command.startMinutes === null || Math.round(event.start * 60) === command.startMinutes) &&
+    titlePattern.test(event.title.toLowerCase())
+  );
+  const exact = matches.filter((event) => event.title.trim().toLowerCase() === title);
+  const candidates = !command.all && exact.length ? exact : matches;
+  if (!candidates.length) {
+    return { role: 'assistant', html: `<p>No saved events match <strong>${escapeHtml(command.title)}</strong> with those details.</p>` };
+  }
+
+  const events = candidates.map((event) => ({ ...event }));
+  const selected = command.all || events.length === 1;
+  return {
+    role: 'assistant',
+    html: selected
+      ? '<p>Review the saved entries below, then confirm deletion.</p>'
+      : '<p>Several entries match. Choose the one you want to delete.</p>',
+    deletion: { events, all: command.all, selectedIndex: selected ? 0 : null, status: 'draft' }
+  };
+}
+
+function eventCountLabel(count) {
+  return `${count} ${count === 1 ? 'event' : 'events'}`;
+}
+
+function renderDeleteCard(msg) {
+  const deletion = msg.deletion;
+  if (deletion.status !== 'draft') {
+    const labels = {
+      deleted: `Deleted ${eventCountLabel(deletion.count)}`,
+      dismissed: 'Deletion dismissed',
+      changed: 'These entries changed. Send the delete command again to review them.',
+      undone: 'Deletion undone'
+    };
+    return `<div class="chat-event-card settled"><div class="chat-settled-bar">${labels[deletion.status]}</div></div>`;
+  }
+
+  const chooseOne = !deletion.all && deletion.events.length > 1;
+  const entries = deletion.events.map((event, index) => {
+    const details = [DAYS[event.day].full, fmtRange(event.start, event.duration), event.repeat];
+    if (event.location) details.push(event.location);
+    const body = `<span><strong>${escapeHtml(event.title)}</strong><small>${escapeHtml(details.join(' · '))}</small></span>`;
+    if (!chooseOne) return `<li>${body}</li>`;
+    return `<li><label>
+      <input type="radio" name="${escapeHtml(msg.id)}" value="${index}" ${deletion.selectedIndex === index ? 'checked' : ''}>
+      ${body}
+    </label></li>`;
+  }).join('');
+  const count = deletion.all ? deletion.events.length : 1;
+  return `
+    <div class="chat-event-card" data-delete-msg="${escapeHtml(msg.id)}">
+      <div class="chat-card-head"><span class="field-label">Review deletion</span></div>
+      <ul class="chat-delete-list" aria-label="Matching calendar entries">${entries}</ul>
+      <div class="chat-card-actions">
+        <button type="button" class="secondary-btn chat-delete-dismiss">Dismiss</button>
+        <button type="button" class="danger-btn chat-delete-confirm" ${deletion.selectedIndex === null ? 'disabled' : ''}>
+          Delete ${eventCountLabel(count)}
+        </button>
+      </div>
+    </div>`;
+}
+
+function commitChatDeletion(deletion) {
+  const singleEvent = deletion.events[deletion.selectedIndex];
+  if (deletion.status !== 'draft' || (!deletion.all && !singleEvent)) return;
+
+  const selected = deletion.all ? deletion.events : [singleEvent];
+  const targets = new Map(selected.map((event) => [event.id, event]));
+  const removed = state.events.map((event, index) => ({ event, index })).filter(({ event }) => targets.has(event.id));
+  const reviewedFields = ['title', 'day', 'start', 'duration', 'repeat', 'location'];
+  if (removed.length !== targets.size || removed.some(({ event }) =>
+    reviewedFields.some((field) => event[field] !== targets.get(event.id)[field])
+  )) {
+    deletion.status = 'changed';
+    renderChatMessages();
+    return;
+  }
+
+  const remaining = state.events.filter((event) => !targets.has(event.id));
+  try {
+    saveEvents(remaining);
+  } catch {
+    showToast('Could not save the deletion. Try again.');
+    return;
+  }
+  state.events = remaining;
+  deletion.count = removed.length;
+  deletion.status = 'deleted';
+  renderChatMessages();
+  renderAll();
+  showToast(`Deleted ${eventCountLabel(removed.length)}`, () => {
+    const restored = [...state.events];
+    for (const { event, index } of removed) {
+      if (!restored.some((current) => current.id === event.id)) restored.splice(index, 0, event);
+    }
+    saveEvents(restored);
+    state.events = restored;
+    deletion.status = 'undone';
+    renderChatMessages();
+    renderAll();
+  });
+}
+
 function renderChatMessages() {
   const list = document.getElementById('chatMessages');
   if (!list) return;
@@ -1559,7 +1708,7 @@ function renderChatMessages() {
       </details>
     ` : '';
 
-    let cardHtml = '';
+    let cardHtml = msg.deletion ? renderDeleteCard(msg) : '';
     if (msg.draft) {
       const d = msg.draft;
       if (d.status === 'added') {
@@ -1670,6 +1819,23 @@ function renderChatMessages() {
     chip.onclick = () => sendChatMessage(chip.dataset.starter);
   });
 
+  list.querySelectorAll('[data-delete-msg]').forEach((card) => {
+    const deletion = state.chatMessages.find((msg) => msg.id === card.dataset.deleteMsg)?.deletion;
+    if (!deletion) return;
+    const confirm = card.querySelector('.chat-delete-confirm');
+    card.querySelectorAll('input[type="radio"]').forEach((input) => {
+      input.onchange = () => {
+        deletion.selectedIndex = Number(input.value);
+        confirm.disabled = false;
+      };
+    });
+    card.querySelector('.chat-delete-dismiss').onclick = () => {
+      deletion.status = 'dismissed';
+      renderChatMessages();
+    };
+    confirm.onclick = () => commitChatDeletion(deletion);
+  });
+
   // Wire active draft cards
   list.querySelectorAll('.chat-event-card[data-msg-id]').forEach((cardEl) => {
     const msg = state.chatMessages.find((m) => m.id === cardEl.dataset.msgId);
@@ -1748,18 +1914,30 @@ async function sendChatMessage(overrideText) {
     input.style.height = 'auto';
   }
 
-  state.isSendingChat = true;
-  document.getElementById('chatSendBtn').disabled = true;
+  const deleteCommand = parseDeleteCommand(text);
 
   // Mark any previous open draft as dismissed so only the newest proposal stays live
   for (const m of state.chatMessages) {
-    if (m.draft && m.draft.status === 'draft' && m.draft !== state.pendingClarification) {
+    if (m.draft?.status === 'draft' && (deleteCommand || m.draft !== state.pendingClarification)) {
       m.draft.status = 'dismissed';
     }
+    if (m.deletion?.status === 'draft') m.deletion.status = 'dismissed';
   }
 
+  state.chatMessages.push({ id: makeId(), role: 'user', text });
+  if (deleteCommand) {
+    state.aiDraft = null;
+    state.pendingClarification = null;
+    state.chatMessages.push({ id: makeId(), ...buildDeleteReply(deleteCommand) });
+    renderChatMessages();
+    renderCalendar();
+    return;
+  }
+
+  state.isSendingChat = true;
+  document.getElementById('chatSendBtn').disabled = true;
+
   const typingId = `typing-${Date.now()}`;
-  state.chatMessages.push({ id: `u-${Date.now()}`, role: 'user', text });
   state.chatMessages.push({ id: typingId, role: 'assistant', typing: true });
   renderChatMessages();
 

@@ -1486,6 +1486,41 @@ textarea:focus-visible {
   border-radius: 9px;
 }
 
+.chat-delete-list {
+  display: grid;
+  gap: 8px;
+  max-height: 230px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.chat-delete-list li {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.chat-delete-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.chat-delete-list small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.chat-delete-confirm:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .chat-settled-bar {
   display: flex;
   align-items: center;

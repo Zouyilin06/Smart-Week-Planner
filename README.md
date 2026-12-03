@@ -1,16 +1,14 @@
 # Smart Week Planner
 
-## Cloudflare Pages deployment
+## Cloudflare Workers deployment
 
-1. In Cloudflare, open **Workers & Pages** and choose **Create application → Pages → Connect to Git**.
-2. Select `Zouyilin06/Smart-Week-Planner`.
-3. Select the `redesigned-ui` branch.
-4. Use the repository root as the build output directory. Leave the build command empty.
-5. Add `OPENROUTER_API_KEY` as an encrypted environment variable for Production.
-6. Add `OPENROUTER_MODEL` with `baidu/ernie-5.5-flash-preview:free` if you want to override the default.
-7. Deploy.
+1. Open **Workers & Pages → smart-week-planner → Settings → Builds** in Cloudflare.
+2. Connect `Zouyilin06/Smart-Week-Planner` and select `redesigned-ui` as the production branch.
+3. Set the root directory to `/` and the deploy command to `npx wrangler deploy`. The site files are ready to serve, so leave the build command empty.
+4. Under **Settings → Variables and Secrets**, add `OPENROUTER_API_KEY` as a secret on the production Worker. The model default is set in `wrangler.toml`.
+5. Push to the production branch to deploy. Test the AI panel on the Worker URL and look for the **OpenRouter + Rules** badge after submitting an event.
 
-The Pages Function at `/functions/api/parse.js` keeps the OpenRouter key server-side. The browser continues calling `/api/parse` and does not need a code change.
+The Worker serves the site files listed in `.assetsignore` and handles `POST /api/parse` using the server-side secret. With no key configured, the endpoint uses local calendar rules.
 
 ## Local development
 
@@ -19,4 +17,4 @@ $env:OPENROUTER_API_KEY="your_key"
 node server.mjs
 ```
 
-The local Node server and the Cloudflare Pages Function use the same parser contract.
+The local Node server and the Cloudflare Worker use the same parser contract.

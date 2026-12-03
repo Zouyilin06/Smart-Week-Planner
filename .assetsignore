@@ -1,0 +1,8 @@
+# Publish only the browser files. Wrangler bundles the Worker separately.
+/*
+!/index.html
+!/app.js
+!/styles.css
+!/manifest.webmanifest
+!/icon.svg
+!/sw.js

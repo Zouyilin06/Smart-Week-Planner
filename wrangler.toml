@@ -1,6 +1,11 @@
 name = "smart-week-planner"
+main = "worker.mjs"
 compatibility_date = "2026-12-02"
-pages_build_output_dir = "."
+
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api/parse"]
 
 [vars]
 OPENROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"

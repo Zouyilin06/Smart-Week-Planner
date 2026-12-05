@@ -1,0 +1,732 @@
+/* ==========================================================================
+   WORLD G — Kintsugi Ink (Wabi-Sabi Celadon Porcelain · Raku Gold Lacquer)
+   ========================================================================== */
+
+body[data-style="g"] {
+  --bg: #f7f3eb;
+  --surface: #fffdf9;
+  --surface-2: #e6ede7;
+  --surface-glass: rgba(255, 253, 249, 0.92);
+  --ink: #1e1d1b;
+  --muted: #625c53;
+  --line: rgba(164, 128, 56, 0.28);
+  --line-subtle: rgba(200, 155, 60, 0.18);
+
+  --kintsugi-gold: #c89b3c;
+  --kintsugi-gold-bright: #e5be62;
+  --hanko-red: #c93b2b;
+
+  --accent: #c93b2b;
+  --accent-hover: #aa2d1f;
+  --accent-soft: rgba(201, 59, 43, 0.11);
+  --accent-ink: #992518;
+  --coral: #c93b2b;
+  --coral-soft: rgba(201, 59, 43, 0.14);
+
+  --weekend-bg: rgba(200, 155, 60, 0.035);
+  --today-wash: rgba(230, 237, 231, 0.65);
+  --slot-hover: rgba(200, 155, 60, 0.055);
+
+  /* Washi & Mineral Pigment Event Palette */
+  --ev-mint-bg: #e6ede7;
+  --ev-mint-ink: #19382a;
+  --ev-mint-bar: #4c7c64;
+
+  --ev-peach-bg: #f6ead6;
+  --ev-peach-ink: #5a3812;
+  --ev-peach-bar: #c89b3c;
+
+  --ev-lilac-bg: #ede8f1;
+  --ev-lilac-ink: #3c2f4d;
+  --ev-lilac-bar: #82679c;
+
+  --ev-blue-bg: #e3ecee;
+  --ev-blue-ink: #1b3b47;
+  --ev-blue-bar: #4c7887;
+
+  --ev-rose-bg: #f7e4e0;
+  --ev-rose-ink: #6e2118;
+  --ev-rose-bar: #c93b2b;
+
+  --ev-slate-bg: #ece8df;
+  --ev-slate-ink: #2b2924;
+  --ev-slate-bar: #756d60;
+
+  --shadow-sm: 0 3px 10px rgba(30, 29, 27, 0.06);
+  --shadow-md: 0 12px 30px rgba(30, 29, 27, 0.09);
+  --shadow-lg: 0 24px 52px rgba(30, 29, 27, 0.18);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 20px;
+
+  background: radial-gradient(circle at 16% 12%, rgba(230, 237, 231, 0.72) 0%, #f7f3eb 54%, #efe8da 100%);
+  font-family: "Zen Maru Gothic", "Inter", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+body.dark[data-style="g"] {
+  --bg: #121110;
+  --surface: #1c1a18;
+  --surface-2: #262320;
+  --surface-glass: rgba(28, 26, 24, 0.92);
+  --ink: #f2ece1;
+  --muted: #b0a596;
+  --line: rgba(240, 196, 90, 0.25);
+  --line-subtle: rgba(240, 196, 90, 0.12);
+
+  --kintsugi-gold: #f0c45a;
+  --kintsugi-gold-bright: #ffe18f;
+  --hanko-red: #e85342;
+
+  --accent: #f0c45a;
+  --accent-hover: #f7d47c;
+  --accent-soft: rgba(240, 196, 90, 0.16);
+  --accent-ink: #fae096;
+  --coral: #e85342;
+  --coral-soft: rgba(232, 83, 66, 0.18);
+
+  --weekend-bg: rgba(240, 196, 90, 0.025);
+  --today-wash: rgba(240, 196, 90, 0.075);
+  --slot-hover: rgba(240, 196, 90, 0.05);
+
+  /* Raku Glaze & Lacquer Dark Event Palette */
+  --ev-mint-bg: rgba(76, 124, 100, 0.22);
+  --ev-mint-ink: #cde6d8;
+  --ev-mint-bar: #72b090;
+
+  --ev-peach-bg: rgba(240, 196, 90, 0.18);
+  --ev-peach-ink: #fce4a6;
+  --ev-peach-bar: #f0c45a;
+
+  --ev-lilac-bg: rgba(154, 126, 186, 0.22);
+  --ev-lilac-ink: #e5d8f5;
+  --ev-lilac-bar: #b292d6;
+
+  --ev-blue-bg: rgba(92, 142, 160, 0.22);
+  --ev-blue-ink: #cde6f0;
+  --ev-blue-bar: #72aec4;
+
+  --ev-rose-bg: rgba(232, 83, 66, 0.22);
+  --ev-rose-ink: #ffcbc4;
+  --ev-rose-bar: #e85342;
+
+  --ev-slate-bg: rgba(154, 144, 130, 0.2);
+  --ev-slate-ink: #ebe4d8;
+  --ev-slate-bar: #b0a596;
+
+  --shadow-sm: 0 3px 12px rgba(0, 0, 0, 0.38);
+  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.52);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.72);
+
+  background: radial-gradient(circle at 20% 10%, #1f1c19 0%, #121110 56%, #0b0a09 100%);
+  color-scheme: dark;
+}
+
+/* Dark-Mode High-Contrast Foreground Overrides for Molten Gold Controls */
+body.dark[data-style="g"] .primary-btn,
+body.dark[data-style="g"] .avatar-btn,
+body.dark[data-style="g"] .chat-send-btn,
+body.dark[data-style="g"] .chat-user-bubble,
+body.dark[data-style="g"] .day-head.today .day-num,
+body.dark[data-style="g"] .filter-pill.active,
+body.dark[data-style="g"] .strip-day-btn.selected,
+body.dark[data-style="g"] .strip-day-btn.selected .s-name,
+body.dark[data-style="g"] .day-pill-btn.active,
+body.dark[data-style="g"] .style-original-btn.active,
+body.dark[data-style="g"] .seg-btn.active,
+body.dark[data-style="g"] .sparkle-badge,
+body.dark[data-style="g"] .nav-item-cta,
+body.dark[data-style="g"] .mini-day-btn.is-today,
+body.dark[data-style="g"] .drag-axis-pill,
+body.dark[data-style="g"] .drag-time-badge,
+body.dark[data-style="g"] .chat-toggle-btn {
+  color: #161412;
+}
+
+body.dark[data-style="g"] .filter-pill.active .cat-dot {
+  background: #161412 !important;
+}
+
+body.dark[data-style="g"] .strip-day-btn.selected.has-events .s-dot {
+  background: #161412;
+}
+
+body[data-style="g"] .toast {
+  background: #1e1d1b;
+  color: #fffdf9;
+  border: 1px solid rgba(200, 155, 60, 0.45);
+}
+
+body[data-style="g"] .toast-undo {
+  color: #f0c45a;
+}
+
+body.dark[data-style="g"] .toast {
+  background: #f2ece1;
+  color: #161412;
+  border: 1px solid rgba(240, 196, 90, 0.55);
+}
+
+body.dark[data-style="g"] .toast-undo {
+  color: #992518;
+}
+
+/* ==========================================================================
+   Typography — Shippori Mincho Display · Zen Maru Gothic UI · DM Mono Codes
+   ========================================================================== */
+
+body[data-style="g"] h1,
+body[data-style="g"] h2,
+body[data-style="g"] .week-label strong,
+body[data-style="g"] .agenda-day-title h3,
+body[data-style="g"] .mini-month-title,
+body[data-style="g"] .chat-title-wrap strong {
+  font-family: "Shippori Mincho", Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+body[data-style="g"] .topbar h1 {
+  font-size: 21px;
+  font-weight: 800;
+}
+
+body[data-style="g"] .week-label strong {
+  font-size: 18px;
+}
+
+body[data-style="g"] .time-axis-label,
+body[data-style="g"] .event .ev-time,
+body[data-style="g"] .now-pill,
+body[data-style="g"] .kpi-pill strong,
+body[data-style="g"] .day-head .day-num,
+body[data-style="g"] .eyebrow,
+body[data-style="g"] .tabular,
+body[data-style="g"] .kbd-hint,
+body[data-style="g"] .drag-axis-pill,
+body[data-style="g"] .drag-time-badge,
+body[data-style="g"] .cot-trace-body {
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+
+/* ==========================================================================
+   Asymmetric Editorial Folio Layout (Schedule Left · Folio Rail Center · AI Right)
+   ========================================================================== */
+
+@media (min-width: 1200px) {
+  body[data-style="g"] .workspace-grid {
+    grid-template-columns: minmax(0, 1fr) 224px 345px;
+    gap: 18px;
+  }
+
+  body[data-style="g"] .calendar-pane {
+    order: 0;
+  }
+
+  body[data-style="g"] .editorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 18px;
+    order: 1;
+  }
+
+  body[data-style="g"] .ai-chat-panel {
+    order: 2;
+  }
+
+  body[data-style="g"] .controls-bar .filter-pills {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Wabi-Sabi Porcelain Chrome, Gold-Lacquer Hairlines & Vermilion Hanko Seal
+   ========================================================================== */
+
+body[data-style="g"] .topbar,
+body[data-style="g"] .style-switcher-bar,
+body[data-style="g"] .schedule-card,
+body[data-style="g"] .ai-chat-panel,
+body[data-style="g"] .rail-card,
+body[data-style="g"] .agenda-day,
+body[data-style="g"] .modal,
+body[data-style="g"] .drawer {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+body.dark[data-style="g"] .topbar,
+body.dark[data-style="g"] .style-switcher-bar,
+body.dark[data-style="g"] .schedule-card,
+body.dark[data-style="g"] .ai-chat-panel,
+body.dark[data-style="g"] .rail-card,
+body.dark[data-style="g"] .agenda-day,
+body.dark[data-style="g"] .modal,
+body.dark[data-style="g"] .drawer {
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 rgba(240, 196, 90, 0.14);
+}
+
+body[data-style="g"] .topbar {
+  position: relative;
+  border-radius: 22px 8px 20px 8px;
+  padding: 11px 18px;
+}
+
+/* Gold-lacquer hairline accent bar along topbar and schedule header */
+body[data-style="g"] .topbar::after,
+body[data-style="g"] .schedule-card::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--kintsugi-gold) 22%,
+    var(--kintsugi-gold-bright) 50%,
+    var(--kintsugi-gold) 78%,
+    transparent 100%
+  );
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+body[data-style="g"] .topbar::after {
+  bottom: -1px;
+}
+
+body[data-style="g"] .schedule-card {
+  position: relative;
+  border-radius: 24px 8px 24px 10px;
+}
+
+body[data-style="g"] .schedule-card::before {
+  top: 0;
+  z-index: 3;
+}
+
+body[data-style="g"] .style-switcher-bar {
+  border-radius: 18px 8px 18px 8px;
+}
+
+body[data-style="g"] .ai-chat-panel {
+  border-radius: 10px 24px 10px 24px;
+}
+
+body[data-style="g"] .rail-card {
+  position: relative;
+  border-radius: 18px 6px 18px 6px;
+}
+
+body[data-style="g"] .rail-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--kintsugi-gold), transparent);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Vermilion Hanko Seal Stamp Badge on Brand Mark & Editorial Rail */
+body[data-style="g"] .brand-mark {
+  position: relative;
+  overflow: visible;
+  background: var(--surface-2);
+  border: 1.5px solid var(--hanko-red);
+  border-radius: 7px 3px 7px 3px;
+  transform: rotate(-2.5deg);
+  box-shadow: 2px 2px 0 rgba(201, 59, 43, 0.18);
+}
+
+body[data-style="g"] .brand-mark span {
+  background: var(--hanko-red);
+  opacity: 0.88;
+}
+
+body[data-style="g"] .brand-mark::after {
+  content: "金";
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px 2px 4px 2px;
+  background: var(--hanko-red);
+  color: #fffdf9;
+  font-family: "Shippori Mincho", serif;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--surface);
+  box-shadow: 0 2px 6px rgba(201, 59, 43, 0.34);
+  transform: rotate(6deg);
+  pointer-events: none;
+  animation: worldG_hankoBreath 4.5s ease-in-out infinite;
+}
+
+body.dark[data-style="g"] .brand-mark::after {
+  color: #161412;
+  background: var(--hanko-red);
+  box-shadow: 0 2px 8px rgba(232, 83, 66, 0.4);
+}
+
+body[data-style="g"] .editorial-rail .rail-card:last-child .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+body[data-style="g"] .editorial-rail .rail-card:last-child .eyebrow::before {
+  content: "印";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1.25px solid var(--hanko-red);
+  color: var(--hanko-red);
+  font-family: "Shippori Mincho", serif;
+  font-size: 9px;
+  font-weight: 800;
+  transform: rotate(-5deg);
+  flex-shrink: 0;
+}
+
+/* Gold-lacquer hairline dividers inside grid & chat */
+body[data-style="g"] .cal-header-row,
+body[data-style="g"] .chat-header {
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="g"] .chat-composer {
+  border-top: 1px solid var(--line);
+}
+
+body[data-style="g"] .time-axis,
+body[data-style="g"] .tz-corner,
+body[data-style="g"] .day-head,
+body[data-style="g"] .day-column {
+  border-color: var(--line-subtle);
+}
+
+body[data-style="g"] .hour-slot {
+  border-bottom-color: var(--line-subtle);
+}
+
+body[data-style="g"] .hour-slot::after {
+  border-bottom-color: rgba(200, 155, 60, 0.14);
+}
+
+body[data-style="g"] .style-active-badge {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--kintsugi-gold);
+}
+
+body[data-style="g"] .kpi-pill,
+body[data-style="g"] .btn-pill,
+body[data-style="g"] .week-nav-btn,
+body[data-style="g"] .icon-btn,
+body[data-style="g"] .view-toggle {
+  border-color: var(--line);
+}
+
+body[data-style="g"] .pulse-dot {
+  background: var(--hanko-red);
+  box-shadow: 0 0 0 3px var(--coral-soft);
+}
+
+body[data-style="g"] .current-line {
+  background: linear-gradient(90deg, var(--hanko-red) 0%, var(--kintsugi-gold) 100%);
+}
+
+body[data-style="g"] .current-line::before {
+  background: var(--hanko-red);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 8px rgba(201, 59, 43, 0.45);
+}
+
+body[data-style="g"] .now-pill {
+  background: var(--hanko-red);
+  color: #fffdf9;
+}
+
+body.dark[data-style="g"] .now-pill {
+  color: #161412;
+}
+
+/* ==========================================================================
+   Hand-Thrown Ceramic Event Cards + Molten-Gold Lacquer Seam Accent
+   ========================================================================== */
+
+body[data-style="g"] #scheduleView .event,
+body[data-style="g"] .day-column .event,
+body[data-style="g"] .ios-drag-floating {
+  border-radius: 20px 6px 22px 6px / 6px 22px 6px 20px;
+  border: 1px solid rgba(200, 155, 60, 0.36);
+  border-left-width: 3.5px;
+  box-shadow:
+    0 3px 10px rgba(30, 29, 27, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition:
+    left 300ms var(--spring-smooth),
+    width 300ms var(--spring-smooth),
+    transform 260ms var(--spring-snappy),
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    opacity 180ms ease;
+}
+
+body.dark[data-style="g"] #scheduleView .event,
+body.dark[data-style="g"] .day-column .event,
+body.dark[data-style="g"] .ios-drag-floating {
+  border-color: rgba(240, 196, 90, 0.34);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(240, 196, 90, 0.14);
+}
+
+/* Molten-gold kintsugi lacquer crack seam across the ceramic card edge */
+body[data-style="g"] #scheduleView .event::after,
+body[data-style="g"] .day-column .event::after,
+body[data-style="g"] .ios-drag-floating::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 12px;
+  width: 44%;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--kintsugi-gold) 35%,
+    var(--kintsugi-gold-bright) 60%,
+    transparent 100%
+  );
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+body[data-style="g"] #scheduleView .event:not(.is-resizing):not(.drag-origin):hover,
+body[data-style="g"] .day-column .event:not(.is-resizing):not(.drag-origin):hover {
+  transform: translateY(-2px) scale(1.015);
+  border-color: var(--kintsugi-gold);
+  box-shadow:
+    0 10px 24px rgba(30, 29, 27, 0.14),
+    0 0 0 1px rgba(200, 155, 60, 0.32);
+  z-index: 15;
+}
+
+body.dark[data-style="g"] #scheduleView .event:not(.is-resizing):not(.drag-origin):hover,
+body.dark[data-style="g"] .day-column .event:not(.is-resizing):not(.drag-origin):hover {
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.6),
+    0 0 16px rgba(240, 196, 90, 0.22);
+}
+
+body[data-style="g"] #scheduleView .event.is-resizing,
+body[data-style="g"] .day-column .event.is-resizing {
+  transition: none;
+}
+
+body[data-style="g"] #scheduleView .event.is-resizing-settling,
+body[data-style="g"] .day-column .event.is-resizing-settling {
+  transition: height 260ms var(--spring-snappy), box-shadow 220ms ease;
+}
+
+/* Preserve Drag Origin, Resize Handle, Snap Target, Ghost, and Settle */
+body[data-style="g"] #scheduleView .event.drag-origin,
+body[data-style="g"] .day-column .event.drag-origin {
+  opacity: 0.26;
+  border: 1.5px dashed var(--kintsugi-gold);
+  background: var(--accent-soft) !important;
+  color: transparent !important;
+  transform: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+body[data-style="g"] #scheduleView .event .event-resize-handle,
+body[data-style="g"] .day-column .event .event-resize-handle {
+  bottom: 0;
+  height: 8px;
+  z-index: 6;
+  pointer-events: auto;
+  cursor: ns-resize;
+}
+
+body[data-style="g"] #scheduleView .event.just-dropped,
+body[data-style="g"] .day-column .event.just-dropped {
+  animation: worldG_cardSettle 360ms var(--spring-snappy);
+}
+
+body[data-style="g"] .ios-drag-floating {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  pointer-events: none;
+  box-shadow:
+    0 22px 44px rgba(30, 29, 27, 0.24),
+    0 0 0 1.5px var(--kintsugi-gold);
+}
+
+body.dark[data-style="g"] .ios-drag-floating {
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.68),
+    0 0 18px rgba(240, 196, 90, 0.28);
+}
+
+body[data-style="g"] .ios-snap-target {
+  border-radius: 20px 6px 22px 6px / 6px 22px 6px 20px;
+  border: 1.5px dashed var(--kintsugi-gold);
+  background: rgba(200, 155, 60, 0.14);
+}
+
+body.dark[data-style="g"] .ios-snap-target {
+  background: rgba(240, 196, 90, 0.14);
+}
+
+body[data-style="g"] .ios-snap-target.detent-tick {
+  box-shadow: 0 0 12px rgba(200, 155, 60, 0.35);
+}
+
+body[data-style="g"] .event-ghost {
+  border-radius: 20px 6px 22px 6px / 6px 22px 6px 20px;
+  border: 2px dashed var(--kintsugi-gold);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+}
+
+/* Explicitly preserve Agenda View layout (non-absolute flow cards) */
+body[data-style="g"] .agenda-event {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  border-radius: 18px 6px 20px 6px / 6px 20px 6px 18px;
+  border: 1px solid rgba(200, 155, 60, 0.34);
+  border-left-width: 4px;
+}
+
+/* ==========================================================================
+   AI Chat & Delete Confirmation Legibility (Light & Dark)
+   ========================================================================== */
+
+body[data-style="g"] .chat-ai-bubble {
+  border-radius: 6px 20px 18px 18px;
+  border: 1px solid var(--line);
+}
+
+body[data-style="g"] .chat-user-bubble {
+  border-radius: 20px 6px 18px 18px;
+}
+
+body[data-style="g"] .chat-event-card {
+  border-radius: 16px 6px 18px 6px;
+  border: 1.5px solid var(--kintsugi-gold);
+}
+
+body[data-style="g"] .chat-event-card.settled {
+  border-color: var(--line);
+}
+
+body[data-style="g"] .chat-delete-list li {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+body[data-style="g"] .chat-delete-list input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+body[data-style="g"] .danger-btn,
+body[data-style="g"] .chat-delete-confirm {
+  background: #fae8e5;
+  color: #991b1b;
+  border: 1px solid rgba(153, 27, 27, 0.28);
+}
+
+body.dark[data-style="g"] .danger-btn,
+body.dark[data-style="g"] .chat-delete-confirm {
+  background: rgba(232, 83, 66, 0.2);
+  color: #ffb4ab;
+  border: 1px solid rgba(232, 83, 66, 0.44);
+}
+
+body[data-style="g"] .chat-msg {
+  animation: worldG_inkReveal 220ms var(--spring-smooth);
+}
+
+/* ==========================================================================
+   Keyframes & Reduced Motion
+   ========================================================================== */
+
+@keyframes worldG_hankoBreath {
+  0%, 100% { transform: rotate(6deg) scale(1); }
+  50% { transform: rotate(4deg) scale(1.04); }
+}
+
+@keyframes worldG_cardSettle {
+  0% {
+    transform: scale(1.035);
+    box-shadow: 0 0 0 2px var(--kintsugi-gold), 0 12px 26px rgba(200, 155, 60, 0.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes worldG_inkReveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767px) {
+  body[data-style="g"] .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="g"] .brand-mark::after,
+  body[data-style="g"] .chat-msg,
+  body[data-style="g"] #scheduleView .event.just-dropped,
+  body[data-style="g"] .event-ghost {
+    animation: none !important;
+  }
+
+  body[data-style="g"] #scheduleView .event,
+  body[data-style="g"] .day-column .event,
+  body[data-style="g"] .topbar,
+  body[data-style="g"] .schedule-card,
+  body[data-style="g"] .ai-chat-panel {
+    transition: none !important;
+  }
+}

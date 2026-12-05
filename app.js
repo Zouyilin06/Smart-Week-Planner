@@ -11,9 +11,11 @@ import {
   getMondayIndex,
   getStartOfWeek,
   normalizeEventRecord,
+  parseIsoDate,
   snap15,
   toIsoDate
 } from './calendar-engine.mjs';
+import { parseIcsText, serializeIcsEvents } from './ics-codec.mjs';
 import { parsePlannerCommand } from './parser.mjs';
 
 /* ==========================================================================
@@ -22,6 +24,8 @@ import { parsePlannerCommand } from './parser.mjs';
 
 const STORAGE_EVENTS = 'smart-planner-events';
 const STORAGE_SETTINGS = 'smart-planner-settings';
+const STORAGE_TASKS = 'smart-planner-tasks';
+const STORAGE_NOTIFIED = 'smart-planner-notified';
 const HOUR_HEIGHT = 56; // 14px per 15-minute increment
 
 const DAYS = [
@@ -203,6 +207,27 @@ function loadEvents(settingsObj = DEFAULT_SETTINGS) {
   }
 }
 
+function loadTasks() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_TASKS) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.map((t, i) => ({
+      id: String(t?.id || `task-${i}-${Date.now()}`),
+      title: String(t?.title || 'Untitled task'),
+      durationMinutes: Number(t?.durationMinutes) || 60,
+      category: CATEGORY_TO_COLOR[t?.category] ? t.category : 'study',
+      done: Boolean(t?.done),
+      scheduledEventId: t?.scheduledEventId || null
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function saveTasks(tasks = state.tasks) {
+  localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
+}
+
 function saveEvents(events = state.events) {
   localStorage.setItem(STORAGE_EVENTS, JSON.stringify(events));
 }
@@ -373,6 +398,7 @@ function createWelcomeMessage() {
 const state = {
   settings: initialSettings,
   events: loadEvents(initialSettings),
+  tasks: loadTasks(),
   weekStart: getStartOfWeek(nowInit, initialSettings.weekStart),
   miniMonthDate: new Date(nowInit.getFullYear(), nowInit.getMonth(), 1),
   view: isMobileInit ? 'day' : 'week',
@@ -2821,6 +2847,19 @@ function showToast(message, undoHandler = null) {
    Settings Drawer & .ics Export
    ========================================================================== */
 
+function syncNotificationButton() {
+  const btn = document.getElementById('enableNotifBtn');
+  if (!btn) return;
+  if (typeof Notification === 'undefined') {
+    btn.textContent = 'Alerts N/A';
+    btn.disabled = true;
+    return;
+  }
+  if (Notification.permission === 'granted') btn.textContent = 'Reminders: On ✓';
+  else if (Notification.permission === 'denied') btn.textContent = 'Reminders: Blocked';
+  else btn.textContent = 'Enable Reminders';
+}
+
 function openSettings() {
   document.getElementById('setName').value = state.settings.name;
   document.getElementById('setInitials').value = state.settings.initials;
@@ -2836,6 +2875,7 @@ function openSettings() {
   document.querySelectorAll('#setWeekStartSeg .seg-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.weekstart === state.settings.weekStart);
   });
+  syncNotificationButton();
 
   document.getElementById('settingsBackdrop').classList.remove('hidden');
 }
@@ -2844,46 +2884,9 @@ function closeSettings() {
   document.getElementById('settingsBackdrop').classList.add('hidden');
 }
 
-function formatIcsDateTime(dateObj, floatHour) {
-  const mins = Math.round(floatHour * 60);
-  const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), Math.floor(mins / 60), mins % 60, 0);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-}
-
-function escapeIcsText(val) {
-  return String(val || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
-}
-
 function exportCalendarIcs() {
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Smart Week Planner//EN',
-    'CALSCALE:GREGORIAN'
-  ];
-
-  const stamp = formatIcsDateTime(new Date(), new Date().getHours() + new Date().getMinutes() / 60);
-
-  for (const ev of state.events) {
-    const dateObj = getDateForDayIndex(ev.day);
-    lines.push('BEGIN:VEVENT');
-    lines.push(`UID:${ev.id}@smartweekplanner`);
-    lines.push(`DTSTAMP:${stamp}`);
-    lines.push(`DTSTART:${formatIcsDateTime(dateObj, ev.start)}`);
-    lines.push(`DTEND:${formatIcsDateTime(dateObj, ev.start + ev.duration)}`);
-    lines.push(`SUMMARY:${escapeIcsText(ev.title)}`);
-    if (ev.location) lines.push(`LOCATION:${escapeIcsText(ev.location)}`);
-    if (ev.notes) lines.push(`DESCRIPTION:${escapeIcsText(ev.notes)}`);
-    if (ev.repeat === 'Weekly') lines.push('RRULE:FREQ=WEEKLY');
-    else if (ev.repeat === 'Biweekly') lines.push('RRULE:FREQ=WEEKLY;INTERVAL=2');
-    else if (ev.repeat === 'Daily') lines.push('RRULE:FREQ=DAILY');
-    else if (ev.repeat === 'Weekdays') lines.push('RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
-    lines.push('END:VEVENT');
-  }
-
-  lines.push('END:VCALENDAR');
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const icsText = serializeIcsEvents(state.events, getDateForDayIndex);
+  const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -2893,6 +2896,284 @@ function exportCalendarIcs() {
   link.remove();
   URL.revokeObjectURL(url);
   showToast('Exported smart-week-planner.ics');
+}
+
+function importIcsFromText(icsText) {
+  const imported = parseIcsText(icsText, state.weekStart, state.settings.weekStart);
+  if (!imported.length) {
+    showToast('No calendar events found in .ics file.');
+    return 0;
+  }
+  pushUndoState(`import ${imported.length} .ics events`);
+  const byUid = new Map(state.events.map((ev, idx) => [ev.uid || `${ev.id}@smartweekplanner`, idx]));
+  let added = 0;
+  let updated = 0;
+  for (const item of imported) {
+    const existingIdx = byUid.get(item.uid);
+    if (existingIdx !== undefined) {
+      state.events[existingIdx] = { ...item, id: state.events[existingIdx].id };
+      updated++;
+    } else {
+      state.events.push(item);
+      byUid.set(item.uid, state.events.length - 1);
+      added++;
+    }
+  }
+  saveEvents();
+  renderAll();
+  showToast(`Imported ${added} new${updated ? ` · ${updated} updated` : ''} from .ics`);
+  return imported.length;
+}
+
+function exportJsonBackup() {
+  const payload = JSON.stringify({
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    settings: state.settings,
+    events: state.events,
+    tasks: state.tasks
+  }, null, 2);
+  const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'smart-week-planner-backup.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast('Exported JSON backup');
+}
+
+function importJsonFromText(jsonText) {
+  try {
+    const data = JSON.parse(jsonText);
+    const list = Array.isArray(data?.events) ? data.events : (Array.isArray(data) ? data : null);
+    if (!list) throw new Error('Invalid backup format');
+    pushUndoState('import JSON backup');
+    const refWeek = state.weekStart;
+    state.events = list.map((ev, i) => normalizeEventRecord(ev, i, refWeek, state.settings.weekStart));
+    if (Array.isArray(data?.tasks)) {
+      state.tasks = data.tasks;
+      saveTasks();
+    }
+    saveEvents();
+    renderAll();
+    showToast(`Restored ${state.events.length} events from JSON`);
+    return state.events.length;
+  } catch {
+    showToast('Could not parse JSON backup file.');
+    return 0;
+  }
+}
+
+function checkUpcomingReminders() {
+  const now = new Date();
+  const todayIso = toIsoDate(now);
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const todayWeek = expandEventsForWeek(state.events, now, state.settings.weekStart);
+
+  let notifiedMap = {};
+  try {
+    notifiedMap = JSON.parse(sessionStorage.getItem(STORAGE_NOTIFIED) || '{}');
+  } catch {
+    notifiedMap = {};
+  }
+
+  let changed = false;
+  for (const occ of todayWeek) {
+    if (occ.dateIso !== todayIso) continue;
+    if (occ.reminderMinutes === null || occ.reminderMinutes === undefined) continue;
+    const startMins = Math.round(occ.start * 60);
+    const minsLeft = startMins - nowMins;
+    if (minsLeft >= 0 && minsLeft <= occ.reminderMinutes && !notifiedMap[occ.occurrenceKey]) {
+      notifiedMap[occ.occurrenceKey] = true;
+      changed = true;
+      const msgText = minsLeft === 0
+        ? `🔔 Starting now: ${occ.title}`
+        : `🔔 In ${minsLeft}m: ${occ.title}`;
+      showToast(msgText);
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(occ.title, {
+            body: `${minsLeft === 0 ? 'Starting now' : `Starts in ${minsLeft} minutes`} (${fmtRange(occ.start, occ.duration)})`
+          });
+        } catch {
+          // ignore Notification construction errors in headless/sandbox environments
+        }
+      }
+    }
+  }
+  if (changed) {
+    try {
+      sessionStorage.setItem(STORAGE_NOTIFIED, JSON.stringify(notifiedMap));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+}
+
+/* ==========================================================================
+   Cross-Week Quick Search (/) & Unscheduled Tasks Timeboxing
+   ========================================================================== */
+
+function openSearchModal() {
+  const backdrop = document.getElementById('searchBackdrop');
+  const input = document.getElementById('searchInput');
+  if (!backdrop || !input) return;
+  input.value = '';
+  renderSearchResults('');
+  backdrop.classList.remove('hidden');
+  input.focus();
+}
+
+function closeSearchModal() {
+  document.getElementById('searchBackdrop')?.classList.add('hidden');
+}
+
+function jumpToEvent(ev) {
+  const targetDate = ev.startDate ? parseIsoDate(ev.startDate) : null;
+  if (targetDate && (ev.repeat === 'Once' || ev.repeat === 'Biweekly' || ev.boundedStart)) {
+    state.weekStart = getStartOfWeek(targetDate, state.settings.weekStart);
+    state.miniMonthDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
+  }
+  state.selectedDay = ev.day;
+  closeSearchModal();
+  renderAll();
+  openInspectorEdit(ev.id, ev.startDate || toIsoDate(getDateForDayIndex(ev.day)));
+}
+
+function renderSearchResults(query = '') {
+  const container = document.getElementById('searchResults');
+  if (!container) return;
+  const q = query.trim().toLowerCase();
+
+  const matchedEvents = state.events.filter((ev) => {
+    if (!q) return true;
+    const hay = `${ev.title} ${ev.category} ${ev.location || ''} ${ev.notes || ''} ${ev.startDate || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (!matchedEvents.length) {
+    container.innerHTML = '<p class="muted" style="padding:8px 0">No matching events found.</p>';
+    return;
+  }
+
+  container.innerHTML = matchedEvents.slice(0, 12).map((ev) => `
+    <button type="button" class="search-result-btn" data-search-ev="${escapeHtml(ev.id)}">
+      <div>
+        <strong>${escapeHtml(ev.title)}</strong>
+        <div class="muted" style="font-size:11px">${DAYS[ev.day].short} · ${fmtRange(ev.start, ev.duration)} · ${escapeHtml(ev.repeat)}${ev.repeat === 'Once' && ev.startDate ? ` (${ev.startDate})` : ''}</div>
+      </div>
+      <span class="status-pill">${escapeHtml(ev.category)}</span>
+    </button>
+  `).join('');
+
+  container.querySelectorAll('[data-search-ev]').forEach((btn) => {
+    btn.onclick = () => {
+      const found = state.events.find((x) => x.id === btn.dataset.searchEv);
+      if (found) jumpToEvent(found);
+    };
+  });
+}
+
+function openTasksModal() {
+  renderTasksModal();
+  document.getElementById('tasksBackdrop')?.classList.remove('hidden');
+  document.getElementById('taskTitleInput')?.focus();
+}
+
+function closeTasksModal() {
+  document.getElementById('tasksBackdrop')?.classList.add('hidden');
+}
+
+function autoPlaceSingleTask(task) {
+  const weekOccs = getWeekOccurrences(false);
+  const slots = findOpenSlots(weekOccs, {
+    weekStartPref: state.settings.weekStart,
+    weekStartDate: state.weekStart,
+    startHour: state.settings.startHour,
+    endHour: state.settings.endHour,
+    durationHours: Math.max(0.25, task.durationMinutes / 60),
+    maxResults: 1
+  });
+  if (!slots.length) return null;
+
+  const slot = slots[0];
+  const color = CATEGORY_TO_COLOR[task.category] || 'mint';
+  const newEv = normalizeEventRecord({
+    id: makeId(),
+    title: task.title,
+    day: slot.day,
+    start: slot.start,
+    duration: slot.duration,
+    color,
+    category: task.category,
+    repeat: 'Once',
+    startDate: slot.dateIso || toIsoDate(getDateForDayIndex(slot.day)),
+    boundedStart: true,
+    reminderMinutes: 15
+  }, state.events.length, state.weekStart, state.settings.weekStart);
+
+  state.events.push(newEv);
+  task.done = true;
+  task.scheduledEventId = newEv.id;
+  return { newEv, slot };
+}
+
+function renderTasksModal() {
+  const list = document.getElementById('taskList');
+  if (!list) return;
+  if (!state.tasks.length) {
+    list.innerHTML = '<p class="muted" style="padding:8px 0">No unscheduled tasks yet — add one above to auto-place it into free slots.</p>';
+    return;
+  }
+
+  list.innerHTML = state.tasks.map((t) => `
+    <div class="task-row ${t.done ? 'is-done' : ''}" data-task-id="${escapeHtml(t.id)}">
+      <label class="task-row-left">
+        <input type="checkbox" class="task-check" ${t.done ? 'checked' : ''} />
+        <div>
+          <strong>${escapeHtml(t.title)}</strong>
+          <div class="muted" style="font-size:11px">${t.durationMinutes}m · ${escapeHtml(t.category)}</div>
+        </div>
+      </label>
+      <div class="task-row-actions">
+        ${!t.done ? '<button type="button" class="secondary-btn task-autoplace-btn">✦ Auto-place</button>' : ''}
+        <button type="button" class="secondary-btn task-del-btn" aria-label="Remove task">×</button>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.task-row').forEach((row) => {
+    const task = state.tasks.find((x) => x.id === row.dataset.taskId);
+    if (!task) return;
+    row.querySelector('.task-check').onchange = (e) => {
+      task.done = e.target.checked;
+      saveTasks();
+      renderTasksModal();
+    };
+    row.querySelector('.task-autoplace-btn')?.addEventListener('click', () => {
+      pushUndoState(`schedule task "${task.title}"`);
+      const placed = autoPlaceSingleTask(task);
+      if (!placed) {
+        state.undoStack.pop();
+        syncUndoButtons();
+        showToast('No open window fits this task in the current week.');
+        return;
+      }
+      saveEvents();
+      saveTasks();
+      renderTasksModal();
+      renderAll();
+      showToast(`Scheduled "${task.title}" on ${DAYS[placed.slot.day].short} · ${fmtHourFloat(placed.slot.start, false)}`);
+    });
+    row.querySelector('.task-del-btn').onclick = () => {
+      state.tasks = state.tasks.filter((x) => x.id !== task.id);
+      saveTasks();
+      renderTasksModal();
+    };
+  });
 }
 
 /* ==========================================================================
@@ -3256,6 +3537,93 @@ function bindEvents() {
     renderCalendar();
   };
   document.getElementById('exportIcsBtn').onclick = exportCalendarIcs;
+  document.getElementById('importIcsBtn')?.addEventListener('click', () => {
+    document.getElementById('importIcsInput')?.click();
+  });
+  document.getElementById('importIcsInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    importIcsFromText(await file.text());
+    e.target.value = '';
+    closeSettings();
+  });
+  document.getElementById('exportJsonBtn')?.addEventListener('click', exportJsonBackup);
+  document.getElementById('importJsonBtn')?.addEventListener('click', () => {
+    document.getElementById('importJsonInput')?.click();
+  });
+  document.getElementById('importJsonInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    importJsonFromText(await file.text());
+    e.target.value = '';
+    closeSettings();
+  });
+  document.getElementById('enableNotifBtn')?.addEventListener('click', async () => {
+    if (typeof Notification === 'undefined') return;
+    const perm = await Notification.requestPermission().catch(() => 'denied');
+    syncNotificationButton();
+    if (perm === 'granted') checkUpcomingReminders();
+  });
+
+  // Search Modal
+  document.getElementById('searchBtn')?.addEventListener('click', openSearchModal);
+  document.getElementById('searchClose')?.addEventListener('click', closeSearchModal);
+  document.getElementById('searchBackdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'searchBackdrop') closeSearchModal();
+  });
+  document.getElementById('searchInput')?.addEventListener('input', (e) => {
+    renderSearchResults(e.target.value);
+  });
+
+  // Tasks & Timeboxing Modal
+  document.getElementById('tasksBtn')?.addEventListener('click', openTasksModal);
+  document.getElementById('tasksClose')?.addEventListener('click', closeTasksModal);
+  document.getElementById('tasksBackdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'tasksBackdrop') closeTasksModal();
+  });
+  document.getElementById('taskForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const titleInput = document.getElementById('taskTitleInput');
+    const title = titleInput.value.trim();
+    if (!title) return;
+    const durationMinutes = Number(document.getElementById('taskDurSelect').value) || 60;
+    const category = document.getElementById('taskCatSelect').value || 'study';
+    state.tasks.push({
+      id: makeId(),
+      title,
+      durationMinutes,
+      category,
+      done: false,
+      scheduledEventId: null
+    });
+    titleInput.value = '';
+    saveTasks();
+    renderTasksModal();
+  });
+  document.getElementById('autoPlaceAllBtn')?.addEventListener('click', () => {
+    const pending = state.tasks.filter((t) => !t.done);
+    if (!pending.length) {
+      showToast('No open tasks to place.');
+      return;
+    }
+    pushUndoState(`auto-place ${pending.length} tasks`);
+    let count = 0;
+    for (const t of pending) {
+      if (autoPlaceSingleTask(t)) count++;
+    }
+    if (!count) {
+      state.undoStack.pop();
+      syncUndoButtons();
+      showToast('No open windows available this week.');
+      return;
+    }
+    saveEvents();
+    saveTasks();
+    renderTasksModal();
+    renderAll();
+    showToast(`Auto-placed ${count} task${count > 1 ? 's' : ''} onto this week`);
+  });
+
   document.getElementById('resetSamplesBtn').onclick = () => {
     const previous = cloneEventsList(state.events);
     pushUndoState('reset sample week');
@@ -3277,6 +3645,11 @@ function bindEvents() {
       openChatDrawer();
       return;
     }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      openSearchModal();
+      return;
+    }
     const tag = document.activeElement?.tagName;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
       e.preventDefault();
@@ -3290,14 +3663,19 @@ function bindEvents() {
       return;
     }
     if (e.key === 'Escape') {
-      if (!document.getElementById('inspectorBackdrop').classList.contains('hidden')) closeInspector();
+      if (!document.getElementById('searchBackdrop')?.classList.contains('hidden')) closeSearchModal();
+      else if (!document.getElementById('tasksBackdrop')?.classList.contains('hidden')) closeTasksModal();
+      else if (!document.getElementById('inspectorBackdrop').classList.contains('hidden')) closeInspector();
       else if (!document.getElementById('settingsBackdrop').classList.contains('hidden')) closeSettings();
       else if (document.getElementById('aiChatPanel').classList.contains('chat-open')) closeChatDrawer();
       return;
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    if (e.key === 'ArrowLeft') document.getElementById('prevWeek').click();
+    if (e.key === '/') {
+      e.preventDefault();
+      openSearchModal();
+    } else if (e.key === 'ArrowLeft') document.getElementById('prevWeek').click();
     else if (e.key === 'ArrowRight') document.getElementById('nextWeek').click();
     else if (e.key.toLowerCase() === 'n') {
       e.preventDefault();
@@ -3657,6 +4035,9 @@ if (typeof window !== 'undefined') {
       getCalendarWeekStart: () => toIsoDate(state.weekStart),
       undo: performUndo,
       redo: performRedo,
+      importIcsText: importIcsFromText,
+      getTasks: () => [...state.tasks],
+      checkReminders: checkUpcomingReminders,
       getView: () => state.view,
       getPointer: () => getWorldContext().getPointer()
     }),
@@ -3674,6 +4055,8 @@ syncUndoButtons();
 initWorldCanvas();
 renderChatMessages();
 renderAll();
+checkUpcomingReminders();
+setInterval(checkUpcomingReminders, 20000);
 setInterval(() => {
   renderHeaderMeta();
   renderInsights();

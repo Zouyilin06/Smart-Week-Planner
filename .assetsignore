@@ -3,6 +3,7 @@
 !/index.html
 !/app.js
 !/calendar-engine.mjs
+!/ics-codec.mjs
 !/parser.mjs
 !/styles.css
 !/manifest.webmanifest

@@ -140,6 +140,8 @@
 
           <div class="quick-actions-group" aria-label="Schedule quick actions">
             <button type="button" class="btn-pill" id="newEventBtn" title="Create event (N)">+ New</button>
+            <button type="button" class="btn-pill" id="tasksBtn" title="Unscheduled tasks & timeboxing">☑ Tasks</button>
+            <button type="button" class="btn-pill" id="searchBtn" title="Search events (/)">Search</button>
             <button type="button" class="btn-pill" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
             <button type="button" class="btn-pill" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
           </div>
@@ -416,13 +418,79 @@
       <div class="settings-section">
         <span class="field-label">Calendar &amp; Data</span>
         <button type="button" class="primary-btn" id="exportIcsBtn">Export to Apple / iOS Calendar (.ics)</button>
+        <div class="form-row-2">
+          <button type="button" class="secondary-btn" id="importIcsBtn">Import .ics Calendar</button>
+          <button type="button" class="secondary-btn" id="enableNotifBtn">Enable Reminders</button>
+        </div>
+        <div class="form-row-2">
+          <button type="button" class="secondary-btn" id="exportJsonBtn">Export JSON Backup</button>
+          <button type="button" class="secondary-btn" id="importJsonBtn">Import JSON Backup</button>
+        </div>
         <button type="button" class="secondary-btn" id="resetSamplesBtn">Reset to sample week</button>
+        <input type="file" id="importIcsInput" accept=".ics,text/calendar" class="hidden" />
+        <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
       </div>
 
       <p class="muted" style="font-size:11.5px">
-        Shortcuts: <strong>⌘/Ctrl+K</strong> AI chat · <strong>N</strong> New event · <strong>⌘/Ctrl+Z</strong> Undo · <strong>←/→</strong> change week · <strong>T</strong> Today · <strong>1/2/3</strong> Week/Day/Agenda
+        Shortcuts: <strong>⌘/Ctrl+K</strong> AI chat · <strong>N</strong> New · <strong>/</strong> Search · <strong>⌘/Ctrl+Z</strong> Undo · <strong>←/→</strong> Week · <strong>T</strong> Today · <strong>1/2/3</strong> Views
       </p>
     </aside>
+  </div>
+
+  <!-- Quick Search Modal (/) -->
+  <div class="modal-backdrop hidden" id="searchBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="searchHeading">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">QUICK FIND</p>
+          <h2 id="searchHeading">Search Schedule</h2>
+        </div>
+        <button class="close-btn" id="searchClose" aria-label="Close search">×</button>
+      </div>
+      <div class="field-group" style="margin-bottom:10px">
+        <input type="search" id="searchInput" class="field-control" placeholder="Search events, locations, or tasks…" aria-label="Search schedule" />
+      </div>
+      <div id="searchResults" class="search-results-list"></div>
+    </section>
+  </div>
+
+  <!-- Unscheduled Tasks & Timeboxing Modal -->
+  <div class="modal-backdrop hidden" id="tasksBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="tasksHeading">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">TIMEBOXING BACKLOG</p>
+          <h2 id="tasksHeading">Tasks &amp; Auto-Place</h2>
+        </div>
+        <button class="close-btn" id="tasksClose" aria-label="Close tasks">×</button>
+      </div>
+      <form id="taskForm" class="task-create-form">
+        <input type="text" id="taskTitleInput" class="field-control" required placeholder="Add task to timebox… e.g. Lab report" />
+        <div class="form-row-2">
+          <select id="taskDurSelect" class="field-control tabular" aria-label="Task duration">
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60" selected>1 hour</option>
+            <option value="90">1h 30m</option>
+            <option value="120">2 hours</option>
+          </select>
+          <select id="taskCatSelect" class="field-control" aria-label="Task category">
+            <option value="study">Study</option>
+            <option value="work">Work</option>
+            <option value="classes">Classes</option>
+            <option value="exercise">Exercise</option>
+            <option value="appointments">Appointments</option>
+            <option value="personal">Personal</option>
+          </select>
+        </div>
+        <div class="chat-card-actions" style="justify-content:space-between">
+          <button type="button" class="secondary-btn" id="autoPlaceAllBtn">✦ Auto-place all open</button>
+          <button type="submit" class="primary-btn" id="addTaskSubmitBtn">+ Add task</button>
+        </div>
+      </form>
+      <div id="taskList" class="task-list"></div>
+    </section>
   </div>
 
   <!-- Undo / Action Toast -->

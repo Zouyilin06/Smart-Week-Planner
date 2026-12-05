@@ -3506,3 +3506,75 @@ body[data-style="d"] .chat-user-bubble {
   cursor: pointer;
   flex: 1;
 }
+
+.search-results-list,
+.task-list {
+  display: grid;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.search-result-btn {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.search-result-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.task-create-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.task-row.is-done strong {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.task-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.task-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.task-row-actions .secondary-btn {
+  padding: 5px 8px;
+  font-size: 11px;
+}

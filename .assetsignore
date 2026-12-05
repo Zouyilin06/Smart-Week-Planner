@@ -6,3 +6,5 @@
 !/manifest.webmanifest
 !/icon.svg
 !/sw.js
+!/worlds/
+!/worlds/registry.js

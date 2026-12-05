@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseNaturalLanguage } from './parser.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 function fallback(prompt) {
   const lower = prompt.toLowerCase(), names = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
@@ -99,12 +99,13 @@ const namesForLog = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sa
 
 createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  if (req.method === 'POST' && req.url === '/api/parse') {
+  const { pathname } = new URL(req.url || '/', 'http://localhost');
+  if (req.method === 'POST' && pathname === '/api/parse') {
     let body = ''; for await (const chunk of req) body += chunk;
     try { const { prompt } = JSON.parse(body); if (!prompt) throw new Error('A prompt is required.'); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(await parse(prompt))); } catch (error) { res.statusCode = 502; res.end(JSON.stringify({ error: error.message })); }
     return;
   }
-  const requested = req.url === '/' ? '/index.html' : req.url;
+  const requested = pathname === '/' ? '/index.html' : pathname;
   const file = normalize(join(root, requested));
   if (!file.startsWith(root)) { res.statusCode = 403; res.end('Forbidden'); return; }
   try { res.setHeader('Content-Type', mime[extname(file)] || 'application/octet-stream'); res.end(await readFile(file)); } catch { res.statusCode = 404; res.end('Not found'); }

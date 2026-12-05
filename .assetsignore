@@ -3,6 +3,7 @@
 !/index.html
 !/app.js
 !/calendar-engine.mjs
+!/parser.mjs
 !/styles.css
 !/manifest.webmanifest
 !/icon.svg

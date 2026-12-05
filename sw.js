@@ -5,6 +5,7 @@ const PRECACHE_URLS = [
   './index.html',
   './styles.css?v=11',
   './calendar-engine.mjs?v=11',
+  './parser.mjs?v=11',
   './app.js?v=11',
   './manifest.webmanifest',
   './icon.svg',

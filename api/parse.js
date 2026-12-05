@@ -63,14 +63,26 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
   if (!prompt) return res.status(400).json({ error: 'A prompt is required.' });
-  const { parseNaturalLanguage } = await import('../parser.mjs');
-  const extracted = parseNaturalLanguage(prompt);
+  const { parseNaturalLanguage, parsePlannerCommand } = await import('../parser.mjs');
+  const context = {
+    currentDate: typeof req.body?.currentDate === 'string' ? req.body.currentDate : new Date().toISOString().slice(0, 10),
+    weekStart: typeof req.body?.weekStart === 'string' ? req.body.weekStart : null,
+    timezone: typeof req.body?.timezone === 'string' && req.body.timezone.trim() ? req.body.timezone.trim() : 'UTC',
+    startHour: Number.isFinite(Number(req.body?.startHour)) ? Number(req.body.startHour) : 8,
+    endHour: Number.isFinite(Number(req.body?.endHour)) ? Number(req.body.endHour) : 20,
+    scheduleContext: Array.isArray(req.body?.scheduleContext) ? req.body.scheduleContext : []
+  };
+  const cmdResult = parsePlannerCommand(prompt, context);
+  const extracted = cmdResult.event || parseNaturalLanguage(prompt, context.currentDate);
+  if (cmdResult.intent !== 'create' || (Array.isArray(cmdResult.events) && cmdResult.events.length > 1)) {
+    return res.status(200).json({ ...cmdResult, source: 'local-rules' });
+  }
   if (process.env.OPENROUTER_API_KEY) {
     const model = (process.env.OPENROUTER_MODEL || 'baidu/ernie-5.5-flash-preview:free').replace(/["'\\\r\n].*$/, '').trim();
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'HTTP-Referer': process.env.OPENROUTER_SITE_URL || 'http://localhost:4173', 'X-Title': 'Smart Week Planner' },
-      body: JSON.stringify({ model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Parse calendar requests into valid JSON. Never guess missing times or days. Monday is day 0. Return title, dayOfWeek, recurrenceDays, startTime HH:mm, endTime HH:mm, durationMinutes, recurrence, category, location, reminderMinutes, clarificationNeeded, clarificationQuestion.' }, { role: 'user', content: JSON.stringify({ currentDate: new Date().toISOString().slice(0, 10), timezone: 'Asia/Shanghai', prompt }) }] })
+      body: JSON.stringify({ model, temperature: 0, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Parse calendar requests into valid JSON. Never guess missing times or days. Monday is day 0. Return title, dayOfWeek, recurrenceDays, startTime HH:mm, endTime HH:mm, durationMinutes, recurrence, category, location, reminderMinutes, clarificationNeeded, clarificationQuestion.' }, { role: 'user', content: JSON.stringify({ currentDate: context.currentDate, timezone: context.timezone, scheduleContext: context.scheduleContext.slice(0, 20), prompt }) }] })
     });
     const data = await response.json();
     if (!response.ok) return res.status(502).json({ error: data.error?.message || 'The OpenRouter parser is unavailable.' });
@@ -85,9 +97,9 @@ module.exports = async function handler(req, res) {
     event.clarificationNeeded = extracted.clarificationNeeded;
     event.clarificationQuestion = extracted.clarificationQuestion;
     event.issues = extracted.issues;
-    return res.status(200).json({ event, source: 'openrouter+rules' });
+    return res.status(200).json({ intent: 'create', events: [event], event, source: 'openrouter+rules' });
   }
-  if (!process.env.GEMINI_API_KEY) return res.status(200).json({ event: extracted, source: 'local-rules' });
+  if (!process.env.GEMINI_API_KEY) return res.status(200).json({ ...cmdResult, event: extracted, source: 'local-rules' });
 
   const model = (process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite').replace(/["'\\\r\n].*$/, '').trim();
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
@@ -95,7 +107,7 @@ module.exports = async function handler(req, res) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: 'You parse natural-language scheduling requests. Never guess a missing time, date, or recurrence detail. Monday is day 0. Use the current date and timezone supplied by the user. Return only valid JSON.' }] },
-      contents: [{ role: 'user', parts: [{ text: JSON.stringify({ currentDate: new Date().toISOString().slice(0, 10), timezone: 'Asia/Shanghai', prompt }) }] }],
+      contents: [{ role: 'user', parts: [{ text: JSON.stringify({ currentDate: context.currentDate, timezone: context.timezone, prompt }) }] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: geminiSchema(schema) }
     })
   });
@@ -110,5 +122,5 @@ module.exports = async function handler(req, res) {
   event.clarificationNeeded = extracted.clarificationNeeded;
   event.clarificationQuestion = extracted.clarificationQuestion;
   event.issues = extracted.issues;
-  return res.status(200).json({ event, source: 'gemini+rules' });
+  return res.status(200).json({ intent: 'create', events: [event], event, source: 'gemini+rules' });
 };

@@ -1,0 +1,797 @@
+/* ==========================================================================
+   WORLD K — Figma Canvas
+   Design System: VoltAgent/awesome-design-md -> design-md/figma/DESIGN.md
+   Clean #ffffff / #1e1e1e canvas · Pastel story blocks · #0d99ff vector frames
+   ========================================================================== */
+
+body[data-style="k"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f7f7f5;
+  --surface-glass: rgba(255, 255, 255, 0.94);
+  --ink: #000000;
+  --muted: #595959;
+  --line: #e6e6e6;
+  --line-subtle: #f1f1f1;
+
+  --accent: #0d99ff;
+  --accent-hover: #007be5;
+  --accent-soft: rgba(13, 153, 255, 0.12);
+  --accent-ink: #0066cc;
+  --coral: #ff3d8b;
+  --coral-soft: rgba(255, 61, 139, 0.14);
+
+  --k-lime: #dceeb1;
+  --k-green: #1ea64a;
+  --k-solid-bg: #000000;
+  --k-solid-ink: #ffffff;
+  --k-solid-hover: #242424;
+  --k-blue-fill: #0068bd;
+
+  --warning-bg: #fef4d6;
+  --warning-ink: #6b4500;
+  --warning-line: #ebd28d;
+  --danger: #c62828;
+  --danger-soft: rgba(198, 40, 40, 0.1);
+
+  --weekend-bg: rgba(0, 0, 0, 0.018);
+  --today-wash: rgba(220, 238, 177, 0.34);
+  --slot-hover: rgba(13, 153, 255, 0.045);
+
+  /* Figma DESIGN.md Pastel Story-Block Event Tokens (Light) */
+  --ev-mint-bg: #c8e6cd;
+  --ev-mint-ink: #000000;
+  --ev-mint-bar: #1ea64a;
+
+  --ev-peach-bg: #f3c9b6;
+  --ev-peach-ink: #000000;
+  --ev-peach-bar: #d4521e;
+
+  --ev-lilac-bg: #c5b0f4;
+  --ev-lilac-ink: #000000;
+  --ev-lilac-bar: #7245db;
+
+  --ev-blue-bg: #d6ecff;
+  --ev-blue-ink: #000000;
+  --ev-blue-bar: #0d99ff;
+
+  --ev-rose-bg: #efd4d4;
+  --ev-rose-ink: #000000;
+  --ev-rose-bar: #ff3d8b;
+
+  --ev-slate-bg: #f4ecd6;
+  --ev-slate-ink: #000000;
+  --ev-slate-bar: #6b6352;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+body.dark[data-style="k"] {
+  --bg: #1e1e1e;
+  --surface: #2c2c2c;
+  --surface-2: #383838;
+  --surface-glass: rgba(44, 44, 44, 0.94);
+  --ink: #ffffff;
+  --muted: #b3b3b3;
+  --line: #444444;
+  --line-subtle: rgba(255, 255, 255, 0.1);
+
+  --accent: #0d99ff;
+  --accent-hover: #3db0ff;
+  --accent-soft: rgba(13, 153, 255, 0.22);
+  --accent-ink: #7cc8ff;
+  --coral: #ff3d8b;
+  --coral-soft: rgba(255, 61, 139, 0.2);
+
+  --k-lime: #3b4a22;
+  --k-green: #2cc761;
+  --k-solid-bg: #ffffff;
+  --k-solid-ink: #000000;
+  --k-solid-hover: #e6e6e6;
+  --k-blue-fill: #3db0ff;
+
+  --warning-bg: rgba(245, 196, 81, 0.16);
+  --warning-ink: #ffd778;
+  --warning-line: rgba(245, 196, 81, 0.36);
+  --danger: #ff7b8a;
+  --danger-soft: rgba(255, 102, 122, 0.18);
+
+  --weekend-bg: rgba(255, 255, 255, 0.025);
+  --today-wash: rgba(220, 238, 177, 0.08);
+  --slot-hover: rgba(13, 153, 255, 0.08);
+
+  /* Dark-Mode Figma Layer Event Tokens */
+  --ev-mint-bg: #1f3b29;
+  --ev-mint-ink: #d1f5d7;
+  --ev-mint-bar: #34d068;
+
+  --ev-peach-bg: #3f281f;
+  --ev-peach-ink: #ffdac9;
+  --ev-peach-bar: #ff8e5e;
+
+  --ev-lilac-bg: #2e2547;
+  --ev-lilac-ink: #e2d6ff;
+  --ev-lilac-bar: #ab8eff;
+
+  --ev-blue-bg: #1b334b;
+  --ev-blue-ink: #d4ecff;
+  --ev-blue-bar: #3db0ff;
+
+  --ev-rose-bg: #40212f;
+  --ev-rose-ink: #ffd4e3;
+  --ev-rose-bar: #ff5ca0;
+
+  --ev-slate-bg: #343129;
+  --ev-slate-ink: #f4ecd6;
+  --ev-slate-bar: #c8bfa6;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   WCAG >= 4.5:1 Contrast Overrides (figma/DESIGN.md Primary #000000 / #ffffff)
+   ========================================================================== */
+
+body[data-style="k"] .primary-btn,
+body[data-style="k"] .avatar-btn,
+body[data-style="k"] .chat-send-btn,
+body[data-style="k"] .chat-user-bubble,
+body[data-style="k"] .day-head.today .day-num,
+body[data-style="k"] .filter-pill.active,
+body[data-style="k"] .strip-day-btn.selected,
+body[data-style="k"] .day-pill-btn.active,
+body[data-style="k"] .style-original-btn.active,
+body[data-style="k"] .seg-btn.active,
+body[data-style="k"] .sparkle-badge,
+body[data-style="k"] .nav-item-cta,
+body[data-style="k"] .chat-toggle-btn,
+body[data-style="k"] .mini-day-btn.is-today {
+  background: var(--k-solid-bg);
+  color: var(--k-solid-ink);
+  border-color: var(--k-solid-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="k"] .primary-btn:hover:not(:disabled),
+body[data-style="k"] .avatar-btn:hover,
+body[data-style="k"] .chat-send-btn:hover:not(:disabled) {
+  background: var(--k-solid-hover);
+}
+
+body[data-style="k"] .filter-pill.active .cat-dot,
+body[data-style="k"] .strip-day-btn.selected.has-events .s-dot {
+  background: var(--k-solid-ink) !important;
+}
+
+body[data-style="k"] .strip-day-btn.selected .s-name {
+  color: var(--k-solid-ink);
+  opacity: 0.85;
+}
+
+body[data-style="k"] .drag-axis-pill,
+body[data-style="k"] .drag-time-badge {
+  background: var(--k-blue-fill);
+  color: #ffffff;
+}
+
+body.dark[data-style="k"] .drag-axis-pill,
+body.dark[data-style="k"] .drag-time-badge {
+  background: #3db0ff;
+  color: #000000;
+}
+
+body[data-style="k"] .now-pill {
+  background: #ff3d8b;
+  color: #000000;
+  font-weight: 750;
+}
+
+body.dark[data-style="k"] .now-pill {
+  background: #ff3d8b;
+  color: #000000;
+}
+
+body[data-style="k"] .toast {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #333333;
+}
+
+body[data-style="k"] .toast-undo {
+  color: #7cc8ff;
+}
+
+body.dark[data-style="k"] .toast {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #d4d4d4;
+}
+
+body.dark[data-style="k"] .toast-undo {
+  color: #0066cc;
+}
+
+body[data-style="k"] .chat-delete-confirm {
+  background: #b91c1c;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+body.dark[data-style="k"] .chat-delete-confirm {
+  background: #ff6b9a;
+  color: #000000;
+  font-weight: 700;
+}
+
+body[data-style="k"] .chat-delete-list li {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+body[data-style="k"] .chat-delete-list small {
+  color: var(--muted);
+}
+
+body[data-style="k"] .chat-settled-bar {
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Typography: Space Grotesk / DM Sans Headings · Inter UI · JetBrains Mono
+   ========================================================================== */
+
+body[data-style="k"] h1,
+body[data-style="k"] h2,
+body[data-style="k"] .week-label strong,
+body[data-style="k"] .agenda-day-title h3,
+body[data-style="k"] .mini-month-title,
+body[data-style="k"] .chat-title-wrap strong {
+  font-family: "Space Grotesk", "DM Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+body[data-style="k"] .topbar h1 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+body[data-style="k"] .eyebrow,
+body[data-style="k"] .time-axis-label,
+body[data-style="k"] .event .ev-time,
+body[data-style="k"] .ios-drag-floating .drag-time-badge,
+body[data-style="k"] .now-pill,
+body[data-style="k"] .drag-axis-pill,
+body[data-style="k"] .kpi-pill strong,
+body[data-style="k"] .day-head .day-num,
+body[data-style="k"] .strip-day-btn .s-num,
+body[data-style="k"] .status-pill,
+body[data-style="k"] .field-label,
+body[data-style="k"] .agenda-event .ev-meta,
+body[data-style="k"] .style-active-badge,
+body[data-style="k"] .style-stop,
+body[data-style="k"] .kbd-hint,
+body[data-style="k"] .tz-corner {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ==========================================================================
+   Multiplayer Vector Canvas Stage (Pointer-Events None)
+   ========================================================================== */
+
+body[data-style="k"] .world-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+body[data-style="k"] .world-k-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+body[data-style="k"] .world-k-cursors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+body[data-style="k"] .world-k-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 2px;
+  will-change: transform;
+  pointer-events: none;
+  opacity: 0.88;
+}
+
+body[data-style="k"] .world-k-cursor-arrow {
+  width: 16px;
+  height: 18px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22));
+}
+
+body[data-style="k"] .world-k-cursor-pill {
+  margin-top: 12px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+/* ==========================================================================
+   Figma Frame Chrome, Pill CTAs & Layers/Pages Editorial Rail
+   ========================================================================== */
+
+@media (min-width: 1200px) {
+  body[data-style="k"] .workspace-grid {
+    grid-template-columns: 228px minmax(0, 1fr) 355px;
+    gap: 16px;
+  }
+
+  body[data-style="k"] .editorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: sticky;
+    top: 18px;
+  }
+
+  body[data-style="k"] .controls-bar .filter-pills {
+    display: none;
+  }
+}
+
+body[data-style="k"] .topbar,
+body[data-style="k"] .style-switcher-bar,
+body[data-style="k"] .schedule-card,
+body[data-style="k"] .ai-chat-panel,
+body[data-style="k"] .rail-card,
+body[data-style="k"] .agenda-day,
+body[data-style="k"] .modal,
+body[data-style="k"] .drawer {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="k"] .topbar {
+  border-radius: 14px;
+  padding: 10px 16px;
+}
+
+body[data-style="k"] .topbar .brand-mark {
+  background: var(--k-solid-bg);
+  border-radius: 8px;
+}
+
+body[data-style="k"] .topbar .brand-mark span {
+  background: var(--k-solid-ink);
+}
+
+body[data-style="k"] .topbar .brand-mark span:nth-child(2) {
+  background: var(--accent);
+}
+
+body[data-style="k"] .topbar .brand-mark span:nth-child(3) {
+  background: var(--coral);
+}
+
+/* 9999px Pill CTAs & Crisp Toolbar Controls */
+body[data-style="k"] .primary-btn,
+body[data-style="k"] .secondary-btn,
+body[data-style="k"] .danger-btn,
+body[data-style="k"] .btn-pill,
+body[data-style="k"] .chat-toggle-btn,
+body[data-style="k"] .style-original-btn,
+body[data-style="k"] .chat-clear-btn,
+body[data-style="k"] .nav-item-cta {
+  border-radius: 9999px;
+}
+
+body[data-style="k"] .btn-pill,
+body[data-style="k"] .secondary-btn,
+body[data-style="k"] .week-nav-btn,
+body[data-style="k"] .icon-btn,
+body[data-style="k"] .kpi-pill,
+body[data-style="k"] .style-original-btn,
+body[data-style="k"] .chat-clear-btn {
+  border: 1px solid var(--line);
+}
+
+body[data-style="k"] .view-toggle {
+  border-radius: 9999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 3px;
+}
+
+body[data-style="k"] .view-btn {
+  border-radius: 9999px;
+}
+
+body[data-style="k"] .view-btn.active {
+  background: var(--k-solid-bg);
+  color: var(--k-solid-ink);
+  box-shadow: none;
+}
+
+body[data-style="k"] .style-switcher-bar {
+  border-radius: 12px;
+}
+
+body[data-style="k"] .style-active-badge {
+  background: var(--k-lime);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+}
+
+body[data-style="k"] .style-stop.active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  outline: 1px solid var(--accent);
+}
+
+/* Figma Layers / Pages Left Sidebar Styling */
+body[data-style="k"] .rail-card {
+  position: relative;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+body[data-style="k"] .rail-card::after {
+  content: "FRAME · PAGES";
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+body[data-style="k"] .rail-card:last-child::after {
+  content: "LAYERS";
+}
+
+body[data-style="k"] .mini-month-head {
+  padding-top: 14px;
+}
+
+body[data-style="k"] .mini-day-btn {
+  border-radius: 6px;
+}
+
+body[data-style="k"] .mini-day-btn.in-week {
+  background: var(--k-lime);
+  color: var(--ink);
+}
+
+body[data-style="k"] .rail-cat-btn {
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+body[data-style="k"] .rail-cat-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+/* ==========================================================================
+   Calendar Grid & Vector Selection Bounding Box + Corner Anchor Squares
+   ========================================================================== */
+
+body[data-style="k"] .schedule-card {
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+}
+
+body[data-style="k"] .cal-header-row {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="k"] .day-head.today {
+  background: var(--today-wash);
+}
+
+body[data-style="k"] .day-head.today .day-name {
+  color: var(--ink);
+}
+
+body[data-style="k"] .day-head .day-num {
+  border-radius: 8px;
+}
+
+body[data-style="k"] .day-head.drag-target-head {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+body[data-style="k"] .current-line {
+  background: var(--coral);
+  height: 1.5px;
+}
+
+body[data-style="k"] .current-line::before {
+  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  top: -3.25px;
+}
+
+/* Pastel Story-Block Events + Vector Bounding Box on Hover */
+body[data-style="k"] #scheduleView .event,
+body[data-style="k"] .day-column .event {
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-left-width: 3.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition:
+    left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms ease;
+}
+
+body.dark[data-style="k"] #scheduleView .event,
+body.dark[data-style="k"] .day-column .event {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Figma Vector Selection Frame (#0d99ff) + 4 Corner Anchor Squares on Hover */
+body[data-style="k"] #scheduleView .event:not(.drag-origin):not(.event-ghost):hover::before,
+body[data-style="k"] .day-column .event:not(.drag-origin):not(.event-ghost):hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background-image:
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent));
+  background-size: 6px 6px;
+  background-position:
+    0 0,
+    100% 0,
+    0 100%,
+    100% 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 5;
+}
+
+body[data-style="k"] #scheduleView .event:not(.is-resizing):not(.drag-origin):hover,
+body[data-style="k"] .day-column .event:not(.is-resizing):not(.drag-origin):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(13, 153, 255, 0.18);
+  z-index: 15;
+}
+
+body[data-style="k"] #scheduleView .event.just-dropped,
+body[data-style="k"] .day-column .event.just-dropped {
+  animation: worldK_vectorSnap 280ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+body[data-style="k"] .event-resize-handle {
+  bottom: 0;
+  height: 8px;
+  z-index: 6;
+}
+
+body[data-style="k"] #scheduleView .event.drag-origin,
+body[data-style="k"] .day-column .event.drag-origin,
+body.dark[data-style="k"] #scheduleView .event.drag-origin,
+body.dark[data-style="k"] .day-column .event.drag-origin {
+  opacity: 0.28;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft) !important;
+  color: transparent !important;
+  transform: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+body[data-style="k"] .ios-drag-floating {
+  border-radius: 8px;
+  border: 1.5px solid var(--accent);
+  border-left-width: 4px;
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.2),
+    0 0 0 2px rgba(13, 153, 255, 0.24);
+}
+
+body[data-style="k"] .ios-snap-target {
+  border-radius: 8px;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+}
+
+body[data-style="k"] .event-ghost {
+  border-radius: 8px;
+  border: 1.5px dashed var(--accent);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+  animation: worldK_ghostPulse 1.6s ease-in-out infinite;
+}
+
+/* Agenda Preservation */
+body[data-style="k"] .agenda-day {
+  border-radius: 12px;
+}
+
+body[data-style="k"] .agenda-event {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-left-width: 3.5px;
+}
+
+body.dark[data-style="k"] .agenda-event {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+body[data-style="k"] .today-badge {
+  background: var(--k-lime);
+  color: var(--ink);
+  border-radius: 9999px;
+}
+
+/* ==========================================================================
+   AI Chat Panel, Modals, Drawers & Focus Outlines (#0d99ff Vector Ring)
+   ========================================================================== */
+
+body[data-style="k"] .ai-chat-panel {
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+}
+
+body[data-style="k"] .chat-header {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+body[data-style="k"] .sparkle-badge {
+  border-radius: 8px;
+}
+
+body[data-style="k"] .chat-user-bubble {
+  border-radius: 14px 14px 4px 14px;
+}
+
+body[data-style="k"] .chat-ai-bubble {
+  border-radius: 4px 14px 14px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+body[data-style="k"] .chat-event-card {
+  border-radius: 10px;
+  border: 1.5px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="k"] .chat-event-card.settled {
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+
+body[data-style="k"] .composer-box {
+  border-radius: 10px;
+}
+
+body[data-style="k"] .composer-box:focus-within,
+body[data-style="k"] button:focus-visible,
+body[data-style="k"] input:focus-visible,
+body[data-style="k"] select:focus-visible,
+body[data-style="k"] textarea:focus-visible {
+  outline-color: var(--accent);
+  border-color: var(--accent);
+}
+
+body[data-style="k"] .modal,
+body[data-style="k"] .drawer {
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+
+body[data-style="k"] .strip-day-btn {
+  border-radius: 8px;
+}
+
+body[data-style="k"] .strip-day-btn.today-marker:not(.selected) {
+  background: var(--k-lime);
+}
+
+body[data-style="k"] .strip-day-btn.today-marker:not(.selected) .s-name {
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Responsive & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 1199px) {
+  body[data-style="k"] .editorial-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  body[data-style="k"] .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  body[data-style="k"] .nav-item.active {
+    color: var(--accent-ink);
+  }
+}
+
+@keyframes worldK_vectorSnap {
+  0% { transform: scale(1.03); box-shadow: 0 0 0 2px var(--accent); }
+  100% { transform: scale(1); }
+}
+
+@keyframes worldK_ghostPulse {
+  0%, 100% { opacity: 0.96; }
+  50% { opacity: 0.68; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="k"] .event-ghost,
+  body[data-style="k"] #scheduleView .event.just-dropped {
+    animation: none !important;
+  }
+
+  body[data-style="k"] #scheduleView .event,
+  body[data-style="k"] .day-column .event {
+    transition: none !important;
+  }
+}

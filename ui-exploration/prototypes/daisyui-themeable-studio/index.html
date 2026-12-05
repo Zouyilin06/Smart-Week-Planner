@@ -1,0 +1,2186 @@
+<!doctype html>
+<html lang="en" data-theme="nord">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Week Planner — Expressive Themeable Studio (daisyUI v5)</title>
+
+  <!-- 1. Inline SVG data-URI favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%235e81ac'/%3E%3Crect x='7' y='9' width='5' height='14' rx='2.5' fill='%23eceff4'/%3E%3Crect x='14' y='13' width='5' height='10' rx='2.5' fill='%23a3be8c'/%3E%3Crect x='21' y='7' width='5' height='16' rx='2.5' fill='%2388c0d0'/%3E%3C/svg%3E" />
+
+  <!-- 2. Google Fonts: Outfit (display) + DM Sans (body) + JetBrains Mono (tabular numerals) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@500&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- 3. daisyUI v5 core + themes.css BEFORE Tailwind v4 browser runtime -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+
+  <!-- 4. Tailwind CSS v4 Browser Runtime -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- 5. Tailwind v4 Theme Bridge for dynamic daisyUI tokens & opacity modifiers -->
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *, [data-theme="night"], [data-theme="night"] *, [data-theme="dim"], [data-theme="dim"] *));
+    @theme {
+      --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+      --font-display: "Outfit", "DM Sans", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    @theme inline {
+      --color-base-100: var(--color-base-100);
+      --color-base-200: var(--color-base-200);
+      --color-base-300: var(--color-base-300);
+      --color-base-content: var(--color-base-content);
+      --color-primary: var(--color-primary);
+      --color-primary-content: var(--color-primary-content);
+      --color-secondary: var(--color-secondary);
+      --color-secondary-content: var(--color-secondary-content);
+      --color-accent: var(--color-accent);
+      --color-accent-content: var(--color-accent-content);
+      --color-neutral: var(--color-neutral);
+      --color-neutral-content: var(--color-neutral-content);
+      --color-info: var(--color-info);
+      --color-success: var(--color-success);
+      --color-warning: var(--color-warning);
+      --color-error: var(--color-error);
+    }
+  </style>
+
+  <!-- 6. Layered Offline Fallbacks & Calendar Grid Components -->
+  <style>
+    @layer base {
+      :root,
+      [data-theme="light"] {
+        --color-base-100: #ffffff;
+        --color-base-200: #f3f4f6;
+        --color-base-300: #e5e7eb;
+        --color-base-content: #1f2937;
+        --color-primary: #4f46e5;
+        --color-primary-content: #ffffff;
+        --color-secondary: #ec4899;
+        --color-accent: #14b8a6;
+        --color-error: #ef4444;
+      }
+
+      [data-theme="nord"] {
+        --color-base-100: #eceff4;
+        --color-base-200: #e5e9f0;
+        --color-base-300: #d8dee9;
+        --color-base-content: #2e3440;
+        --color-primary: #5e81ac;
+        --color-primary-content: #ffffff;
+        --color-secondary: #81a1c1;
+        --color-accent: #88c0d0;
+        --color-error: #bf616a;
+      }
+
+      [data-theme="emerald"] {
+        --color-base-100: #ffffff;
+        --color-base-200: #eef2f1;
+        --color-base-300: #dbe3e0;
+        --color-base-content: #333c4d;
+        --color-primary: #66cc8a;
+        --color-primary-content: #182b20;
+        --color-secondary: #377cfb;
+        --color-accent: #ea5234;
+        --color-error: #e11d48;
+      }
+
+      [data-theme="dark"] {
+        --color-base-100: #1d232a;
+        --color-base-200: #191e24;
+        --color-base-300: #15191e;
+        --color-base-content: #a6adbb;
+        --color-primary: #605dff;
+        --color-primary-content: #ffffff;
+        --color-secondary: #f43f5e;
+        --color-accent: #2dd4bf;
+        --color-error: #f87171;
+      }
+
+      [data-theme="night"] {
+        --color-base-100: #0f172a;
+        --color-base-200: #0b1120;
+        --color-base-300: #1e293b;
+        --color-base-content: #cbd5e1;
+        --color-primary: #38bdf8;
+        --color-primary-content: #082f49;
+        --color-secondary: #818cf8;
+        --color-accent: #f472b6;
+        --color-error: #fb7185;
+      }
+
+      [data-theme="dim"] {
+        --color-base-100: #2a303c;
+        --color-base-200: #242933;
+        --color-base-300: #1f242d;
+        --color-base-content: #b2ccd6;
+        --color-primary: #9fe88d;
+        --color-primary-content: #192917;
+        --color-secondary: #ff7d5d;
+        --color-accent: #c792e9;
+        --color-error: #ff6b81;
+      }
+
+      body {
+        font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+        background-color: var(--color-base-200);
+        color: var(--color-base-content);
+        min-height: 100vh;
+      }
+    }
+
+    @layer components {
+      .font-display {
+        font-family: "Outfit", "DM Sans", system-ui, sans-serif;
+      }
+
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .studio-shell {
+        max-width: 1640px;
+        margin: 0 auto;
+      }
+
+      .calendar-scroll {
+        overflow-x: auto;
+        max-width: 100%;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .calendar-grid-inner {
+        min-width: 700px;
+      }
+
+      .calendar-grid-inner.day-mode {
+        min-width: 0;
+      }
+
+      .grid-header {
+        display: grid;
+        grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+        border-bottom: 1px solid var(--color-base-300);
+        background: color-mix(in srgb, var(--color-base-200) 70%, var(--color-base-100));
+      }
+
+      .grid-header.day-mode {
+        grid-template-columns: 64px minmax(0, 1fr);
+      }
+
+      .grid-body {
+        display: grid;
+        grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+        position: relative;
+      }
+
+      .grid-body.day-mode {
+        grid-template-columns: 64px minmax(0, 1fr);
+      }
+
+      .time-axis {
+        position: relative;
+        border-right: 1px solid var(--color-base-300);
+      }
+
+      .time-tick {
+        position: absolute;
+        left: 0;
+        right: 8px;
+        transform: translateY(-50%);
+        text-align: right;
+        font-size: 11px;
+        opacity: 0.65;
+        pointer-events: none;
+      }
+
+      .now-time-pill {
+        position: absolute;
+        right: 4px;
+        transform: translateY(-50%);
+        padding: 1px 5px;
+        border-radius: 9999px;
+        background: var(--color-error);
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 700;
+        z-index: 6;
+        pointer-events: none;
+      }
+
+      .day-column {
+        position: relative;
+        border-right: 1px solid var(--color-base-300);
+      }
+
+      .day-column:last-child {
+        border-right: 0;
+      }
+
+      .day-column.weekend {
+        background: color-mix(in srgb, var(--color-base-200) 45%, transparent);
+      }
+
+      .day-column.today {
+        background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+      }
+
+      .hour-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 1px solid color-mix(in srgb, var(--color-base-300) 80%, transparent);
+        pointer-events: none;
+      }
+
+      .half-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 1px dashed color-mix(in srgb, var(--color-base-300) 45%, transparent);
+        pointer-events: none;
+      }
+
+      .now-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--color-error);
+        z-index: 5;
+        pointer-events: none;
+      }
+
+      .now-line::before {
+        content: "";
+        position: absolute;
+        left: -4px;
+        top: -3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background: var(--color-error);
+      }
+
+      .studio-event-card {
+        position: absolute;
+        border-radius: 0.75rem;
+        border: 1px solid color-mix(in srgb, var(--cat-color, #6366f1) 32%, var(--color-base-300));
+        border-left: 4px solid var(--cat-color, #6366f1);
+        background: color-mix(in srgb, var(--cat-color, #6366f1) 14%, var(--color-base-100));
+        color: var(--color-base-content);
+        padding: 5px 8px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        text-align: left;
+        z-index: 3;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+        transition: transform 140ms ease, box-shadow 140ms ease;
+        cursor: pointer;
+      }
+
+      .studio-event-card:hover {
+        z-index: 8;
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+      }
+
+      .studio-event-card.ghost-preview {
+        border-style: dashed;
+        border-width: 1.5px;
+        border-left-width: 4px;
+        border-color: var(--color-primary);
+        background: color-mix(in srgb, var(--color-primary) 16%, var(--color-base-100));
+        z-index: 7;
+        pointer-events: none;
+      }
+
+      .studio-event-card[data-cat="classes"] { --cat-color: #6366f1; }
+      .studio-event-card[data-cat="study"] { --cat-color: #10b981; }
+      .studio-event-card[data-cat="work"] { --cat-color: #f59e0b; }
+      .studio-event-card[data-cat="exercise"] { --cat-color: #0ea5e9; }
+      .studio-event-card[data-cat="appointments"] { --cat-color: #f43f5e; }
+      .studio-event-card[data-cat="personal"] { --cat-color: #64748b; }
+
+      .cult-chip {
+        transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+      }
+
+      .cult-chip:hover {
+        transform: translateY(-1px);
+      }
+
+      /* Mobile Coach Drawer (<1024px) */
+      @media (max-width: 1023px) {
+        .coach-aside {
+          display: none;
+        }
+        .coach-aside.chat-open {
+          display: flex;
+          position: fixed;
+          inset: 0;
+          z-index: 50;
+          width: 100%;
+          max-width: 100vw;
+          height: 100vh;
+          border-radius: 0;
+        }
+      }
+    }
+  </style>
+</head>
+<body class="bg-base-200 text-base-content antialiased">
+  <div class="studio-shell min-h-screen flex flex-col p-2 sm:p-4 gap-3">
+    <!-- Top Studio Navbar -->
+    <header class="navbar bg-base-100 border border-base-300 rounded-2xl shadow-sm px-3 sm:px-5 py-2.5 flex-wrap gap-2 sticky top-2 z-30">
+      <div class="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+        <a href="../../index.html" class="btn btn-ghost btn-sm rounded-xl border border-base-300 shrink-0" aria-label="Back to design exploration gallery">← Gallery</a>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-display text-lg sm:text-xl font-bold tracking-tight leading-none">Smart Week Planner</h1>
+            <span class="badge badge-primary badge-soft badge-sm font-medium hidden sm:inline-flex">daisyUI v5 Studio</span>
+          </div>
+          <p class="text-xs opacity-65 tabular hidden sm:block mt-0.5" id="studioSubtitle">Expressive Themeable Studio · Nord</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap justify-end">
+        <button type="button" id="todayBtn" class="btn btn-sm btn-outline rounded-xl">Today</button>
+
+        <div role="tablist" aria-label="Calendar view" class="tabs tabs-box bg-base-200 p-1 rounded-xl">
+          <button type="button" role="tab" id="tabWeek" data-view="week" aria-selected="true" class="tab tab-sm rounded-lg tab-active">Week</button>
+          <button type="button" role="tab" id="tabDay" data-view="day" aria-selected="false" class="tab tab-sm rounded-lg">Day</button>
+          <button type="button" role="tab" id="tabAgenda" data-view="agenda" aria-selected="false" class="tab tab-sm rounded-lg">Agenda</button>
+        </div>
+
+        <button type="button" id="newEventBtn" class="btn btn-sm btn-secondary rounded-xl hidden sm:inline-flex">+ Event</button>
+
+        <button type="button" id="themeToggleBtn" class="btn btn-sm btn-neutral rounded-xl" aria-label="Toggle light or dark theme" aria-pressed="false">Dark</button>
+
+        <button type="button" id="mobileChatBtn" class="btn btn-sm btn-primary rounded-xl lg:hidden" aria-expanded="false" aria-controls="aiPanel">✦ Coach</button>
+      </div>
+    </header>
+
+    <!-- Expressive Preset & KPI Bar -->
+    <section class="card bg-base-100 border border-base-300 rounded-2xl shadow-sm p-3 sm:px-5 sm:py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="join">
+            <button type="button" id="prevWeekBtn" class="btn btn-sm btn-outline join-item" aria-label="Previous week">‹</button>
+            <button type="button" id="nextWeekBtn" class="btn btn-sm btn-outline join-item" aria-label="Next week">›</button>
+          </div>
+          <h2 id="weekRangeHeading" class="font-display text-lg sm:text-xl font-semibold tabular">Week</h2>
+          <span id="weekNumberBadge" class="badge badge-outline badge-sm tabular">Week 1</span>
+
+          <div class="flex items-center gap-1.5 flex-wrap ml-0 sm:ml-2">
+            <span id="kpiCount" class="badge badge-primary badge-soft badge-sm tabular">0 events</span>
+            <span id="kpiHours" class="badge badge-accent badge-soft badge-sm tabular">0h</span>
+            <span id="kpiNext" class="badge badge-ghost badge-sm tabular max-w-[230px] truncate">Next: —</span>
+          </div>
+        </div>
+
+        <!-- Theme Preset Showcase Pills -->
+        <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Theme presets">
+          <span class="text-xs font-semibold opacity-60 mr-1">Theme:</span>
+          <button type="button" class="btn btn-xs rounded-full preset-btn" data-preset="nord">Nord</button>
+          <button type="button" class="btn btn-xs rounded-full preset-btn" data-preset="emerald">Emerald</button>
+          <button type="button" class="btn btn-xs rounded-full preset-btn" data-preset="light">Light</button>
+          <span class="opacity-30">|</span>
+          <button type="button" class="btn btn-xs rounded-full preset-btn" data-preset="night">Night</button>
+          <button type="button" class="btn btn-xs rounded-full preset-btn" data-preset="dim">Dim</button>
+          <button type="button" class="btn btn-xs rounded-full preset-btn" data-preset="dark">Dark</button>
+        </div>
+      </div>
+
+      <!-- Category Filters -->
+      <div class="flex items-center gap-1.5 flex-wrap mt-3 pt-3 border-t border-base-300" id="categoryFilters" role="group" aria-label="Filter by category"></div>
+    </section>
+
+    <!-- Main Studio Split -->
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_392px] gap-3 flex-1 min-h-0">
+      <!-- Calendar Pane -->
+      <main class="min-w-0 flex flex-col gap-3">
+        <!-- 7-Day Selector Strip -->
+        <div id="dayStrip" class="grid grid-cols-7 gap-1.5 hidden" role="group" aria-label="Day selector"></div>
+
+        <!-- Week / Day Proportional Time Grid -->
+        <section id="scheduleView" class="card bg-base-100 border border-base-300 rounded-2xl shadow-sm overflow-hidden" aria-label="Calendar grid">
+          <div class="calendar-scroll">
+            <div id="calendarGridInner" class="calendar-grid-inner">
+              <div id="gridHeader" class="grid-header"></div>
+              <div id="gridBody" class="grid-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Agenda View -->
+        <section id="agendaView" class="flex flex-col gap-3 hidden" aria-label="Agenda list"></section>
+      </main>
+
+      <!-- Planner AI Coach Messenger (daisyUI chat-start / chat-end + Cult UI chips) -->
+      <aside id="aiPanel" class="coach-aside card bg-base-100 border border-base-300 rounded-2xl shadow-sm flex flex-col lg:sticky lg:top-[84px] lg:h-[calc(100vh-104px)] min-h-0 overflow-hidden" aria-label="Planner AI Coach">
+        <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-base-300 shrink-0 bg-base-100">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-primary/15 text-primary flex items-center justify-center font-bold text-sm" aria-hidden="true">✦</span>
+            <div>
+              <h2 class="font-display text-base font-bold leading-tight">Planner Coach</h2>
+              <span id="chatEngineBadge" class="badge badge-success badge-soft badge-xs">Offline NL</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="clearChatBtn" class="btn btn-ghost btn-xs rounded-lg">Clear</button>
+            <button type="button" id="chatCloseBtn" class="btn btn-ghost btn-xs rounded-lg lg:hidden" aria-label="Close Planner Coach">Close</button>
+          </div>
+        </div>
+
+        <!-- Chat Thread -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-3.5 space-y-2 min-h-0 bg-base-200/40" aria-live="polite"></div>
+
+        <!-- Quick Cult UI Chips Bar -->
+        <div class="px-3.5 py-2 border-t border-base-300 bg-base-100 flex items-center gap-1.5 flex-wrap shrink-0" id="quickActionBar"></div>
+
+        <!-- Composer -->
+        <div class="p-3 border-t border-base-300 bg-base-100 shrink-0">
+          <div class="flex gap-2 items-end">
+            <textarea
+              id="chatInput"
+              rows="2"
+              class="textarea textarea-bordered textarea-sm flex-1 rounded-xl bg-base-200/60 leading-snug resize-none"
+              placeholder="Ask Coach to schedule, move, or balance… (⌘K)"
+              aria-label="Planner Coach prompt"
+            ></textarea>
+            <button type="button" id="chatSendBtn" class="btn btn-primary btn-sm rounded-xl h-10 px-4">Send</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Native daisyUI dialog.modal Event Inspector -->
+  <dialog id="eventInspectorModal" class="modal" aria-labelledby="inspectorModalTitle">
+    <div class="modal-box bg-base-100 border border-base-300 rounded-2xl max-w-lg">
+      <div class="flex items-center justify-between pb-3 border-b border-base-300">
+        <h3 id="inspectorModalTitle" class="font-display text-xl font-bold">Edit Event</h3>
+        <button type="button" id="inspectorCloseBtn" class="btn btn-ghost btn-sm btn-circle" aria-label="Close inspector">✕</button>
+      </div>
+
+      <form id="inspectorForm" class="mt-4 space-y-3">
+        <div class="form-control">
+          <label class="label py-1" for="inspTitle"><span class="label-text text-xs font-semibold uppercase opacity-70">Title</span></label>
+          <input type="text" id="inspTitle" class="input input-bordered input-sm w-full rounded-xl" required />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="form-control">
+            <label class="label py-1" for="inspDay"><span class="label-text text-xs font-semibold uppercase opacity-70">Day</span></label>
+            <select id="inspDay" class="select select-bordered select-sm w-full rounded-xl"></select>
+          </div>
+          <div class="form-control">
+            <label class="label py-1" for="inspCategory"><span class="label-text text-xs font-semibold uppercase opacity-70">Category</span></label>
+            <select id="inspCategory" class="select select-bordered select-sm w-full rounded-xl"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="form-control">
+            <label class="label py-1" for="inspStart"><span class="label-text text-xs font-semibold uppercase opacity-70">Start Time</span></label>
+            <input type="time" id="inspStart" step="900" class="input input-bordered input-sm w-full rounded-xl tabular" required />
+          </div>
+          <div class="form-control">
+            <label class="label py-1" for="inspDuration"><span class="label-text text-xs font-semibold uppercase opacity-70">Duration</span></label>
+            <select id="inspDuration" class="select select-bordered select-sm w-full rounded-xl tabular"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="form-control">
+            <label class="label py-1" for="inspRepeat"><span class="label-text text-xs font-semibold uppercase opacity-70">Repeat</span></label>
+            <select id="inspRepeat" class="select select-bordered select-sm w-full rounded-xl"></select>
+          </div>
+          <div class="form-control">
+            <label class="label py-1" for="inspLocation"><span class="label-text text-xs font-semibold uppercase opacity-70">Location</span></label>
+            <input type="text" id="inspLocation" class="input input-bordered input-sm w-full rounded-xl" placeholder="Room or link" />
+          </div>
+        </div>
+
+        <div class="form-control">
+          <label class="label py-1" for="inspNotes"><span class="label-text text-xs font-semibold uppercase opacity-70">Notes</span></label>
+          <textarea id="inspNotes" rows="2" class="textarea textarea-bordered textarea-sm w-full rounded-xl" placeholder="Context or prep checklist"></textarea>
+        </div>
+
+        <div class="modal-action pt-3 border-t border-base-300 flex items-center justify-between w-full">
+          <button type="button" id="inspDeleteBtn" class="btn btn-error btn-outline btn-sm rounded-xl">Delete</button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="inspDuplicateBtn" class="btn btn-ghost btn-sm rounded-xl">Duplicate</button>
+            <button type="button" id="inspCancelBtn" class="btn btn-ghost btn-sm rounded-xl">Cancel</button>
+            <button type="submit" id="inspSaveBtn" class="btn btn-primary btn-sm rounded-xl">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+      <button type="submit">close</button>
+    </form>
+  </dialog>
+
+  <!-- Undo Toast -->
+  <div id="toastWrap" class="toast toast-bottom toast-center z-70 hidden" role="status" aria-live="polite">
+    <div class="alert bg-neutral text-neutral-content shadow-lg rounded-2xl py-2.5 px-4 flex items-center gap-3">
+      <span id="toastText" class="text-sm font-medium"></span>
+      <button type="button" id="toastUndoBtn" class="btn btn-xs btn-primary rounded-lg hidden">Undo</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const HOUR_HEIGHT = 56;
+      const STORAGE_THEME = 'swp-proto-d-theme';
+      const STORAGE_EVENTS = 'swp-proto-d-events-v1';
+
+      const LIGHT_THEMES = ['nord', 'emerald', 'light'];
+      const DARK_THEMES = ['night', 'dim', 'dark'];
+      const ALL_THEMES = [...LIGHT_THEMES, ...DARK_THEMES];
+
+      const DAYS = [
+        { index: 0, short: 'MON', pill: 'Mo', full: 'Monday' },
+        { index: 1, short: 'TUE', pill: 'Tu', full: 'Tuesday' },
+        { index: 2, short: 'WED', pill: 'We', full: 'Wednesday' },
+        { index: 3, short: 'THU', pill: 'Th', full: 'Thursday' },
+        { index: 4, short: 'FRI', pill: 'Fr', full: 'Friday' },
+        { index: 5, short: 'SAT', pill: 'Sa', full: 'Saturday' },
+        { index: 6, short: 'SUN', pill: 'Su', full: 'Sunday' }
+      ];
+
+      const CATEGORIES = [
+        { id: 'all', label: 'All', dot: 'var(--color-primary)' },
+        { id: 'classes', label: 'Classes', dot: '#6366f1' },
+        { id: 'study', label: 'Study', dot: '#10b981' },
+        { id: 'work', label: 'Work', dot: '#f59e0b' },
+        { id: 'exercise', label: 'Exercise', dot: '#0ea5e9' },
+        { id: 'appointments', label: 'Appointments', dot: '#f43f5e' },
+        { id: 'personal', label: 'Personal', dot: '#64748b' }
+      ];
+
+      const REPEAT_OPTIONS = ['Once', 'Weekly', 'Biweekly', 'Weekdays', 'Daily'];
+      const DURATION_OPTIONS = [15, 30, 45, 60, 75, 90, 105, 120, 180];
+
+      const NUMBER_WORDS = {
+        one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
+        nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14,
+        fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+        twenty: 20, half: 0.5
+      };
+
+      const QUICK_COACH_CHIPS = [
+        'Balance my week',
+        'Find 90m focus block',
+        'Add Dentist appointment on Thursday at 3pm for 45m',
+        'Move Gym to Friday 6pm'
+      ];
+
+      function createSeedEvents() {
+        return [
+          { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, category: 'classes', repeat: 'Weekly', location: 'Hall B · Room 204', notes: 'Linear algebra problem set.', aiSuggested: false },
+          { id: 'ev-2', title: 'Team project', day: 1, start: 13.5, duration: 1.5, category: 'work', repeat: 'Weekly', location: 'Library Pod 3', notes: 'Sprint sync.', aiSuggested: false },
+          { id: 'ev-6', title: 'Advisor check-in', day: 1, start: 14, duration: 0.75, category: 'appointments', repeat: 'Once', location: 'Admin 202', notes: 'Milestone review.', aiSuggested: false },
+          { id: 'ev-3', title: 'Chemistry lab', day: 2, start: 14, duration: 2, category: 'classes', repeat: 'Weekly', location: 'Science Wing 110', notes: 'Lab notebook check.', aiSuggested: false },
+          { id: 'ev-7', title: 'Design critique', day: 2, start: 15, duration: 1.25, category: 'work', repeat: 'Biweekly', location: 'Studio 4B', notes: 'UI component walkthrough.', aiSuggested: false },
+          { id: 'ev-4', title: 'Gym', day: 3, start: 17.5, duration: 1, category: 'exercise', repeat: 'Weekly', location: 'Campus Rec', notes: 'Strength session.', aiSuggested: false },
+          { id: 'ev-5', title: 'Study session', day: 4, start: 16, duration: 1.5, category: 'study', repeat: 'Once', location: 'Quiet Desk', notes: 'Organic chemistry review.', aiSuggested: false },
+          { id: 'ev-8', title: 'Deep focus reading', day: 4, start: 16.5, duration: 1, category: 'study', repeat: 'Once', location: 'Archive Desk 2', notes: 'Suggested afternoon study block.', aiSuggested: true },
+          { id: 'ev-9', title: 'Farmers market', day: 5, start: 10, duration: 1.5, category: 'personal', repeat: 'Weekly', location: 'Civic Plaza', notes: 'Fresh groceries.', aiSuggested: false }
+        ];
+      }
+
+      function getMondayIndex(date) {
+        return (date.getDay() + 6) % 7;
+      }
+
+      function getStartOfWeek(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() - getMondayIndex(d));
+        return d;
+      }
+
+      function getDateForDayIndex(dayIndex) {
+        const d = new Date(state.weekStart.getFullYear(), state.weekStart.getMonth(), state.weekStart.getDate());
+        d.setDate(d.getDate() + dayIndex);
+        return d;
+      }
+
+      function getIsoWeekNumber(date) {
+        const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = tmp.getUTCDay() || 7;
+        tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+        return Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+      }
+
+      function snap15(hoursFloat) {
+        return Math.round(hoursFloat * 4) / 4;
+      }
+
+      function fmtHourFloat(h, omitZeroMins) {
+        const totalMins = Math.round(h * 60);
+        const hr24 = Math.floor(totalMins / 60) % 24;
+        const min = totalMins % 60;
+        const suffix = hr24 >= 12 ? 'PM' : 'AM';
+        const hr12 = hr24 % 12 === 0 ? 12 : hr24 % 12;
+        if (omitZeroMins && min === 0) return hr12 + ' ' + suffix;
+        return hr12 + ':' + String(min).padStart(2, '0') + ' ' + suffix;
+      }
+
+      function fmtRange(start, duration) {
+        return fmtHourFloat(start, false) + ' – ' + fmtHourFloat(start + duration, false);
+      }
+
+      function floatToTimeInput(h) {
+        const totalMins = Math.max(0, Math.min(23 * 60 + 59, Math.round(h * 60)));
+        return String(Math.floor(totalMins / 60)).padStart(2, '0') + ':' + String(totalMins % 60).padStart(2, '0');
+      }
+
+      function timeInputToFloat(str) {
+        if (!str || !str.includes(':')) return null;
+        const parts = str.split(':').map(Number);
+        if (!Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+        return parts[0] + parts[1] / 60;
+      }
+
+      function formatDurationLabel(mins) {
+        if (mins < 60) return mins + 'm';
+        const hrs = mins / 60;
+        return (Number.isInteger(hrs) ? String(hrs) : hrs.toFixed(2).replace(/0$/, '')) + 'h (' + mins + 'm)';
+      }
+
+      function makeId() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return 'ev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function loadTheme() {
+        try {
+          const saved = localStorage.getItem(STORAGE_THEME);
+          return ALL_THEMES.includes(saved) ? saved : 'nord';
+        } catch {
+          return 'nord';
+        }
+      }
+
+      function loadEvents() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_EVENTS) || 'null');
+          if (!Array.isArray(raw) || raw.length === 0) return createSeedEvents();
+          return raw.map((ev, idx) => ({
+            id: String(ev.id || 'ev-restored-' + idx),
+            title: String(ev.title || 'Untitled event'),
+            day: Number.isInteger(ev.day) ? Math.max(0, Math.min(6, ev.day)) : 0,
+            start: Number.isFinite(Number(ev.start)) ? Number(ev.start) : 9,
+            duration: Number.isFinite(Number(ev.duration)) && Number(ev.duration) > 0 ? Number(ev.duration) : 1,
+            category: CATEGORIES.some((c) => c.id === ev.category && c.id !== 'all') ? ev.category : 'personal',
+            repeat: REPEAT_OPTIONS.includes(ev.repeat) ? ev.repeat : 'Once',
+            location: String(ev.location || ''),
+            notes: String(ev.notes || ''),
+            aiSuggested: Boolean(ev.aiSuggested)
+          }));
+        } catch {
+          return createSeedEvents();
+        }
+      }
+
+      function saveEvents() {
+        try {
+          localStorage.setItem(STORAGE_EVENTS, JSON.stringify(state.events));
+        } catch {
+          // Ignore
+        }
+      }
+
+      const nowInit = new Date();
+      const initialTheme = loadTheme();
+      const state = {
+        theme: initialTheme,
+        lastLightTheme: LIGHT_THEMES.includes(initialTheme) ? initialTheme : 'nord',
+        lastDarkTheme: DARK_THEMES.includes(initialTheme) ? initialTheme : 'night',
+        events: loadEvents(),
+        weekStart: getStartOfWeek(nowInit),
+        view: 'week',
+        selectedDay: getMondayIndex(nowInit),
+        activeCategory: 'all',
+        aiDraft: null,
+        pendingClarification: null,
+        chatMessages: [],
+        inspectorEventId: null,
+        undoSnapshot: null,
+        toastTimer: null
+      };
+
+      function createWelcomeMessage() {
+        return {
+          id: 'msg-welcome',
+          role: 'assistant',
+          text: 'Hey! I am your Planner Coach. Pick a quick-action chip below or describe an event in plain English — I will preview it live on your grid.',
+          starters: QUICK_COACH_CHIPS
+        };
+      }
+
+      state.chatMessages = [createWelcomeMessage()];
+
+      function isDarkTheme(themeName) {
+        return DARK_THEMES.includes(themeName);
+      }
+
+      function setTheme(themeName) {
+        const next = ALL_THEMES.includes(themeName) ? themeName : 'nord';
+        state.theme = next;
+        if (isDarkTheme(next)) state.lastDarkTheme = next;
+        else state.lastLightTheme = next;
+
+        const dark = isDarkTheme(next);
+        document.documentElement.setAttribute('data-theme', next);
+        document.documentElement.classList.toggle('dark', dark);
+        document.body.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+
+        const btn = document.getElementById('themeToggleBtn');
+        if (btn) {
+          btn.textContent = dark ? 'Light' : 'Dark';
+          btn.setAttribute('aria-pressed', String(dark));
+          btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+        }
+
+        const sub = document.getElementById('studioSubtitle');
+        if (sub) sub.textContent = 'Expressive Themeable Studio · ' + next.charAt(0).toUpperCase() + next.slice(1);
+
+        document.querySelectorAll('.preset-btn').forEach((p) => {
+          const active = p.dataset.preset === next;
+          p.classList.toggle('btn-primary', active);
+          p.classList.toggle('btn-ghost', !active);
+          p.setAttribute('aria-pressed', String(active));
+        });
+
+        try {
+          localStorage.setItem(STORAGE_THEME, next);
+        } catch {
+          // Ignore
+        }
+      }
+
+      // Overlap layout
+      function layoutOverlappingEvents(dayEvents) {
+        const sorted = [...dayEvents].sort((a, b) => a.start - b.start || b.duration - a.duration);
+        const clusters = [];
+
+        for (const ev of sorted) {
+          const evEnd = ev.start + ev.duration;
+          let placed = false;
+          for (const cluster of clusters) {
+            if (ev.start < cluster.maxEnd - 0.001) {
+              cluster.events.push(ev);
+              cluster.maxEnd = Math.max(cluster.maxEnd, evEnd);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) clusters.push({ events: [ev], maxEnd: evEnd });
+        }
+
+        const positioned = [];
+        for (const cluster of clusters) {
+          const columnsEnd = [];
+          const assignments = [];
+          for (const ev of cluster.events) {
+            let col = columnsEnd.findIndex((endTime) => endTime <= ev.start + 0.001);
+            if (col === -1) {
+              col = columnsEnd.length;
+              columnsEnd.push(ev.start + ev.duration);
+            } else {
+              columnsEnd[col] = ev.start + ev.duration;
+            }
+            assignments.push({ ev, col });
+          }
+          const totalCols = Math.max(1, columnsEnd.length);
+          for (const item of assignments) {
+            positioned.push({ ...item.ev, col: item.col, totalCols });
+          }
+        }
+        return positioned;
+      }
+
+      function getFilteredEvents() {
+        if (state.activeCategory === 'all') return state.events;
+        return state.events.filter((ev) => ev.category === state.activeCategory);
+      }
+
+      function getGridBounds() {
+        let minH = 8;
+        let maxH = 20;
+        const visible = getFilteredEvents();
+        for (const ev of visible) {
+          minH = Math.min(minH, Math.floor(ev.start));
+          maxH = Math.max(maxH, Math.ceil(ev.start + ev.duration));
+        }
+        if (state.aiDraft && state.aiDraft.start !== null && state.aiDraft.status === 'draft') {
+          minH = Math.min(minH, Math.floor(state.aiDraft.start));
+          maxH = Math.max(maxH, Math.ceil(state.aiDraft.start + state.aiDraft.durationMinutes / 60));
+        }
+        return { gridStart: Math.max(0, minH), gridEnd: Math.min(24, Math.max(minH + 4, maxH)) };
+      }
+
+      function renderToolbarMeta() {
+        const start = state.weekStart;
+        const end = getDateForDayIndex(6);
+        const sameMonth = start.getMonth() === end.getMonth();
+        const startStr = start.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        const endStr = sameMonth
+          ? end.toLocaleDateString([], { day: 'numeric', year: 'numeric' })
+          : end.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+        const weekNum = getIsoWeekNumber(start);
+
+        document.getElementById('weekRangeHeading').textContent = startStr + ' – ' + endStr;
+        document.getElementById('weekNumberBadge').textContent = 'Week ' + weekNum;
+
+        const filtered = getFilteredEvents();
+        const totalHours = filtered.reduce((sum, ev) => sum + ev.duration, 0);
+        document.getElementById('kpiCount').textContent = filtered.length + (filtered.length === 1 ? ' event' : ' events');
+        document.getElementById('kpiHours').textContent = (Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1)) + 'h';
+
+        const now = new Date();
+        const todayIdx = getMondayIndex(now);
+        const nowFloat = now.getHours() + now.getMinutes() / 60;
+        const upcoming = [...filtered].sort((a, b) => a.day - b.day || a.start - b.start)
+          .find((ev) => ev.day > todayIdx || (ev.day === todayIdx && ev.start + ev.duration > nowFloat));
+        document.getElementById('kpiNext').textContent = upcoming
+          ? 'Next: ' + upcoming.title + ' (' + DAYS[upcoming.day].pill + ' ' + fmtHourFloat(upcoming.start, true) + ')'
+          : 'Next: Open week';
+      }
+
+      function renderCategoryFilters() {
+        const host = document.getElementById('categoryFilters');
+        host.replaceChildren();
+        for (const cat of CATEGORIES) {
+          const count = cat.id === 'all'
+            ? state.events.length
+            : state.events.filter((ev) => ev.category === cat.id).length;
+          const active = state.activeCategory === cat.id;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-xs rounded-full ' + (active ? 'btn-primary' : 'btn-ghost border border-base-300');
+          btn.dataset.category = cat.id;
+          btn.setAttribute('aria-pressed', String(active));
+
+          const dot = document.createElement('span');
+          dot.className = 'w-2 h-2 rounded-full inline-block';
+          dot.style.backgroundColor = active ? 'currentColor' : cat.dot;
+          dot.setAttribute('aria-hidden', 'true');
+
+          const lbl = document.createElement('span');
+          lbl.textContent = cat.label + ' (' + count + ')';
+
+          btn.append(dot, lbl);
+          btn.addEventListener('click', () => {
+            state.activeCategory = cat.id;
+            renderAll();
+          });
+          host.appendChild(btn);
+        }
+      }
+
+      function renderDayStrip() {
+        const strip = document.getElementById('dayStrip');
+        const showStrip = state.view === 'day' || window.innerWidth < 768;
+        strip.classList.toggle('hidden', !showStrip || state.view === 'agenda');
+        if (strip.classList.contains('hidden')) return;
+
+        const todayStr = new Date().toDateString();
+        const filtered = getFilteredEvents();
+        strip.replaceChildren();
+
+        for (const day of DAYS) {
+          const d = getDateForDayIndex(day.index);
+          const isToday = d.toDateString() === todayStr;
+          const isSelected = state.selectedDay === day.index;
+          const hasEvents = filtered.some((ev) => ev.day === day.index);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn h-auto py-2 px-1 flex flex-col items-center gap-0.5 rounded-xl '
+            + (isSelected ? 'btn-primary' : 'bg-base-100 border border-base-300')
+            + (isToday && !isSelected ? ' ring-2 ring-primary/40' : '');
+          btn.dataset.day = String(day.index);
+          btn.setAttribute('aria-pressed', String(isSelected));
+
+          const lbl = document.createElement('span');
+          lbl.className = 'text-[10px] font-bold uppercase opacity-75';
+          lbl.textContent = day.short;
+
+          const num = document.createElement('span');
+          num.className = 'text-sm font-bold tabular';
+          num.textContent = String(d.getDate());
+
+          const dot = document.createElement('span');
+          dot.className = 'w-1.5 h-1.5 rounded-full ' + (hasEvents ? (isSelected ? 'bg-primary-content' : 'bg-primary') : 'opacity-0');
+
+          btn.append(lbl, num, dot);
+          btn.addEventListener('click', () => {
+            state.selectedDay = day.index;
+            if (state.view === 'week') state.view = 'day';
+            renderAll();
+          });
+          strip.appendChild(btn);
+        }
+      }
+
+      function createEventCardElement(ev, gridStart, isGhost) {
+        const top = (ev.start - gridStart) * HOUR_HEIGHT + 2;
+        const height = Math.max(30, ev.duration * HOUR_HEIGHT - 4);
+        const widthPct = 100 / (ev.totalCols || 1);
+        const leftPct = (ev.col || 0) * widthPct;
+
+        const el = document.createElement(isGhost ? 'div' : 'button');
+        if (!isGhost) el.type = 'button';
+        el.className = 'studio-event-card' + (isGhost ? ' ghost-preview' : '');
+        el.dataset.cat = ev.category || 'personal';
+        if (!isGhost) el.dataset.eventId = ev.id;
+        el.style.top = top + 'px';
+        el.style.height = height + 'px';
+        el.style.left = 'calc(' + leftPct + '% + 3px)';
+        el.style.width = 'calc(' + widthPct + '% - 6px)';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-start justify-between gap-1';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'text-xs font-bold leading-tight truncate';
+        titleEl.textContent = isGhost ? '✦ Preview: ' + ev.title : ev.title;
+        topRow.appendChild(titleEl);
+
+        const badges = document.createElement('span');
+        badges.className = 'flex items-center gap-1 shrink-0';
+        if (ev.aiSuggested) {
+          const aiTag = document.createElement('span');
+          aiTag.className = 'badge badge-primary badge-xs font-semibold';
+          aiTag.textContent = '✦ AI';
+          badges.appendChild(aiTag);
+        }
+        if (ev.repeat && ev.repeat !== 'Once') {
+          const repTag = document.createElement('span');
+          repTag.className = 'badge badge-ghost badge-xs';
+          repTag.textContent = '↻ ' + ev.repeat;
+          badges.appendChild(repTag);
+        }
+        if (badges.childElementCount > 0) topRow.appendChild(badges);
+
+        el.appendChild(topRow);
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'text-[11px] opacity-80 tabular truncate';
+        timeEl.textContent = fmtRange(ev.start, ev.duration);
+        el.appendChild(timeEl);
+
+        if (height >= 54 && ev.location) {
+          const locEl = document.createElement('span');
+          locEl.className = 'text-[10.5px] opacity-65 truncate';
+          locEl.textContent = ev.location;
+          el.appendChild(locEl);
+        }
+
+        if (!isGhost) {
+          el.addEventListener('click', () => openInspector(ev.id));
+        }
+
+        return el;
+      }
+
+      function renderCalendar() {
+        const scheduleView = document.getElementById('scheduleView');
+        const agendaView = document.getElementById('agendaView');
+        const isAgenda = state.view === 'agenda';
+        scheduleView.classList.toggle('hidden', isAgenda);
+        agendaView.classList.toggle('hidden', !isAgenda);
+
+        document.querySelectorAll('[role="tab"]').forEach((tab) => {
+          const active = tab.dataset.view === state.view;
+          tab.setAttribute('aria-selected', String(active));
+          tab.classList.toggle('tab-active', active);
+        });
+
+        if (isAgenda) return;
+
+        const isDayMode = state.view === 'day';
+        const visibleDays = isDayMode ? [state.selectedDay] : [0, 1, 2, 3, 4, 5, 6];
+        const { gridStart, gridEnd } = getGridBounds();
+        const totalHours = gridEnd - gridStart;
+        const totalHeight = totalHours * HOUR_HEIGHT;
+
+        const inner = document.getElementById('calendarGridInner');
+        const header = document.getElementById('gridHeader');
+        const body = document.getElementById('gridBody');
+        inner.classList.toggle('day-mode', isDayMode);
+        header.classList.toggle('day-mode', isDayMode);
+        body.classList.toggle('day-mode', isDayMode);
+
+        const todayStr = new Date().toDateString();
+        const now = new Date();
+        const nowHours = now.getHours() + now.getMinutes() / 60;
+        const showNow = nowHours >= gridStart && nowHours <= gridEnd;
+        const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone?.split('/').pop()?.replace(/_/g, ' ') || 'Local';
+
+        header.replaceChildren();
+        const corner = document.createElement('div');
+        corner.className = 'px-2 py-2.5 border-r border-base-300 text-[10px] font-bold uppercase tracking-wider opacity-60 flex items-center justify-center';
+        corner.textContent = tzName.slice(0, 6);
+        header.appendChild(corner);
+
+        for (const dayIdx of visibleDays) {
+          const d = getDateForDayIndex(dayIdx);
+          const isToday = d.toDateString() === todayStr;
+          const colHead = document.createElement('div');
+          colHead.className = 'px-2.5 py-2 border-r border-base-300 last:border-r-0 flex items-baseline justify-between gap-1 '
+            + (isToday ? 'bg-primary/10 text-primary' : '');
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'text-[11px] font-bold uppercase tracking-wider opacity-75';
+          nameSpan.textContent = isDayMode ? DAYS[dayIdx].full : DAYS[dayIdx].short;
+
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'text-xs font-bold tabular';
+          dateSpan.textContent = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+
+          colHead.append(nameSpan, dateSpan);
+          header.appendChild(colHead);
+        }
+
+        body.replaceChildren();
+        const axis = document.createElement('div');
+        axis.className = 'time-axis';
+        axis.style.height = totalHeight + 'px';
+
+        for (let h = gridStart; h < gridEnd; h++) {
+          const tick = document.createElement('span');
+          tick.className = 'time-tick tabular';
+          tick.style.top = ((h - gridStart) * HOUR_HEIGHT + (h === gridStart ? 8 : 0)) + 'px';
+          tick.textContent = fmtHourFloat(h, true);
+          axis.appendChild(tick);
+        }
+
+        if (showNow) {
+          const pill = document.createElement('span');
+          pill.className = 'now-time-pill tabular';
+          pill.style.top = ((nowHours - gridStart) * HOUR_HEIGHT) + 'px';
+          pill.textContent = fmtHourFloat(nowHours, false);
+          axis.appendChild(pill);
+        }
+        body.appendChild(axis);
+
+        const filtered = getFilteredEvents();
+
+        for (const dayIdx of visibleDays) {
+          const d = getDateForDayIndex(dayIdx);
+          const isToday = d.toDateString() === todayStr;
+          const col = document.createElement('div');
+          col.className = 'day-column' + (dayIdx >= 5 ? ' weekend' : '') + (isToday ? ' today' : '');
+          col.style.height = totalHeight + 'px';
+          col.dataset.day = String(dayIdx);
+
+          for (let h = gridStart; h < gridEnd; h++) {
+            const hourLine = document.createElement('div');
+            hourLine.className = 'hour-line';
+            hourLine.style.top = ((h - gridStart) * HOUR_HEIGHT) + 'px';
+            col.appendChild(hourLine);
+
+            const halfLine = document.createElement('div');
+            halfLine.className = 'half-line';
+            halfLine.style.top = ((h - gridStart + 0.5) * HOUR_HEIGHT) + 'px';
+            col.appendChild(halfLine);
+          }
+
+          if (isToday && showNow) {
+            const nowLine = document.createElement('div');
+            nowLine.className = 'now-line';
+            nowLine.style.top = ((nowHours - gridStart) * HOUR_HEIGHT) + 'px';
+            col.appendChild(nowLine);
+          }
+
+          const dayEvents = filtered.filter((ev) => ev.day === dayIdx);
+          const positioned = layoutOverlappingEvents(dayEvents);
+          for (const ev of positioned) {
+            col.appendChild(createEventCardElement(ev, gridStart, false));
+          }
+
+          if (state.aiDraft && state.aiDraft.status === 'draft' && state.aiDraft.start !== null && state.aiDraft.days.includes(dayIdx)) {
+            col.appendChild(createEventCardElement({
+              id: 'ghost-draft',
+              title: state.aiDraft.title,
+              day: dayIdx,
+              start: state.aiDraft.start,
+              duration: state.aiDraft.durationMinutes / 60,
+              category: state.aiDraft.category,
+              repeat: state.aiDraft.repeat,
+              location: state.aiDraft.location,
+              aiSuggested: true,
+              col: 0,
+              totalCols: 1
+            }, gridStart, true));
+          }
+
+          body.appendChild(col);
+        }
+      }
+
+      function renderAgenda() {
+        const host = document.getElementById('agendaView');
+        if (state.view !== 'agenda') return;
+
+        const filtered = getFilteredEvents();
+        const todayStr = new Date().toDateString();
+        host.replaceChildren();
+
+        for (const day of DAYS) {
+          const d = getDateForDayIndex(day.index);
+          const isToday = d.toDateString() === todayStr;
+          const dayEvents = filtered.filter((ev) => ev.day === day.index).sort((a, b) => a.start - b.start);
+
+          const card = document.createElement('div');
+          card.className = 'card bg-base-100 border border-base-300 rounded-2xl shadow-sm p-4';
+
+          const head = document.createElement('div');
+          head.className = 'flex items-center justify-between gap-2 pb-2 border-b border-base-300';
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'flex items-center gap-2';
+          const h3 = document.createElement('h3');
+          h3.className = 'font-display text-base font-bold';
+          h3.textContent = d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+          titleWrap.appendChild(h3);
+          if (isToday) {
+            const badge = document.createElement('span');
+            badge.className = 'badge badge-primary badge-xs font-semibold';
+            badge.textContent = 'Today';
+            titleWrap.appendChild(badge);
+          }
+
+          const countBadge = document.createElement('span');
+          countBadge.className = 'badge badge-ghost badge-xs tabular';
+          countBadge.textContent = dayEvents.length + (dayEvents.length === 1 ? ' item' : ' items');
+
+          head.append(titleWrap, countBadge);
+          card.appendChild(head);
+
+          if (dayEvents.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'text-xs opacity-60 pt-3';
+            empty.textContent = 'Open day — no events scheduled.';
+            card.appendChild(empty);
+          } else {
+            const list = document.createElement('div');
+            list.className = 'flex flex-col divide-y divide-base-300 mt-1';
+
+            for (const ev of dayEvents) {
+              const row = document.createElement('button');
+              row.type = 'button';
+              row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5 px-2 rounded-xl hover:bg-base-200/70 text-left transition-colors';
+              row.dataset.eventId = ev.id;
+
+              const left = document.createElement('div');
+              left.className = 'flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 min-w-0';
+              const timeSpan = document.createElement('span');
+              timeSpan.className = 'text-xs font-semibold opacity-75 tabular shrink-0 w-36';
+              timeSpan.textContent = fmtRange(ev.start, ev.duration);
+
+              const titleSpan = document.createElement('span');
+              titleSpan.className = 'text-sm font-semibold truncate';
+              titleSpan.textContent = ev.title;
+              left.append(timeSpan, titleSpan);
+
+              if (ev.location) {
+                const locSpan = document.createElement('span');
+                locSpan.className = 'text-xs opacity-60 truncate';
+                locSpan.textContent = '· ' + ev.location;
+                left.appendChild(locSpan);
+              }
+
+              const meta = document.createElement('div');
+              meta.className = 'flex items-center gap-1.5 flex-wrap shrink-0';
+              const catInfo = CATEGORIES.find((c) => c.id === ev.category) || CATEGORIES[CATEGORIES.length - 1];
+              const catBadge = document.createElement('span');
+              catBadge.className = 'badge badge-outline badge-xs gap-1';
+              const dot = document.createElement('span');
+              dot.className = 'w-1.5 h-1.5 rounded-full';
+              dot.style.backgroundColor = catInfo.dot;
+              const catLbl = document.createElement('span');
+              catLbl.textContent = catInfo.label;
+              catBadge.append(dot, catLbl);
+              meta.appendChild(catBadge);
+
+              if (ev.repeat && ev.repeat !== 'Once') {
+                const rep = document.createElement('span');
+                rep.className = 'badge badge-ghost badge-xs';
+                rep.textContent = '↻ ' + ev.repeat;
+                meta.appendChild(rep);
+              }
+              if (ev.aiSuggested) {
+                const ai = document.createElement('span');
+                ai.className = 'badge badge-primary badge-xs';
+                ai.textContent = '✦ AI';
+                meta.appendChild(ai);
+              }
+
+              row.append(left, meta);
+              row.addEventListener('click', () => openInspector(ev.id));
+              list.appendChild(row);
+            }
+            card.appendChild(list);
+          }
+
+          host.appendChild(card);
+        }
+      }
+
+      // Smart Coach Gap Finder & Week Balancer + NL Parser
+      function findFreeSlot(durationHours) {
+        for (let dayIdx = 0; dayIdx < 5; dayIdx++) {
+          const dayEvents = state.events.filter((ev) => ev.day === dayIdx);
+          for (let start = 9; start <= 19 - durationHours; start += 0.25) {
+            const end = start + durationHours;
+            const overlaps = dayEvents.some((ev) => start < ev.start + ev.duration - 0.001 && end > ev.start + 0.001);
+            if (!overlaps) {
+              return { day: dayIdx, start };
+            }
+          }
+        }
+        return { day: 3, start: 10 };
+      }
+
+      function buildBalanceDraft() {
+        const totals = {};
+        for (const cat of CATEGORIES.filter((c) => c.id !== 'all')) totals[cat.id] = 0;
+        for (const ev of state.events) {
+          totals[ev.category] = (totals[ev.category] || 0) + ev.duration;
+        }
+        const studyHrs = totals.study || 0;
+        const exHrs = totals.exercise || 0;
+        const chooseExercise = exHrs <= studyHrs;
+        const slot = findFreeSlot(1);
+        const title = chooseExercise ? 'Recovery run & stretch' : 'Balanced study review';
+        const category = chooseExercise ? 'exercise' : 'study';
+        return {
+          draft: {
+            action: 'create',
+            targetEventId: null,
+            fromSummary: '',
+            title,
+            days: [slot.day],
+            start: slot.start,
+            durationMinutes: 60,
+            category,
+            repeat: 'Once',
+            location: chooseExercise ? 'Campus Trail' : 'Quiet Commons',
+            status: 'draft',
+            extraDrafts: null
+          },
+          summary: 'Week scan: ' + studyHrs.toFixed(1) + 'h Study vs ' + exHrs.toFixed(1) + 'h Exercise. Suggested "' + title + '" on ' + DAYS[slot.day].full + ' at ' + fmtHourFloat(slot.start, false) + ' to balance your workload.'
+        };
+      }
+
+      function buildFocusBlockDraft() {
+        const slot = findFreeSlot(1.5);
+        return {
+          draft: {
+            action: 'create',
+            targetEventId: null,
+            fromSummary: '',
+            title: 'Deep Focus Block',
+            days: [slot.day],
+            start: slot.start,
+            durationMinutes: 90,
+            category: 'study',
+            repeat: 'Once',
+            location: 'Quiet Study Zone',
+            status: 'draft',
+            extraDrafts: null
+          },
+          summary: 'Found your earliest open 90-minute slot on ' + DAYS[slot.day].full + ' from ' + fmtRange(slot.start, 1.5) + '.'
+        };
+      }
+
+      function numberValue(value) {
+        const normalized = String(value).toLowerCase();
+        return NUMBER_WORDS[normalized] ?? Number(normalized);
+      }
+
+      function parseClock(hourText, minuteText, meridiem) {
+        let hour = numberValue(hourText);
+        const minute = Number(minuteText || '0');
+        if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour > 23 || minute > 59) return null;
+        const period = String(meridiem || '').toLowerCase();
+        if (period === 'pm' && hour < 12) hour += 12;
+        if (period === 'am' && hour === 12) hour = 0;
+        if (!period && hour >= 1 && hour <= 7) hour += 12;
+        return hour * 60 + minute;
+      }
+
+      function extractDaysFromText(lower) {
+        const fullNames = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+        const shortNames = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+        const matched = [];
+        fullNames.forEach((full, idx) => {
+          if (lower.includes(full) || new RegExp('\\b' + shortNames[idx] + '\\b').test(lower)) {
+            matched.push(idx);
+          }
+        });
+        if (/\bweekdays\b|\bevery weekday\b/.test(lower)) matched.push(0, 1, 2, 3, 4);
+        if (/\btoday\b/.test(lower)) matched.push(getMondayIndex(new Date()));
+        if (/\btomorrow\b/.test(lower)) matched.push((getMondayIndex(new Date()) + 1) % 7);
+        return [...new Set(matched)];
+      }
+
+      function localParseSingle(prompt) {
+        const text = String(prompt || '').replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+        const lower = text.toLowerCase();
+        const recurrenceDays = extractDaysFromText(lower);
+        const dayOfWeek = recurrenceDays.length === 1 ? recurrenceDays[0] : null;
+
+        let startMin = null;
+        let durationMinutes = null;
+
+        const rangeMatch = lower.match(/\b(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
+        if (rangeMatch) {
+          const startMer = rangeMatch[3] || rangeMatch[6] || '';
+          const endMer = rangeMatch[6] || rangeMatch[3] || '';
+          startMin = parseClock(rangeMatch[1], rangeMatch[2], startMer);
+          const endMin = parseClock(rangeMatch[4], rangeMatch[5], endMer);
+          if (startMin !== null && endMin !== null) {
+            durationMinutes = (endMin - startMin + 1440) % 1440 || 60;
+          }
+        } else {
+          const single = lower.match(/\b(?:at|around|by|from|starting\s+at|start\s+at)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)
+            || lower.match(/(?:at|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i)
+            || lower.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+          if (single) {
+            startMin = parseClock(single[1], single[2], single[3] || '');
+          }
+        }
+
+        if (durationMinutes === null) {
+          const dm = lower.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i);
+          if (dm) {
+            const amount = numberValue(dm[1]);
+            durationMinutes = /hour|hr|\bh$/i.test(dm[2]) ? Math.round(amount * 60) : Math.round(amount);
+          } else {
+            durationMinutes = 60;
+          }
+        }
+
+        const recurrence = /every\s+other\s+week|every\s+2\s+weeks|biweekly|fortnightly/i.test(lower)
+          ? 'biweekly'
+          : /every\s+weekday|weekdays/i.test(lower)
+            ? 'weekdays'
+            : /every\s+day|daily/i.test(lower)
+              ? 'daily'
+              : /every\s+week|weekly|each\s+week/i.test(lower) || (recurrenceDays.length > 0 && /every|each|recurring|repeat/i.test(lower))
+                ? 'weekly'
+                : 'once';
+
+        const category = /basketball|gym|workout|exercise|run|sport|football|swim|yoga/.test(lower)
+          ? 'exercise'
+          : /class|lecture|lab|lesson|seminar/.test(lower)
+            ? 'classes'
+            : /study|homework|revision|exam|focus|reading/.test(lower)
+              ? 'study'
+              : /work|meeting|project|shift|sync|critique|standup/.test(lower)
+                ? 'work'
+                : /doctor|dentist|appointment|advisor|check-in/.test(lower)
+                  ? 'appointments'
+                  : 'personal';
+
+        const cleanTitle = text
+          .replace(/\b(?:add|schedule|create|book|plan|put)\b/gi, '')
+          .replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:-|–|—|to|until)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/gi, '')
+          .replace(/\b(?:at|around|by|from|starting\s+at|start\s+at)?\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, '')
+          .replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, '')
+          .replace(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h|minutes?|mins?|m)\b/gi, '')
+          .replace(/\b(?:every|each|week|weekly|weekday|weekdays|other|biweekly|daily|fortnightly|tomorrow|today|on|at|around|from|until|to|for|starting|start|this|next|and)\b/gi, '')
+          .replace(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\b/gi, '')
+          .replace(/[^a-zA-Z0-9\s-]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const startTime = startMin === null
+          ? null
+          : String(Math.floor(startMin / 60) % 24).padStart(2, '0') + ':' + String(startMin % 60).padStart(2, '0');
+
+        return {
+          title: cleanTitle ? cleanTitle.charAt(0).toUpperCase() + cleanTitle.slice(1) : 'New event',
+          dayOfWeek,
+          recurrenceDays,
+          startTime,
+          durationMinutes,
+          recurrence,
+          category,
+          location: ''
+        };
+      }
+
+      function normalizeRepeatLabel(rec) {
+        const map = { once: 'Once', weekly: 'Weekly', biweekly: 'Biweekly', weekdays: 'Weekdays', daily: 'Daily' };
+        return map[String(rec || 'once').toLowerCase()] || 'Once';
+      }
+
+      function parsedToDraft(parsed) {
+        let days = Array.isArray(parsed.recurrenceDays) && parsed.recurrenceDays.length
+          ? [...new Set(parsed.recurrenceDays)].filter((n) => n >= 0 && n <= 6)
+          : (parsed.dayOfWeek !== null && parsed.dayOfWeek !== undefined ? [parsed.dayOfWeek] : []);
+
+        if (!days.length && parsed.recurrence === 'weekdays') days = [0, 1, 2, 3, 4];
+        else if (!days.length && parsed.recurrence === 'daily') days = [0, 1, 2, 3, 4, 5, 6];
+
+        const start = parsed.startTime ? snap15(timeInputToFloat(parsed.startTime)) : null;
+
+        return {
+          action: 'create',
+          targetEventId: null,
+          fromSummary: '',
+          title: (parsed.title || '').trim() || 'New event',
+          days: days.sort((a, b) => a - b),
+          start,
+          durationMinutes: Math.max(15, Math.round((parsed.durationMinutes || 60) / 15) * 15),
+          category: CATEGORIES.some((c) => c.id === parsed.category && c.id !== 'all') ? parsed.category : 'personal',
+          repeat: normalizeRepeatLabel(parsed.recurrence),
+          location: parsed.location || '',
+          status: 'draft',
+          extraDrafts: null
+        };
+      }
+
+      function parseMoveCommand(prompt) {
+        const m = prompt.trim().match(/^(?:move|reschedule|shift)\s+(.+?)\s+to\s+(.+)$/i);
+        if (!m) return null;
+        const targetQuery = m[1].trim().toLowerCase();
+        const destText = m[2].trim();
+        const matched = state.events.find((ev) => ev.title.toLowerCase() === targetQuery)
+          || state.events.find((ev) => ev.title.toLowerCase().includes(targetQuery))
+          || state.events.find((ev) => targetQuery.includes(ev.title.toLowerCase()));
+        if (!matched) return null;
+
+        const destParsed = localParseSingle(destText);
+        const newDays = destParsed.recurrenceDays.length ? [destParsed.recurrenceDays[0]] : [matched.day];
+        const newStart = destParsed.startTime ? snap15(timeInputToFloat(destParsed.startTime)) : matched.start;
+        const hasNewDur = /\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?|m)\b|\b(?:to|until|-)\b/i.test(destText);
+        const newDurMins = hasNewDur ? Math.max(15, Math.round(destParsed.durationMinutes / 15) * 15) : Math.round(matched.duration * 60);
+
+        return {
+          action: 'move',
+          targetEventId: matched.id,
+          fromSummary: DAYS[matched.day].pill + ' ' + fmtRange(matched.start, matched.duration),
+          title: matched.title,
+          days: newDays,
+          start: newStart,
+          durationMinutes: newDurMins,
+          category: matched.category,
+          repeat: matched.repeat,
+          location: matched.location,
+          status: 'draft',
+          extraDrafts: null
+        };
+      }
+
+      function mergeFollowUpDraft(pending, parsed) {
+        const next = parsedToDraft(parsed);
+        const meaningfulTitle = parsed.title && parsed.title.toLowerCase() !== 'new event' && parsed.title.trim().length > 1;
+        return {
+          ...pending,
+          title: pending.title === 'New event' && meaningfulTitle ? next.title : pending.title,
+          days: next.days.length > 0 ? next.days : pending.days,
+          start: next.start !== null ? next.start : pending.start,
+          durationMinutes: parsed.durationMinutes ? next.durationMinutes : pending.durationMinutes,
+          repeat: parsed.recurrence && parsed.recurrence !== 'once' ? next.repeat : pending.repeat,
+          category: parsed.category && parsed.category !== 'personal' ? next.category : pending.category,
+          status: 'draft'
+        };
+      }
+
+      function draftIsReady(draft) {
+        return Boolean(draft && draft.title.trim() && draft.days.length > 0 && draft.start !== null);
+      }
+
+      function syncDraftState(draft) {
+        if (draftIsReady(draft)) {
+          state.aiDraft = draft;
+          state.pendingClarification = null;
+        } else {
+          state.aiDraft = null;
+          state.pendingClarification = draft;
+        }
+      }
+
+      function commitDraft(msg) {
+        const d = msg.draft;
+        if (!d || !draftIsReady(d)) return;
+
+        state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+        if (d.action === 'move' && d.targetEventId) {
+          const target = state.events.find((ev) => ev.id === d.targetEventId);
+          if (target) {
+            target.title = d.title.trim() || target.title;
+            target.day = d.days[0];
+            target.start = d.start;
+            target.duration = d.durationMinutes / 60;
+            target.category = d.category;
+            target.repeat = d.repeat;
+          }
+        } else {
+          const toAdd = d.extraDrafts && d.extraDrafts.length ? [d, ...d.extraDrafts] : [d];
+          for (const item of toAdd) {
+            for (const dayIdx of item.days) {
+              state.events.push({
+                id: makeId(),
+                title: item.title.trim() || 'New event',
+                day: dayIdx,
+                start: item.start,
+                duration: item.durationMinutes / 60,
+                category: item.category,
+                repeat: item.repeat,
+                location: item.location || '',
+                notes: '',
+                aiSuggested: true
+              });
+            }
+          }
+        }
+
+        d.status = 'added';
+        state.aiDraft = null;
+        state.pendingClarification = null;
+        saveEvents();
+        renderAll();
+        renderChatMessages();
+        showToast(d.action === 'move' ? 'Moved "' + d.title + '"' : 'Added "' + d.title + '" to schedule', true);
+      }
+
+      function dismissDraft(msg) {
+        const d = msg.draft;
+        if (!d) return;
+        d.status = 'dismissed';
+        if (state.aiDraft === d) state.aiDraft = null;
+        if (state.pendingClarification === d) state.pendingClarification = null;
+        renderChatMessages();
+        renderCalendar();
+      }
+
+      function renderQuickActionBar() {
+        const bar = document.getElementById('quickActionBar');
+        bar.replaceChildren();
+        for (const label of QUICK_COACH_CHIPS.slice(0, 2)) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'btn btn-xs btn-outline rounded-full cult-chip';
+          chip.textContent = label;
+          chip.addEventListener('click', () => sendChatMessage(label));
+          bar.appendChild(chip);
+        }
+      }
+
+      function buildProposalCard(msg) {
+        const d = msg.draft;
+        const card = document.createElement('div');
+
+        if (d.status === 'added') {
+          card.className = 'card bg-base-100 border border-success/40 rounded-xl p-2.5 mt-2 text-xs font-medium';
+          const dayNames = d.days.map((idx) => DAYS[idx].short).join(', ');
+          card.textContent = (d.action === 'move' ? '✓ Moved "' : '✓ Added "') + d.title + '" (' + dayNames + ' · ' + fmtHourFloat(d.start, false) + ')';
+          return card;
+        }
+
+        if (d.status === 'dismissed') {
+          card.className = 'card bg-base-100 border border-base-300 rounded-xl p-2.5 mt-2 text-xs opacity-60';
+          card.textContent = 'Proposal dismissed.';
+          return card;
+        }
+
+        const ready = draftIsReady(d);
+        card.className = 'card bg-base-100 border border-primary/30 rounded-xl p-3 mt-2 shadow-sm';
+
+        const head = document.createElement('div');
+        head.className = 'flex items-center justify-between gap-2 mb-2';
+        const kicker = document.createElement('span');
+        kicker.className = 'text-[11px] font-bold uppercase tracking-wide text-primary';
+        kicker.textContent = d.action === 'move' ? 'Proposed Move' : (ready ? 'Proposed Event · Live' : 'Needs Details');
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-primary badge-soft badge-xs';
+        badge.textContent = d.extraDrafts && d.extraDrafts.length ? (1 + d.extraDrafts.length) + ' items' : 'Draft';
+        head.append(kicker, badge);
+        card.appendChild(head);
+
+        if (d.action === 'move' && d.fromSummary) {
+          const diff = document.createElement('div');
+          diff.className = 'badge badge-ghost badge-sm w-full justify-start mb-2 tabular';
+          diff.textContent = d.fromSummary + ' → ' + DAYS[d.days[0]].pill + ' ' + fmtRange(d.start, d.durationMinutes / 60);
+          card.appendChild(diff);
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-2 gap-2';
+
+        // Title
+        const titleGrp = document.createElement('div');
+        titleGrp.className = 'col-span-2';
+        const titleLbl = document.createElement('label');
+        titleLbl.className = 'text-[10px] font-bold uppercase opacity-65 block mb-0.5';
+        titleLbl.textContent = 'Title';
+        const titleInp = document.createElement('input');
+        titleInp.type = 'text';
+        titleInp.className = 'input input-bordered input-xs w-full rounded-lg';
+        titleInp.value = d.title;
+        titleGrp.append(titleLbl, titleInp);
+        grid.appendChild(titleGrp);
+
+        // Day pills
+        const dayGrp = document.createElement('div');
+        dayGrp.className = 'col-span-2';
+        const dayLbl = document.createElement('span');
+        dayLbl.className = 'text-[10px] font-bold uppercase opacity-65 block mb-1';
+        dayLbl.textContent = 'Days';
+        const picker = document.createElement('div');
+        picker.className = 'grid grid-cols-7 gap-1';
+        for (const dayObj of DAYS) {
+          const active = d.days.includes(dayObj.index);
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = 'btn btn-xs rounded-lg px-0 ' + (active ? 'btn-primary' : 'btn-ghost border border-base-300');
+          pill.textContent = dayObj.pill;
+          pill.addEventListener('click', () => {
+            if (d.action === 'move') {
+              d.days = [dayObj.index];
+            } else {
+              const pos = d.days.indexOf(dayObj.index);
+              if (pos >= 0) d.days.splice(pos, 1);
+              else d.days.push(dayObj.index);
+              d.days.sort((a, b) => a - b);
+            }
+            syncDraftState(d);
+            renderChatMessages();
+            renderCalendar();
+          });
+          picker.appendChild(pill);
+        }
+        dayGrp.append(dayLbl, picker);
+        grid.appendChild(dayGrp);
+
+        // Start
+        const startGrp = document.createElement('div');
+        const startLbl = document.createElement('label');
+        startLbl.className = 'text-[10px] font-bold uppercase opacity-65 block mb-0.5';
+        startLbl.textContent = 'Start (15m)';
+        const startInp = document.createElement('input');
+        startInp.type = 'time';
+        startInp.step = '900';
+        startInp.className = 'input input-bordered input-xs w-full rounded-lg tabular' + (d.start === null ? ' input-error' : '');
+        startInp.value = d.start !== null ? floatToTimeInput(d.start) : '';
+        startGrp.append(startLbl, startInp);
+        grid.appendChild(startGrp);
+
+        // Duration
+        const durGrp = document.createElement('div');
+        const durLbl = document.createElement('label');
+        durLbl.className = 'text-[10px] font-bold uppercase opacity-65 block mb-0.5';
+        durLbl.textContent = 'Duration';
+        const durSel = document.createElement('select');
+        durSel.className = 'select select-bordered select-xs w-full rounded-lg tabular';
+        const durList = DURATION_OPTIONS.includes(d.durationMinutes) ? DURATION_OPTIONS : [...DURATION_OPTIONS, d.durationMinutes].sort((a, b) => a - b);
+        for (const mins of durList) {
+          const opt = document.createElement('option');
+          opt.value = String(mins);
+          opt.textContent = formatDurationLabel(mins);
+          opt.selected = mins === d.durationMinutes;
+          durSel.appendChild(opt);
+        }
+        durGrp.append(durLbl, durSel);
+        grid.appendChild(durGrp);
+
+        // Category
+        const catGrp = document.createElement('div');
+        const catLbl = document.createElement('label');
+        catLbl.className = 'text-[10px] font-bold uppercase opacity-65 block mb-0.5';
+        catLbl.textContent = 'Category';
+        const catSel = document.createElement('select');
+        catSel.className = 'select select-bordered select-xs w-full rounded-lg';
+        for (const cat of CATEGORIES.filter((c) => c.id !== 'all')) {
+          const opt = document.createElement('option');
+          opt.value = cat.id;
+          opt.textContent = cat.label;
+          opt.selected = cat.id === d.category;
+          catSel.appendChild(opt);
+        }
+        catGrp.append(catLbl, catSel);
+        grid.appendChild(catGrp);
+
+        // Repeat
+        const repGrp = document.createElement('div');
+        const repLbl = document.createElement('label');
+        repLbl.className = 'text-[10px] font-bold uppercase opacity-65 block mb-0.5';
+        repLbl.textContent = 'Repeat';
+        const repSel = document.createElement('select');
+        repSel.className = 'select select-bordered select-xs w-full rounded-lg';
+        for (const rep of REPEAT_OPTIONS) {
+          const opt = document.createElement('option');
+          opt.value = rep;
+          opt.textContent = rep;
+          opt.selected = rep === d.repeat;
+          repSel.appendChild(opt);
+        }
+        repGrp.append(repLbl, repSel);
+        grid.appendChild(repGrp);
+
+        card.appendChild(grid);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center justify-end gap-2 mt-3 pt-2.5 border-t border-base-300';
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'btn btn-ghost btn-sm rounded-xl';
+        dismissBtn.textContent = 'Dismiss';
+        dismissBtn.addEventListener('click', () => dismissDraft(msg));
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'btn btn-primary btn-sm rounded-xl';
+        confirmBtn.disabled = !ready;
+        const totalCount = d.extraDrafts && d.extraDrafts.length ? 1 + d.extraDrafts.length : d.days.length;
+        confirmBtn.textContent = d.action === 'move'
+          ? 'Apply move'
+          : (totalCount > 1 ? 'Add ' + totalCount + ' events' : 'Add to schedule');
+        confirmBtn.addEventListener('click', () => commitDraft(msg));
+
+        actions.append(dismissBtn, confirmBtn);
+        card.appendChild(actions);
+
+        titleInp.addEventListener('input', (e) => {
+          d.title = e.target.value;
+          syncDraftState(d);
+          confirmBtn.disabled = !draftIsReady(d);
+          renderCalendar();
+        });
+        startInp.addEventListener('change', (e) => {
+          const val = timeInputToFloat(e.target.value);
+          d.start = val !== null ? snap15(val) : null;
+          e.target.classList.toggle('input-error', d.start === null);
+          syncDraftState(d);
+          confirmBtn.disabled = !draftIsReady(d);
+          renderCalendar();
+        });
+        durSel.addEventListener('change', (e) => {
+          d.durationMinutes = Number(e.target.value) || 60;
+          syncDraftState(d);
+          renderCalendar();
+        });
+        catSel.addEventListener('change', (e) => {
+          d.category = e.target.value;
+          renderCalendar();
+        });
+        repSel.addEventListener('change', (e) => {
+          d.repeat = e.target.value;
+        });
+
+        return card;
+      }
+
+      function renderChatMessages() {
+        const list = document.getElementById('chatMessages');
+        list.replaceChildren();
+
+        for (const msg of state.chatMessages) {
+          if (msg.role === 'user') {
+            const wrap = document.createElement('div');
+            wrap.className = 'chat chat-end';
+            const hdr = document.createElement('div');
+            hdr.className = 'chat-header text-[11px] opacity-60 mb-0.5';
+            hdr.textContent = 'You';
+            const bubble = document.createElement('div');
+            bubble.className = 'chat-bubble chat-bubble-primary text-sm rounded-2xl';
+            bubble.textContent = msg.text;
+            wrap.append(hdr, bubble);
+            list.appendChild(wrap);
+          } else {
+            const wrap = document.createElement('div');
+            wrap.className = 'chat chat-start';
+            const hdr = document.createElement('div');
+            hdr.className = 'chat-header text-[11px] opacity-60 mb-0.5';
+            hdr.textContent = 'Coach · Just now';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'chat-bubble bg-base-100 text-base-content border border-base-300 text-sm rounded-2xl shadow-xs max-w-[92%]';
+            bubble.textContent = msg.text;
+
+            wrap.append(hdr, bubble);
+
+            if (msg.starters && msg.starters.length) {
+              const chips = document.createElement('div');
+              chips.className = 'flex flex-wrap gap-1.5 mt-2 w-full';
+              for (const s of msg.starters) {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'btn btn-xs btn-outline rounded-full cult-chip text-left h-auto py-1';
+                chip.textContent = s;
+                chip.addEventListener('click', () => sendChatMessage(s));
+                chips.appendChild(chip);
+              }
+              wrap.appendChild(chips);
+            }
+
+            if (msg.draft) {
+              const cardWrap = document.createElement('div');
+              cardWrap.className = 'w-full mt-1';
+              cardWrap.appendChild(buildProposalCard(msg));
+              wrap.appendChild(cardWrap);
+            }
+
+            list.appendChild(wrap);
+          }
+        }
+
+        list.scrollTop = list.scrollHeight;
+      }
+
+      function sendChatMessage(overrideText) {
+        const input = document.getElementById('chatInput');
+        const text = String(overrideText ?? input.value).trim();
+        if (!text) {
+          input.focus();
+          return;
+        }
+        if (!overrideText) input.value = '';
+
+        for (const m of state.chatMessages) {
+          if (m.draft && m.draft.status === 'draft' && m.draft !== state.pendingClarification) {
+            m.draft.status = 'dismissed';
+          }
+        }
+
+        state.chatMessages.push({ id: 'u-' + Date.now(), role: 'user', text });
+
+        let draft = null;
+        let replyText = '';
+        const lower = text.toLowerCase();
+
+        if (/balance\s+my\s+week/.test(lower)) {
+          const res = buildBalanceDraft();
+          draft = res.draft;
+          replyText = res.summary;
+        } else if (/find\s+90m\s+focus\s+block|focus\s+block\s+gap/.test(lower)) {
+          const res = buildFocusBlockDraft();
+          draft = res.draft;
+          replyText = res.summary;
+        } else if (state.pendingClarification) {
+          for (const m of state.chatMessages) {
+            if (m.draft === state.pendingClarification) m.draft.status = 'dismissed';
+          }
+          draft = mergeFollowUpDraft(state.pendingClarification, localParseSingle(text));
+        } else {
+          const moveDraft = parseMoveCommand(text);
+          if (moveDraft) {
+            draft = moveDraft;
+          } else {
+            const segments = text.split(/\s*;\s*|\s+and\s+(?=[a-zA-Z])/i).map((s) => s.trim()).filter(Boolean);
+            if (segments.length > 1) {
+              const parsedSegs = segments.map((s) => localParseSingle(s));
+              if (parsedSegs.every((p) => p.startTime !== null && p.recurrenceDays.length > 0)) {
+                const drafts = parsedSegs.map((p) => parsedToDraft(p));
+                draft = drafts[0];
+                draft.extraDrafts = drafts.slice(1);
+              }
+            }
+            if (!draft) draft = parsedToDraft(localParseSingle(text));
+          }
+        }
+
+        if (!replyText) {
+          if (!draftIsReady(draft)) {
+            const missing = [];
+            if (!draft.days.length) missing.push('which day(s)');
+            if (draft.start === null) missing.push('what start time');
+            replyText = 'Got "' + draft.title + '"! Tell me ' + missing.join(' and ') + ' or fill it in below.';
+          } else if (draft.action === 'move') {
+            replyText = 'Ready to move "' + draft.title + '" from ' + draft.fromSummary + ' to ' + DAYS[draft.days[0]].full + ' ' + fmtRange(draft.start, draft.durationMinutes / 60) + '.';
+          } else {
+            const dayList = draft.days.map((d) => DAYS[d].short).join(', ');
+            replyText = 'Prepared "' + draft.title + '" on ' + dayList + ' (' + fmtRange(draft.start, draft.durationMinutes / 60) + '). Previewing on your grid!';
+          }
+        }
+
+        state.chatMessages.push({
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          text: replyText,
+          draft
+        });
+
+        syncDraftState(draft);
+        renderChatMessages();
+        renderCalendar();
+      }
+
+      // Inspector Modal
+      function populateInspectorOptions() {
+        const daySel = document.getElementById('inspDay');
+        const catSel = document.getElementById('inspCategory');
+        const durSel = document.getElementById('inspDuration');
+        const repSel = document.getElementById('inspRepeat');
+
+        daySel.replaceChildren();
+        for (const d of DAYS) {
+          const opt = document.createElement('option');
+          opt.value = String(d.index);
+          opt.textContent = d.full;
+          daySel.appendChild(opt);
+        }
+
+        catSel.replaceChildren();
+        for (const c of CATEGORIES.filter((x) => x.id !== 'all')) {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.label;
+          catSel.appendChild(opt);
+        }
+
+        durSel.replaceChildren();
+        for (const mins of DURATION_OPTIONS) {
+          const opt = document.createElement('option');
+          opt.value = String(mins);
+          opt.textContent = formatDurationLabel(mins);
+          durSel.appendChild(opt);
+        }
+
+        repSel.replaceChildren();
+        for (const r of REPEAT_OPTIONS) {
+          const opt = document.createElement('option');
+          opt.value = r;
+          opt.textContent = r;
+          repSel.appendChild(opt);
+        }
+      }
+
+      function openInspector(eventId) {
+        const isNew = !eventId;
+        const ev = isNew
+          ? { id: null, title: '', day: state.selectedDay, start: 10, duration: 1, category: 'study', repeat: 'Once', location: '', notes: '' }
+          : state.events.find((x) => x.id === eventId);
+        if (!ev) return;
+
+        state.inspectorEventId = ev.id;
+        document.getElementById('inspectorModalTitle').textContent = isNew ? 'New Event' : 'Edit Event';
+        document.getElementById('inspTitle').value = ev.title;
+        document.getElementById('inspDay').value = String(ev.day);
+        document.getElementById('inspCategory').value = ev.category;
+        document.getElementById('inspStart').value = floatToTimeInput(ev.start);
+
+        const durMins = Math.round(ev.duration * 60);
+        const durSel = document.getElementById('inspDuration');
+        if (![...durSel.options].some((o) => Number(o.value) === durMins)) {
+          const opt = document.createElement('option');
+          opt.value = String(durMins);
+          opt.textContent = formatDurationLabel(durMins);
+          durSel.appendChild(opt);
+        }
+        durSel.value = String(durMins);
+        document.getElementById('inspRepeat').value = ev.repeat || 'Once';
+        document.getElementById('inspLocation').value = ev.location || '';
+        document.getElementById('inspNotes').value = ev.notes || '';
+
+        document.getElementById('inspDeleteBtn').classList.toggle('hidden', isNew);
+        document.getElementById('inspDuplicateBtn').classList.toggle('hidden', isNew);
+
+        const dlg = document.getElementById('eventInspectorModal');
+        if (typeof dlg.showModal === 'function') dlg.showModal();
+        else dlg.setAttribute('open', 'open');
+        document.getElementById('inspTitle').focus();
+      }
+
+      function closeInspector() {
+        const dlg = document.getElementById('eventInspectorModal');
+        if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+        else dlg.removeAttribute('open');
+        state.inspectorEventId = null;
+      }
+
+      function showToast(message, canUndo) {
+        const wrap = document.getElementById('toastWrap');
+        const text = document.getElementById('toastText');
+        const undoBtn = document.getElementById('toastUndoBtn');
+        text.textContent = message;
+        undoBtn.classList.toggle('hidden', !canUndo || !state.undoSnapshot);
+        wrap.classList.remove('hidden');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          wrap.classList.add('hidden');
+        }, 4200);
+      }
+
+      function setMobileChatOpen(open) {
+        const panel = document.getElementById('aiPanel');
+        const btn = document.getElementById('mobileChatBtn');
+        panel.classList.toggle('chat-open', open);
+        btn.setAttribute('aria-expanded', String(open));
+        if (open) document.getElementById('chatInput').focus();
+      }
+
+      function renderAll() {
+        setTheme(state.theme);
+        renderToolbarMeta();
+        renderCategoryFilters();
+        renderDayStrip();
+        renderCalendar();
+        renderAgenda();
+      }
+
+      // Wire controls
+      populateInspectorOptions();
+      renderQuickActionBar();
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const next = isDarkTheme(state.theme) ? state.lastLightTheme : state.lastDarkTheme;
+        setTheme(next);
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setTheme(btn.dataset.preset));
+      });
+
+      document.querySelectorAll('[role="tab"]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.view = tab.dataset.view;
+          renderAll();
+        });
+      });
+
+      document.getElementById('todayBtn').addEventListener('click', () => {
+        const now = new Date();
+        state.weekStart = getStartOfWeek(now);
+        state.selectedDay = getMondayIndex(now);
+        renderAll();
+      });
+
+      document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        state.weekStart.setDate(state.weekStart.getDate() - 7);
+        renderAll();
+      });
+
+      document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        state.weekStart.setDate(state.weekStart.getDate() + 7);
+        renderAll();
+      });
+
+      document.getElementById('newEventBtn').addEventListener('click', () => openInspector(null));
+      document.getElementById('mobileChatBtn').addEventListener('click', () => setMobileChatOpen(true));
+      document.getElementById('chatCloseBtn').addEventListener('click', () => setMobileChatOpen(false));
+
+      document.getElementById('clearChatBtn').addEventListener('click', () => {
+        state.aiDraft = null;
+        state.pendingClarification = null;
+        state.chatMessages = [createWelcomeMessage()];
+        renderChatMessages();
+        renderCalendar();
+      });
+
+      document.getElementById('chatSendBtn').addEventListener('click', () => sendChatMessage());
+      document.getElementById('chatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendChatMessage();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (window.innerWidth < 1024) setMobileChatOpen(true);
+          document.getElementById('chatInput').focus();
+        } else if (e.key === 'Escape') {
+          if (document.getElementById('aiPanel').classList.contains('chat-open')) {
+            setMobileChatOpen(false);
+          }
+        }
+      });
+
+      document.getElementById('inspectorCloseBtn').addEventListener('click', closeInspector);
+      document.getElementById('inspCancelBtn').addEventListener('click', closeInspector);
+
+      document.getElementById('inspectorForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('inspTitle').value.trim();
+        if (!title) return;
+        const startVal = snap15(timeInputToFloat(document.getElementById('inspStart').value) ?? 9);
+        const payload = {
+          title,
+          day: Number(document.getElementById('inspDay').value),
+          category: document.getElementById('inspCategory').value,
+          start: startVal,
+          duration: (Number(document.getElementById('inspDuration').value) || 60) / 60,
+          repeat: document.getElementById('inspRepeat').value,
+          location: document.getElementById('inspLocation').value.trim(),
+          notes: document.getElementById('inspNotes').value.trim()
+        };
+
+        if (state.inspectorEventId) {
+          const idx = state.events.findIndex((x) => x.id === state.inspectorEventId);
+          if (idx >= 0) state.events[idx] = { ...state.events[idx], ...payload };
+          showToast('Saved "' + title + '"', false);
+        } else {
+          state.events.push({ id: makeId(), ...payload, aiSuggested: false });
+          showToast('Created "' + title + '"', false);
+        }
+        saveEvents();
+        closeInspector();
+        renderAll();
+      });
+
+      document.getElementById('inspDuplicateBtn').addEventListener('click', () => {
+        const orig = state.events.find((x) => x.id === state.inspectorEventId);
+        if (!orig) return;
+        state.events.push({ ...orig, id: makeId(), title: orig.title + ' (copy)', start: Math.min(22, orig.start + 0.5) });
+        saveEvents();
+        closeInspector();
+        renderAll();
+        showToast('Duplicated "' + orig.title + '"', false);
+      });
+
+      document.getElementById('inspDeleteBtn').addEventListener('click', () => {
+        const orig = state.events.find((x) => x.id === state.inspectorEventId);
+        if (!orig) return;
+        state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+        state.events = state.events.filter((x) => x.id !== orig.id);
+        saveEvents();
+        closeInspector();
+        renderAll();
+        showToast('Deleted "' + orig.title + '"', true);
+      });
+
+      document.getElementById('toastUndoBtn').addEventListener('click', () => {
+        if (!state.undoSnapshot) return;
+        state.events = state.undoSnapshot;
+        state.undoSnapshot = null;
+        saveEvents();
+        renderAll();
+        document.getElementById('toastWrap').classList.add('hidden');
+      });
+
+      window.addEventListener('resize', () => {
+        renderDayStrip();
+      });
+
+      renderAll();
+      renderChatMessages();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2565 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" id="themeColorMeta" content="#f6f7f9" />
+  <title>Smart Week Planner — UI Exploration Hub &amp; 28-Resource Comparison</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23162320'/%3E%3Crect x='7' y='8' width='5' height='16' rx='2.5' fill='%2338a888'/%3E%3Crect x='14' y='12' width='5' height='12' rx='2.5' fill='%23e26d53'/%3E%3Crect x='21' y='6' width='5' height='18' rx='2.5' fill='%23ecf5f1'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('swp-gallery-theme');
+        var theme = (saved === 'light' || saved === 'dark')
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        var meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b0e12' : '#f6f7f9');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+  <style>
+    /* ==========================================================================
+       Outer Gallery Shell — Neutral Curator Studio (Light & Dark)
+       ========================================================================== */
+    :root {
+      --g-bg: #f6f7f9;
+      --g-surface: #ffffff;
+      --g-surface-2: #eef1f5;
+      --g-ink: #111827;
+      --g-muted: #4b5563;
+      --g-border: #dce1e8;
+      --g-accent: #1f6f58;
+      --g-accent-hover: #175745;
+      --g-accent-ink: #ffffff;
+      --g-accent-soft: #e3f3ed;
+      --g-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 8px 24px rgba(17, 24, 39, 0.04);
+      --g-topbar-bg: rgba(246, 247, 249, 0.86);
+
+      --badge-excellent-bg: #dcfce7;
+      --badge-excellent-ink: #166534;
+      --badge-high-bg: #dbeafe;
+      --badge-high-ink: #1e40af;
+      --badge-medium-bg: #fef3c7;
+      --badge-medium-ink: #92400e;
+      --badge-low-bg: #f1f5f9;
+      --badge-low-ink: #475569;
+      --badge-warn-bg: #fee2e2;
+      --badge-warn-ink: #991b1b;
+
+      --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-jakarta: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"],
+    html.dark {
+      --g-bg: #0b0e12;
+      --g-surface: #12161d;
+      --g-surface-2: #1a202a;
+      --g-ink: #f1f5f9;
+      --g-muted: #94a3b8;
+      --g-border: #262f3d;
+      --g-accent: #38a888;
+      --g-accent-hover: #47be9c;
+      --g-accent-ink: #061f18;
+      --g-accent-soft: rgba(56, 168, 136, 0.16);
+      --g-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.25);
+      --g-topbar-bg: rgba(11, 14, 18, 0.86);
+
+      --badge-excellent-bg: rgba(34, 197, 94, 0.18);
+      --badge-excellent-ink: #86efac;
+      --badge-high-bg: rgba(59, 130, 246, 0.18);
+      --badge-high-ink: #93c5fd;
+      --badge-medium-bg: rgba(245, 158, 11, 0.18);
+      --badge-medium-ink: #fcd34d;
+      --badge-low-bg: rgba(148, 163, 184, 0.14);
+      --badge-low-ink: #cbd5e1;
+      --badge-warn-bg: rgba(239, 68, 68, 0.18);
+      --badge-warn-ink: #fca5a5;
+
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--g-bg);
+      color: var(--g-ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    button, input { font: inherit; color: inherit; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Sticky Topbar */
+    .gallery-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--g-topbar-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--g-border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+      padding: 10px 0;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      min-width: 0;
+    }
+    .brand-mark {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 3px;
+      padding: 7px 8px;
+      border-radius: 9px;
+      background: #162320;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+    .brand-mark span {
+      display: block;
+      width: 4px;
+      border-radius: 99px;
+    }
+    .brand-mark span:nth-child(1) { height: 14px; background: #38a888; }
+    .brand-mark span:nth-child(2) { height: 10px; background: #e26d53; }
+    .brand-mark span:nth-child(3) { height: 16px; background: #ecf5f1; }
+    .brand-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-name {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--g-accent-soft);
+      color: var(--g-accent);
+      border: 1px solid color-mix(in srgb, var(--g-accent) 28%, transparent);
+    }
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .topbar-nav a {
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--g-muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .topbar-nav a:hover {
+      background: var(--g-surface-2);
+      color: var(--g-ink);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn-primary, .btn-secondary, .btn-outline, .btn-ghost, .launch-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      cursor: pointer;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+    .btn-primary, .launch-btn {
+      background: var(--g-accent);
+      color: var(--g-accent-ink);
+    }
+    .btn-primary:hover, .launch-btn:hover { background: var(--g-accent-hover); }
+    .btn-secondary {
+      background: var(--g-surface);
+      border-color: var(--g-border);
+      color: var(--g-ink);
+    }
+    .btn-secondary:hover { background: var(--g-surface-2); }
+    .btn-outline {
+      background: transparent;
+      border-color: var(--g-border);
+      color: var(--g-ink);
+    }
+    .btn-outline:hover { background: var(--g-surface-2); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--g-muted);
+    }
+    .btn-ghost:hover {
+      background: var(--g-surface-2);
+      color: var(--g-ink);
+    }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .theme-btn:hover { background: var(--g-surface-2); }
+
+    /* Sections */
+    main { padding: 32px 0 72px; }
+    .section { margin-top: 48px; }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .section-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--g-accent);
+      margin: 0 0 4px;
+    }
+    .section-title {
+      font-size: clamp(22px, 2.4vw, 28px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .section-sub {
+      margin: 6px 0 0;
+      color: var(--g-muted);
+      font-size: 14px;
+      max-width: 72ch;
+    }
+
+    /* Hero & Baseline Card */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+    .hero-copy {
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: var(--g-shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .hero-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--g-accent);
+      margin: 0 0 8px;
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(26px, 3.2vw, 36px);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+    .hero-lead {
+      margin: 12px 0 0;
+      color: var(--g-muted);
+      font-size: 15px;
+      max-width: 62ch;
+    }
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .rubric-drawer {
+      border-top: 1px solid var(--g-border);
+      padding-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .rubric-drawer[hidden] { display: none; }
+    .rubric-item {
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+    }
+    .rubric-item strong { display: block; margin-bottom: 2px; font-size: 12.5px; }
+    .rubric-item span { color: var(--g-muted); }
+
+    .baseline-card {
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--g-shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .baseline-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--g-muted);
+    }
+    .baseline-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #216351;
+    }
+    .baseline-card h2 {
+      margin: 6px 0 4px;
+      font-size: 19px;
+      letter-spacing: -0.015em;
+    }
+    .baseline-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--g-muted);
+    }
+    .swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .swatch-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface-2);
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+    }
+    .swatch-box {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      border: 1px solid rgba(128, 128, 128, 0.35);
+      flex-shrink: 0;
+    }
+    .event-dot-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--g-muted);
+    }
+    .ev-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+    }
+    .ev-dot i {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .baseline-specs {
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: var(--g-muted);
+      line-height: 1.55;
+    }
+    .baseline-specs strong { color: var(--g-ink); }
+
+    /* ==========================================================================
+       4 Prototype Archetype Cards & Live Miniature Specimens
+       ========================================================================== */
+    .proto-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+    .proto-card {
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--g-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .proto-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .proto-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .proto-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--g-accent-soft);
+      color: var(--g-accent);
+      flex-shrink: 0;
+    }
+    .proto-header h3 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.015em;
+    }
+    .proto-subtitle {
+      margin: 0;
+      font-size: 13px;
+      color: var(--g-muted);
+    }
+    .stack-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .stack-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+      color: var(--g-muted);
+    }
+
+    /* Live Miniature 2-Pane Specimen Base */
+    .proto-specimen {
+      border: 1px solid var(--sp-border);
+      background: var(--sp-bg);
+      color: var(--sp-ink);
+      border-radius: var(--sp-radius);
+      font-family: var(--sp-font);
+      padding: 12px;
+      box-shadow: var(--sp-shadow, none);
+      overflow: hidden;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .specimen-split {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .sp-cal-pane, .sp-ai-pane {
+      background: var(--sp-surface);
+      border: 1px solid var(--sp-border);
+      border-radius: var(--sp-inner-radius);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .sp-cal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+    }
+    .sp-seg {
+      display: inline-flex;
+      background: var(--sp-surface-2);
+      border: 1px solid var(--sp-border);
+      border-radius: var(--sp-pill-radius);
+      padding: 2px;
+      gap: 2px;
+    }
+    .sp-seg span {
+      padding: 2px 6px;
+      border-radius: calc(var(--sp-pill-radius) - 2px);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--sp-muted);
+    }
+    .sp-seg span.is-on {
+      background: var(--sp-surface);
+      color: var(--sp-ink);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .sp-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: 36px repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      padding-top: 4px;
+    }
+    .sp-time-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--sp-muted);
+      font-family: var(--sp-mono, var(--font-mono));
+      font-variant-numeric: tabular-nums;
+      padding: 2px 0;
+      min-height: 82px;
+    }
+    .sp-day-col {
+      border-left: 1px solid var(--sp-border);
+      padding-left: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+    .sp-day-lbl {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--sp-muted);
+    }
+    .sp-now-line {
+      height: 1.5px;
+      background: var(--sp-now);
+      position: relative;
+      margin: 1px 0;
+    }
+    .sp-now-line::before {
+      content: "";
+      position: absolute;
+      left: -3px;
+      top: -2.5px;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--sp-now);
+    }
+    .sp-ev {
+      border-radius: var(--sp-ev-radius);
+      padding: 5px 6px;
+      font-size: 10px;
+      line-height: 1.25;
+      background: var(--sp-ev-bg);
+      border: 1px solid var(--sp-ev-border);
+      border-left: 3px solid var(--sp-ev-bar);
+      color: var(--sp-ink);
+    }
+    .sp-ev strong { display: block; font-size: 10.5px; }
+    .sp-ev span {
+      font-size: 9.5px;
+      color: var(--sp-muted);
+      font-family: var(--sp-mono, inherit);
+      font-variant-numeric: tabular-nums;
+    }
+    .sp-ev--alt {
+      background: var(--sp-ev2-bg);
+      border-color: var(--sp-ev2-border);
+      border-left-color: var(--sp-ev2-bar);
+    }
+    .sp-ai-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--sp-ink);
+    }
+    .sp-ai-tag {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--sp-accent-soft);
+      color: var(--sp-accent);
+    }
+
+    /* Specimen A: Cal.com / Linear Precision */
+    .specimen--cal-linear-precision {
+      --sp-bg: #fafafa;
+      --sp-surface: #ffffff;
+      --sp-surface-2: #f4f4f5;
+      --sp-ink: #18181b;
+      --sp-muted: #52525b;
+      --sp-border: #e4e4e7;
+      --sp-accent: #5e6ad2;
+      --sp-accent-soft: rgba(94, 106, 210, 0.12);
+      --sp-now: #5e6ad2;
+      --sp-ev-bg: #f4f5ff;
+      --sp-ev-border: #dfe2ff;
+      --sp-ev-bar: #5e6ad2;
+      --sp-ev2-bg: #f4f4f5;
+      --sp-ev2-border: #e4e4e7;
+      --sp-ev2-bar: #18181b;
+      --sp-radius: 8px;
+      --sp-inner-radius: 6px;
+      --sp-pill-radius: 5px;
+      --sp-ev-radius: 4px;
+      --sp-font: var(--font-sans);
+      --sp-mono: var(--font-mono);
+      --sp-shadow: 0 1px 0 rgba(24, 24, 27, 0.04);
+    }
+    html[data-theme="dark"] .specimen--cal-linear-precision {
+      --sp-bg: #0b0d10;
+      --sp-surface: #13161c;
+      --sp-surface-2: #1b1f28;
+      --sp-ink: #e4e4e7;
+      --sp-muted: #9ca3af;
+      --sp-border: #262b36;
+      --sp-accent: #7c86ff;
+      --sp-accent-soft: rgba(124, 134, 255, 0.16);
+      --sp-now: #7c86ff;
+      --sp-ev-bg: rgba(124, 134, 255, 0.14);
+      --sp-ev-border: rgba(124, 134, 255, 0.3);
+      --sp-ev-bar: #7c86ff;
+      --sp-ev2-bg: rgba(228, 228, 231, 0.08);
+      --sp-ev2-border: #2e3442;
+      --sp-ev2-bar: #a1a1aa;
+    }
+    .sp-cot-pill {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      padding: 4px 7px;
+      border-radius: 4px;
+      background: var(--sp-surface-2);
+      border: 1px solid var(--sp-border);
+      color: var(--sp-muted);
+    }
+    .sp-tool-diff {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      padding: 6px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--sp-border);
+      background: var(--sp-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sp-tool-diff code {
+      color: var(--sp-accent);
+      font-family: var(--font-mono);
+    }
+    .sp-kbd-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      color: var(--sp-muted);
+      border-top: 1px solid var(--sp-border);
+      padding-top: 5px;
+    }
+    .sp-kbd-row kbd {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid var(--sp-border);
+      background: var(--sp-surface-2);
+    }
+
+    /* Specimen B: Cupertino Glass & Tactile Bento */
+    .specimen--cupertino-glass-bento {
+      --sp-bg: linear-gradient(135deg, #e7f0fb 0%, #f3ecfc 100%);
+      --sp-surface: rgba(255, 255, 255, 0.78);
+      --sp-surface-2: rgba(255, 255, 255, 0.56);
+      --sp-ink: #0f172a;
+      --sp-muted: #475569;
+      --sp-border: rgba(255, 255, 255, 0.85);
+      --sp-accent: #006FEE;
+      --sp-accent-soft: rgba(0, 111, 238, 0.13);
+      --sp-now: #7828c8;
+      --sp-ev-bg: rgba(0, 111, 238, 0.12);
+      --sp-ev-border: rgba(0, 111, 238, 0.25);
+      --sp-ev-bar: #006FEE;
+      --sp-ev2-bg: rgba(120, 40, 200, 0.12);
+      --sp-ev2-border: rgba(120, 40, 200, 0.24);
+      --sp-ev2-bar: #7828c8;
+      --sp-radius: 20px;
+      --sp-inner-radius: 15px;
+      --sp-pill-radius: 999px;
+      --sp-ev-radius: 11px;
+      --sp-font: var(--font-jakarta);
+      --sp-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+    html[data-theme="dark"] .specimen--cupertino-glass-bento {
+      --sp-bg: linear-gradient(135deg, #090d16 0%, #161129 100%);
+      --sp-surface: rgba(20, 27, 45, 0.78);
+      --sp-surface-2: rgba(30, 41, 66, 0.65);
+      --sp-ink: #f8fafc;
+      --sp-muted: #94a3b8;
+      --sp-border: rgba(148, 163, 184, 0.2);
+      --sp-accent: #338ef7;
+      --sp-accent-soft: rgba(51, 142, 247, 0.18);
+      --sp-now: #a855f7;
+      --sp-ev-bg: rgba(51, 142, 247, 0.18);
+      --sp-ev-border: rgba(51, 142, 247, 0.34);
+      --sp-ev-bar: #338ef7;
+      --sp-ev2-bg: rgba(168, 85, 247, 0.18);
+      --sp-ev2-border: rgba(168, 85, 247, 0.34);
+      --sp-ev2-bar: #a855f7;
+    }
+    .specimen--cupertino-glass-bento .sp-cal-pane,
+    .specimen--cupertino-glass-bento .sp-ai-pane {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .sp-bento-kpi {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: var(--sp-surface-2);
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+    .sp-bento-kpi strong { color: var(--sp-accent); font-variant-numeric: tabular-nums; }
+    .sp-hitl-card {
+      border-radius: 12px;
+      padding: 7px 8px;
+      background: var(--sp-surface-2);
+      border: 1px solid var(--sp-border);
+      font-size: 9.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sp-hitl-actions {
+      display: flex;
+      gap: 5px;
+    }
+    .sp-hitl-btn {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: var(--sp-accent);
+      color: #fff;
+    }
+    .sp-hitl-btn--ghost {
+      background: transparent;
+      border: 1px solid var(--sp-border);
+      color: var(--sp-muted);
+    }
+
+    /* Specimen C: Swiss Editorial & Neutral Paper */
+    .specimen--swiss-editorial-paper {
+      --sp-bg: #faf8f5;
+      --sp-surface: #ffffff;
+      --sp-surface-2: #f3efe8;
+      --sp-ink: #1f1e1b;
+      --sp-muted: #5c574e;
+      --sp-border: #e4ddd2;
+      --sp-accent: #b4533c;
+      --sp-accent-soft: rgba(180, 83, 60, 0.12);
+      --sp-now: #b4533c;
+      --sp-ev-bg: #f8efec;
+      --sp-ev-border: #ead2cb;
+      --sp-ev-bar: #b4533c;
+      --sp-ev2-bg: #edf2ee;
+      --sp-ev2-border: #d4e0d7;
+      --sp-ev2-bar: #2f3e34;
+      --sp-radius: 4px;
+      --sp-inner-radius: 4px;
+      --sp-pill-radius: 4px;
+      --sp-ev-radius: 3px;
+      --sp-font: var(--font-jakarta);
+    }
+    html[data-theme="dark"] .specimen--swiss-editorial-paper {
+      --sp-bg: #161514;
+      --sp-surface: #1f1e1c;
+      --sp-surface-2: #292724;
+      --sp-ink: #f3efe8;
+      --sp-muted: #b0a99d;
+      --sp-border: #36332e;
+      --sp-accent: #e07a5f;
+      --sp-accent-soft: rgba(224, 122, 95, 0.16);
+      --sp-now: #e07a5f;
+      --sp-ev-bg: rgba(224, 122, 95, 0.15);
+      --sp-ev-border: rgba(224, 122, 95, 0.3);
+      --sp-ev-bar: #e07a5f;
+      --sp-ev2-bg: rgba(129, 178, 154, 0.15);
+      --sp-ev2-border: rgba(129, 178, 154, 0.3);
+      --sp-ev2-bar: #81b29a;
+    }
+    .sp-editorial-title {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      letter-spacing: 0.01em;
+      font-weight: 400;
+    }
+    .sp-flat-turn {
+      padding: 6px 0;
+      border-top: 1px solid var(--sp-border);
+      font-size: 10px;
+      line-height: 1.4;
+    }
+    .sp-flat-turn strong {
+      display: block;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--sp-muted);
+      margin-bottom: 2px;
+    }
+    .sp-inline-links {
+      display: flex;
+      gap: 8px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--sp-accent);
+      margin-top: 3px;
+    }
+
+    /* Specimen D: Expressive Themeable Studio (daisyUI v5 nord/night) */
+    .specimen--daisyui-themeable-studio {
+      --sp-bg: #eceff4;
+      --sp-surface: #ffffff;
+      --sp-surface-2: #e5e9f0;
+      --sp-ink: #2e3440;
+      --sp-muted: #4c566a;
+      --sp-border: #d8dee9;
+      --sp-accent: #5e81ac;
+      --sp-accent-soft: rgba(94, 129, 172, 0.15);
+      --sp-now: #bf616a;
+      --sp-ev-bg: rgba(94, 129, 172, 0.14);
+      --sp-ev-border: rgba(94, 129, 172, 0.3);
+      --sp-ev-bar: #5e81ac;
+      --sp-ev2-bg: rgba(163, 190, 140, 0.22);
+      --sp-ev2-border: rgba(163, 190, 140, 0.45);
+      --sp-ev2-bar: #6b8e4e;
+      --sp-radius: 14px;
+      --sp-inner-radius: 12px;
+      --sp-pill-radius: 10px;
+      --sp-ev-radius: 9px;
+      --sp-font: var(--font-sans);
+    }
+    html[data-theme="dark"] .specimen--daisyui-themeable-studio {
+      --sp-bg: #0f172a;
+      --sp-surface: #1e293b;
+      --sp-surface-2: #283548;
+      --sp-ink: #f8fafc;
+      --sp-muted: #94a3b8;
+      --sp-border: #334155;
+      --sp-accent: #38bdf8;
+      --sp-accent-soft: rgba(56, 189, 248, 0.16);
+      --sp-now: #f472b6;
+      --sp-ev-bg: rgba(56, 189, 248, 0.16);
+      --sp-ev-border: rgba(56, 189, 248, 0.34);
+      --sp-ev-bar: #38bdf8;
+      --sp-ev2-bg: rgba(244, 114, 182, 0.16);
+      --sp-ev2-border: rgba(244, 114, 182, 0.34);
+      --sp-ev2-bar: #f472b6;
+    }
+    .sp-bubble-end {
+      align-self: flex-end;
+      background: var(--sp-accent);
+      color: #ffffff;
+      padding: 5px 8px;
+      border-radius: 10px 10px 2px 10px;
+      font-size: 9.5px;
+      max-width: 92%;
+    }
+    html[data-theme="dark"] .specimen--daisyui-themeable-studio .sp-bubble-end { color: #082f49; font-weight: 600; }
+    .sp-bubble-start {
+      align-self: flex-start;
+      background: var(--sp-surface-2);
+      color: var(--sp-ink);
+      padding: 5px 8px;
+      border-radius: 10px 10px 10px 2px;
+      font-size: 9.5px;
+      max-width: 96%;
+    }
+    .sp-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .sp-daisy-chip {
+      font-size: 9px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--sp-accent);
+      color: var(--sp-accent);
+      background: var(--sp-accent-soft);
+    }
+
+    /* 4-Axis Contrast Grid & Footer inside Proto Card */
+    .axis-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .axis-cell {
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+    }
+    .axis-cell span {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--g-muted);
+      margin-bottom: 2px;
+    }
+    .proto-footer {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid var(--g-border);
+    }
+    .spec-details {
+      flex: 1 1 220px;
+      font-size: 12px;
+      color: var(--g-muted);
+    }
+    .spec-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--g-ink);
+      padding: 6px 0;
+      list-style: none;
+    }
+    .spec-details summary::before {
+      content: "▸ ";
+      color: var(--g-accent);
+    }
+    .spec-details[open] summary::before { content: "▾ "; }
+    .spec-details pre {
+      margin: 6px 0 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--g-surface-2);
+      border: 1px solid var(--g-border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ==========================================================================
+       Tables (Decision Matrix & Interactive 28-Resource Explorer)
+       ========================================================================== */
+    .card-panel {
+      background: var(--g-surface);
+      border: 1px solid var(--g-border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--g-shadow);
+    }
+    .table-scroll {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    thead th {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--g-muted);
+      background: var(--g-surface-2);
+      border-bottom: 1px solid var(--g-border);
+      padding: 11px 12px;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 12px;
+      border-bottom: 1px solid var(--g-border);
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: color-mix(in srgb, var(--g-surface-2) 55%, transparent); }
+
+    .matrix-link {
+      font-weight: 600;
+      color: var(--g-accent);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .matrix-link:hover { text-decoration: underline; }
+
+    /* Library Explorer Controls */
+    .explorer-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--g-muted);
+      transition: all 0.15s ease;
+    }
+    .cat-pill:hover { color: var(--g-ink); }
+    .cat-pill.active,
+    .cat-pill[aria-pressed="true"] {
+      background: var(--g-accent);
+      color: var(--g-accent-ink);
+      border-color: var(--g-accent);
+    }
+    .cat-count {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.18);
+      font-variant-numeric: tabular-nums;
+    }
+    .cat-pill.active .cat-count,
+    .cat-pill[aria-pressed="true"] .cat-count {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .search-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1 1 280px;
+      max-width: 440px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 34px 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--g-border);
+      background: var(--g-bg);
+      font-size: 13px;
+    }
+    .search-input:focus {
+      outline: 2px solid color-mix(in srgb, var(--g-accent) 40%, transparent);
+      border-color: var(--g-accent);
+    }
+    .clear-search-btn {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      color: var(--g-muted);
+      font-size: 15px;
+      line-height: 1;
+      padding: 4px;
+    }
+    .clear-search-btn[hidden] { display: none; }
+    .cdn-toggle-btn {
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--g-border);
+      background: var(--g-surface-2);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--g-ink);
+    }
+    .cdn-toggle-btn[aria-pressed="true"] {
+      background: var(--g-accent-soft);
+      border-color: var(--g-accent);
+      color: var(--g-accent);
+    }
+    .result-count {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--g-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Badges inside Library Table */
+    .res-name-link {
+      font-weight: 700;
+      color: var(--g-ink);
+      text-decoration: none;
+    }
+    .res-name-link:hover { color: var(--g-accent); text-decoration: underline; }
+    .res-sub-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--g-muted);
+    }
+    .res-sub-links a {
+      color: var(--g-accent);
+      text-decoration: none;
+    }
+    .res-sub-links a:hover { text-decoration: underline; }
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .pill--excellent { background: var(--badge-excellent-bg); color: var(--badge-excellent-ink); }
+    .pill--high { background: var(--badge-high-bg); color: var(--badge-high-ink); }
+    .pill--medium { background: var(--badge-medium-bg); color: var(--badge-medium-ink); }
+    .pill--low, .pill--na { background: var(--badge-low-bg); color: var(--badge-low-ink); }
+    .pill--warn { background: var(--badge-warn-bg); color: var(--badge-warn-ink); }
+    .pill--proto {
+      margin-top: 5px;
+      background: var(--g-accent-soft);
+      color: var(--g-accent);
+      border: 1px solid color-mix(in srgb, var(--g-accent) 28%, transparent);
+    }
+    .fit-note {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--g-muted);
+      min-width: 140px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      border: 1px dashed var(--g-border);
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    .empty-state[hidden] { display: none; }
+    .empty-state p {
+      margin: 0 0 12px;
+      color: var(--g-muted);
+      font-size: 14px;
+    }
+
+    .gallery-footer {
+      border-top: 1px solid var(--g-border);
+      padding: 24px 0 40px;
+      font-size: 12.5px;
+      color: var(--g-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       Responsive Breakpoints
+       ========================================================================== */
+    @media (max-width: 1023px) {
+      .hero { grid-template-columns: 1fr; }
+      .proto-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 820px) {
+      .topbar-nav { display: none; }
+      .container { padding: 0 16px; }
+    }
+    @media (max-width: 759px) {
+      .rubric-drawer { grid-template-columns: 1fr; }
+      .axis-grid { grid-template-columns: 1fr; }
+
+      /* Transform #libraryTable into responsive stacked cards on mobile (<760px) */
+      #libraryTable,
+      #libraryTable thead,
+      #libraryTable tbody,
+      #libraryTable tr,
+      #libraryTable td {
+        display: block;
+        width: 100%;
+      }
+      #libraryTable thead { display: none; }
+      #libraryTable tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      #libraryTable tr {
+        border: 1px solid var(--g-border);
+        border-radius: 12px;
+        padding: 12px;
+        background: var(--g-surface);
+      }
+      #libraryTable td {
+        border: 0;
+        padding: 5px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      #libraryTable td::before {
+        content: attr(data-label);
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--g-muted);
+      }
+      .fit-note { min-width: 0; }
+    }
+    @media (max-width: 439px) {
+      .specimen-split { grid-template-columns: 1fr; }
+      .topbar-actions .btn-outline { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="gallery-topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="brand-text">
+          <span class="brand-name">Smart Week Planner</span>
+          <span class="brand-pill">UI Exploration</span>
+        </span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="Gallery sections">
+        <a href="#prototypes">Prototypes</a>
+        <a href="#matrix">Decision Matrix</a>
+        <a href="#libraries">28 Libraries</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a href="./ui-library-comparison.md" class="btn-outline">Comparison Doc (.md) ↗</a>
+        <button type="button" id="themeToggleBtn" class="theme-btn" aria-label="Toggle light or dark theme" aria-pressed="false">☾ Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <!-- Hero & Baseline Reference -->
+    <section class="hero" aria-label="Exploration overview and baseline reference">
+      <div class="hero-copy">
+        <div>
+          <p class="hero-eyebrow">SMART WEEK PLANNER · UI EXPLORATION HUB</p>
+          <h1>Explore 4 Contrasting Directions &amp; 28 Curated UI Systems</h1>
+          <p class="hero-lead">
+            Curated alternatives beyond <code>shadcn/ui</code> tailored for a dense 15-minute calendar grid and stateful AI scheduling copilot. Compare four standalone interactive prototypes covering Week, Day, and Agenda views, Event Cards, Planner AI chatbox, and Light/Dark switching—with zero modifications to <code>redesigned-ui</code>.
+          </p>
+        </div>
+
+        <div>
+          <div class="hero-ctas">
+            <a href="./ui-library-comparison.md" class="btn-primary">Open ui-library-comparison.md ↗</a>
+            <a href="#prototypes" class="btn-secondary">Compare 4 Prototypes ↓</a>
+            <button type="button" id="baselineGuideBtn" class="btn-ghost" aria-expanded="false" aria-controls="evaluationRubric">Evaluation Rubric</button>
+          </div>
+
+          <div class="rubric-drawer" id="evaluationRubric" hidden>
+            <div class="rubric-item">
+              <strong>1. Calendar Grid &amp; Overlap Clarity</strong>
+              <span>15m legibility, now-line contrast, and event bar scanning at Week/Day/Agenda scale.</span>
+            </div>
+            <div class="rubric-item">
+              <strong>2. Event Card Information Density</strong>
+              <span>Title, time (<code>tabular-nums</code>), location, repeat/AI badges, and inspector ergonomics.</span>
+            </div>
+            <div class="rubric-item">
+              <strong>3. Planner AI Chat Paradigm</strong>
+              <span>Command terminal vs. Copilot HITL sheet vs. flat editorial turns vs. expressive messenger.</span>
+            </div>
+            <div class="rubric-item">
+              <strong>4. Light / Dark Polarity &amp; Adoption</strong>
+              <span>Surface contrast parity and incremental CSS/component portability back to <code>redesigned-ui</code>.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="baseline-card" aria-label="Unmodified baseline reference">
+        <div>
+          <div class="baseline-label"><span class="baseline-dot" aria-hidden="true"></span>UNMODIFIED BASELINE REFERENCE (redesigned-ui @ 62bf8e4)</div>
+          <h2>Organic Calm Studio / Forest Obsidian</h2>
+          <p class="baseline-sub">Current production baseline benchmarked before evaluating external UI systems.</p>
+        </div>
+
+        <div class="swatch-row" aria-label="Baseline palette swatches">
+          <span class="swatch-chip"><i class="swatch-box" style="background:#f4f7f5"></i>#f4f7f5 Canvas</span>
+          <span class="swatch-chip"><i class="swatch-box" style="background:#216351"></i>#216351 Forest</span>
+          <span class="swatch-chip"><i class="swatch-box" style="background:#e26d53"></i>#e26d53 Coral</span>
+          <span class="swatch-chip"><i class="swatch-box" style="background:#0e1513"></i>#0e1513 Obsidian</span>
+        </div>
+
+        <div class="event-dot-row" aria-label="Baseline event category tints">
+          <span class="ev-dot"><i style="background:#2d8a6e"></i>mint</span>
+          <span class="ev-dot"><i style="background:#d98254"></i>peach</span>
+          <span class="ev-dot"><i style="background:#8568bd"></i>lilac</span>
+          <span class="ev-dot"><i style="background:#558cc2"></i>blue</span>
+          <span class="ev-dot"><i style="background:#c9627e"></i>rose</span>
+          <span class="ev-dot"><i style="background:#6c837c"></i>slate</span>
+        </div>
+
+        <div class="baseline-specs">
+          <strong>Baseline Architecture:</strong> Zero-build Vanilla ESM · 15m Spring Drag/Resize (<code>56px/hr</code>) · <code>375px</code> Sticky AI Terminal (<code>⌘K</code>) · Seed Week: <em>Math class, Team project, Chemistry lab, Gym, Study session</em>.
+        </div>
+      </aside>
+    </section>
+
+    <!-- 4 Prototype Archetype Cards -->
+    <section id="prototypes" class="section" aria-labelledby="prototypesHeading">
+      <div class="section-head">
+        <div>
+          <p class="section-eyebrow">CONTRASTING DIRECTIONS · LIVE SPECIMENS</p>
+          <h2 class="section-title" id="prototypesHeading">4 Standalone Prototype Archetypes</h2>
+          <p class="section-sub">Each miniature preview below renders its own scoped design tokens and responds live to the gallery Light / Dark toggle.</p>
+        </div>
+      </div>
+
+      <div class="proto-grid">
+        <!-- Archetype A -->
+        <article class="proto-card" data-archetype="cal-linear-precision">
+          <div class="proto-header">
+            <div class="proto-title-row">
+              <span class="proto-badge">A</span>
+              <h3>Cal.com / Linear Precision Studio</h3>
+            </div>
+            <p class="proto-subtitle">Crisp 1px opaque borders, monospace tabular timestamps, and an agentic Chain-of-Thought + Tool diff terminal.</p>
+            <div class="stack-pills">
+              <span class="stack-pill">coss ui (Origin UI)</span>
+              <span class="stack-pill">Radix Themes</span>
+              <span class="stack-pill">Vercel AI Elements</span>
+              <span class="stack-pill">lramos33/big-calendar</span>
+            </div>
+          </div>
+
+          <div class="proto-specimen specimen--cal-linear-precision" aria-label="Miniature specimen for Cal.com / Linear Precision Studio">
+            <div class="specimen-split">
+              <div class="sp-cal-pane">
+                <div class="sp-cal-top">
+                  <strong>Nov 30 – Dec 6</strong>
+                  <div class="sp-seg"><span class="is-on">Week</span><span>Day</span><span>Agenda</span></div>
+                </div>
+                <div class="sp-grid">
+                  <div class="sp-time-col"><span>09:00</span><span>11:00</span><span>14:00</span></div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Mon 30</span>
+                    <div class="sp-ev"><strong>Math class</strong><span>09:00 · 90m</span></div>
+                    <div class="sp-now-line"></div>
+                  </div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Wed 2</span>
+                    <div class="sp-ev sp-ev--alt"><strong>Chemistry lab</strong><span>14:00 · 120m</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="sp-ai-pane">
+                <div class="sp-ai-head"><span>Planner AI</span><span class="sp-ai-tag">Tool Call</span></div>
+                <div class="sp-cot-pill">▸ Parsed intent · 0 conflicts</div>
+                <div class="sp-tool-diff">
+                  <code>+ Thu 16:15 · Study (90m)</code>
+                  <span>Ready to commit</span>
+                </div>
+                <div class="sp-kbd-row"><span>Command bar</span><kbd>⌘K</kbd></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="swatch-row">
+            <span class="swatch-chip"><i class="swatch-box" style="background:#fafafa"></i>#fafafa</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#5e6ad2"></i>#5e6ad2</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#0b0d10"></i>#0b0d10</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#7c86ff"></i>#7c86ff</span>
+          </div>
+
+          <div class="axis-grid">
+            <div class="axis-cell"><span>Calendar Grid</span>1px hairline cells, zero blur</div>
+            <div class="axis-cell"><span>Event Density</span>Compact 6px cards + left bar</div>
+            <div class="axis-cell"><span>Planner AI</span>ChainOfThought + Tool diff card</div>
+            <div class="axis-cell"><span>Polarity</span>Crisp White ↔ Linear Obsidian</div>
+          </div>
+
+          <div class="proto-footer">
+            <details class="spec-details">
+              <summary>Inspect Token Spec</summary>
+              <pre>--bg-light: #fafafa; --surface-light: #ffffff; --accent-light: #5e6ad2;
+--bg-dark: #0b0d10;  --surface-dark: #13161c;  --accent-dark: #7c86ff;
+--radius: 6px; --font: Inter + JetBrains Mono (tabular-nums);</pre>
+            </details>
+            <a href="./prototypes/cal-linear-precision/index.html" class="launch-btn">Launch Prototype ↗</a>
+          </div>
+        </article>
+
+        <!-- Archetype B -->
+        <article class="proto-card" data-archetype="cupertino-glass-bento">
+          <div class="proto-header">
+            <div class="proto-title-row">
+              <span class="proto-badge">B</span>
+              <h3>Cupertino Glass &amp; Tactile Bento</h3>
+            </div>
+            <p class="proto-subtitle">Frosted backdrop-blur surfaces, squircle 16–20px cards, Bento KPI pills, and human-in-the-loop Copilot approval sheets.</p>
+            <div class="stack-pills">
+              <span class="stack-pill">HeroUI (NextUI)</span>
+              <span class="stack-pill">KokonutUI</span>
+              <span class="stack-pill">Animate UI</span>
+              <span class="stack-pill">Tremor</span>
+              <span class="stack-pill">CopilotKit</span>
+            </div>
+          </div>
+
+          <div class="proto-specimen specimen--cupertino-glass-bento" aria-label="Miniature specimen for Cupertino Glass and Tactile Bento">
+            <div class="specimen-split">
+              <div class="sp-cal-pane">
+                <div class="sp-cal-top">
+                  <strong>Focus Bento</strong>
+                  <div class="sp-seg"><span class="is-on">Week</span><span>Day</span><span>Agenda</span></div>
+                </div>
+                <div class="sp-bento-kpi"><span>Weekly Focus</span><strong>12.5h · 5 events</strong></div>
+                <div class="sp-grid">
+                  <div class="sp-time-col"><span>09:00</span><span>14:00</span></div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Mon 30</span>
+                    <div class="sp-ev"><strong>Math class</strong><span>09:00 · 90m</span></div>
+                  </div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Wed 2</span>
+                    <div class="sp-ev sp-ev--alt"><strong>Chemistry lab</strong><span>14:00 · 120m</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="sp-ai-pane">
+                <div class="sp-ai-head"><span>Copilot Sheet</span><span class="sp-ai-tag">HITL</span></div>
+                <div class="sp-hitl-card">
+                  <strong>Proposed: Gym Fri 18:00</strong>
+                  <span>60m · Personal · No overlap</span>
+                  <div class="sp-hitl-actions">
+                    <span class="sp-hitl-btn">Apply</span>
+                    <span class="sp-hitl-btn sp-hitl-btn--ghost">Dismiss</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="swatch-row">
+            <span class="swatch-chip"><i class="swatch-box" style="background:#eef4fb"></i>#eef4fb</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#006FEE"></i>#006FEE</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#090d16"></i>#090d16</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#a855f7"></i>#a855f7</span>
+          </div>
+
+          <div class="axis-grid">
+            <div class="axis-cell"><span>Calendar Grid</span>Frosted panes + Bento KPI strip</div>
+            <div class="axis-cell"><span>Event Density</span>16–20px squircles + soft shadow</div>
+            <div class="axis-cell"><span>Planner AI</span>CopilotKit HITL approval sheet</div>
+            <div class="axis-cell"><span>Polarity</span>Apple Sky Glass ↔ Deep Indigo</div>
+          </div>
+
+          <div class="proto-footer">
+            <details class="spec-details">
+              <summary>Inspect Token Spec</summary>
+              <pre>--bg-light: #eef4fb; --glass-light: rgba(255,255,255,0.78); --accent: #006FEE;
+--bg-dark: #090d16;  --glass-dark: rgba(20,27,45,0.78);   --accent-2: #a855f7;
+--radius: 18px; backdrop-filter: blur(12px); --font: Plus Jakarta Sans;</pre>
+            </details>
+            <a href="./prototypes/cupertino-glass-bento/index.html" class="launch-btn">Launch Prototype ↗</a>
+          </div>
+        </article>
+
+        <!-- Archetype C -->
+        <article class="proto-card" data-archetype="swiss-editorial-paper">
+          <div class="proto-header">
+            <div class="proto-title-row">
+              <span class="proto-badge">C</span>
+              <h3>Swiss Editorial &amp; Neutral Paper</h3>
+            </div>
+            <p class="proto-subtitle">Archival warm paper typography pairing Instrument Serif + Plus Jakarta Sans, 4px rules, and flat divider-separated AI turns.</p>
+            <div class="stack-pills">
+              <span class="stack-pill">Park UI (Ark UI)</span>
+              <span class="stack-pill">Catalyst</span>
+              <span class="stack-pill">assistant-ui</span>
+              <span class="stack-pill">React DayPicker</span>
+            </div>
+          </div>
+
+          <div class="proto-specimen specimen--swiss-editorial-paper" aria-label="Miniature specimen for Swiss Editorial and Neutral Paper">
+            <div class="specimen-split">
+              <div class="sp-cal-pane">
+                <div class="sp-cal-top">
+                  <span class="sp-editorial-title">December Week I</span>
+                  <div class="sp-seg"><span class="is-on">Week</span><span>Day</span><span>Agenda</span></div>
+                </div>
+                <div class="sp-grid">
+                  <div class="sp-time-col"><span>09:00</span><span>14:00</span></div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Mon 30</span>
+                    <div class="sp-ev"><strong>Math class</strong><span>09:00 · Hall A</span></div>
+                  </div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Wed 2</span>
+                    <div class="sp-ev sp-ev--alt"><strong>Chemistry lab</strong><span>14:00 · Lab 3</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="sp-ai-pane">
+                <div class="sp-ai-head"><span class="sp-editorial-title">Editorial Assistant</span><span class="sp-ai-tag">Flat</span></div>
+                <div class="sp-flat-turn">
+                  <strong>Request</strong>
+                  <span>Add Study session Thu 16:15</span>
+                </div>
+                <div class="sp-flat-turn">
+                  <strong>Proposal</strong>
+                  <span>Thu Dec 3 · 16:15–17:45</span>
+                  <div class="sp-inline-links"><span>Apply</span><span>·</span><span>Edit</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="swatch-row">
+            <span class="swatch-chip"><i class="swatch-box" style="background:#faf8f5"></i>#faf8f5</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#b4533c"></i>#b4533c</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#161514"></i>#161514</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#81b29a"></i>#81b29a</span>
+          </div>
+
+          <div class="axis-grid">
+            <div class="axis-cell"><span>Calendar Grid</span>Hairline archival rules + whitespace</div>
+            <div class="axis-cell"><span>Event Density</span>4px corners, earthy muted bars</div>
+            <div class="axis-cell"><span>Planner AI</span>assistant-ui flat divider turns</div>
+            <div class="axis-cell"><span>Polarity</span>Warm Paper ↔ Warm Charcoal</div>
+          </div>
+
+          <div class="proto-footer">
+            <details class="spec-details">
+              <summary>Inspect Token Spec</summary>
+              <pre>--bg-light: #faf8f5; --surface-light: #ffffff; --accent-light: #b4533c;
+--bg-dark: #161514;  --surface-dark: #1f1e1c;  --accent-dark: #e07a5f;
+--radius: 4px; --display: Instrument Serif; --body: Plus Jakarta Sans;</pre>
+            </details>
+            <a href="./prototypes/swiss-editorial-paper/index.html" class="launch-btn">Launch Prototype ↗</a>
+          </div>
+        </article>
+
+        <!-- Archetype D -->
+        <article class="proto-card" data-archetype="daisyui-themeable-studio">
+          <div class="proto-header">
+            <div class="proto-title-row">
+              <span class="proto-badge">D</span>
+              <h3>Expressive Themeable Studio</h3>
+            </div>
+            <p class="proto-subtitle">Zero-build daisyUI v5 + Tailwind v4 semantic <code>data-theme</code> presets (<code>nord</code> ↔ <code>night</code>) and expressive <code>chat-bubble</code> messenger.</p>
+            <div class="stack-pills">
+              <span class="stack-pill">daisyUI v5</span>
+              <span class="stack-pill">Tailwind v4 CDN</span>
+              <span class="stack-pill">Cult UI</span>
+              <span class="stack-pill">Schedule-X</span>
+            </div>
+          </div>
+
+          <div class="proto-specimen specimen--daisyui-themeable-studio" aria-label="Miniature specimen for Expressive Themeable Studio">
+            <div class="specimen-split">
+              <div class="sp-cal-pane">
+                <div class="sp-cal-top">
+                  <strong>nord / night</strong>
+                  <div class="sp-seg"><span class="is-on">Week</span><span>Day</span><span>Agenda</span></div>
+                </div>
+                <div class="sp-grid">
+                  <div class="sp-time-col"><span>09:00</span><span>14:00</span></div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Mon 30</span>
+                    <div class="sp-ev"><strong>Math class</strong><span>09:00 · 90m</span></div>
+                  </div>
+                  <div class="sp-day-col">
+                    <span class="sp-day-lbl">Tue 1</span>
+                    <div class="sp-ev sp-ev--alt"><strong>Team project</strong><span>14:00 · 90m</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="sp-ai-pane">
+                <div class="sp-ai-head"><span>Coach Chat</span><span class="sp-ai-tag">daisyUI</span></div>
+                <div class="sp-bubble-end">Find 90m deep work</div>
+                <div class="sp-bubble-start">Thu 16:15 is open! Add it?</div>
+                <div class="sp-chip-row">
+                  <span class="sp-daisy-chip">Balance week</span>
+                  <span class="sp-daisy-chip">90m focus</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="swatch-row">
+            <span class="swatch-chip"><i class="swatch-box" style="background:#eceff4"></i>#eceff4</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#5e81ac"></i>#5e81ac</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#0f172a"></i>#0f172a</span>
+            <span class="swatch-chip"><i class="swatch-box" style="background:#38bdf8"></i>#38bdf8</span>
+          </div>
+
+          <div class="axis-grid">
+            <div class="axis-cell"><span>Calendar Grid</span>Tightened semantic cards + pills</div>
+            <div class="axis-cell"><span>Event Density</span>Soft 14px cards + theme badges</div>
+            <div class="axis-cell"><span>Planner AI</span>chat-start / chat-end bubbles</div>
+            <div class="axis-cell"><span>Polarity</span>daisyUI nord ↔ night / dim</div>
+          </div>
+
+          <div class="proto-footer">
+            <details class="spec-details">
+              <summary>Inspect Token Spec</summary>
+              <pre>CDN: daisyui@5 + daisyui@5/themes.css + @tailwindcss/browser@4
+Light data-theme="nord" (#eceff4 / #5e81ac) ↔ Dark data-theme="night" (#0f172a / #38bdf8)
+Components: chat-bubble, tabs-box, badge, card, Schedule-X theme-shadcn ref</pre>
+            </details>
+            <a href="./prototypes/daisyui-themeable-studio/index.html" class="launch-btn">Launch Prototype ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Side-by-Side Archetype Decision Matrix -->
+    <section id="matrix" class="section" aria-labelledby="matrixHeading">
+      <div class="section-head">
+        <div>
+          <p class="section-eyebrow">ARCHITECTURAL TRADEOFFS</p>
+          <h2 class="section-title" id="matrixHeading">Side-by-Side Archetype Decision Matrix</h2>
+          <p class="section-sub">Compare the unmodified <code>redesigned-ui</code> baseline against all four standalone exploration prototypes.</p>
+        </div>
+      </div>
+
+      <div class="card-panel table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Direction</th>
+              <th>Visual DNA &amp; Stack</th>
+              <th>Typography &amp; Geometry</th>
+              <th>Calendar Grid &amp; Card Density</th>
+              <th>Planner AI Chatbox Paradigm</th>
+              <th>Light / Dark Polarity</th>
+              <th>Ideal User Preference</th>
+              <th>Quick Launch</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Baseline</strong><br><span class="res-sub-links"><code>redesigned-ui</code> @ <code>62bf8e4</code></span></td>
+              <td>Vanilla HTML/CSS/ESM PWA (<code>styles.css</code>, <code>app.js</code>)</td>
+              <td><code>Inter</code>, <code>9–20px</code> radii, spring curves</td>
+              <td><code>56px/hr</code>, 6 pastel/jewel tints, 3.5px left bar</td>
+              <td>Sticky <code>375px</code> panel, starter chips, inline <code>.chat-event-card</code></td>
+              <td>Organic Calm Studio ↔ Forest Obsidian</td>
+              <td>Calm, organic, zero-dependency baseline</td>
+              <td><span class="pill pill--low">Unmodified Root</span></td>
+            </tr>
+            <tr>
+              <td><strong>A: Cal.com / Linear Precision</strong></td>
+              <td>coss ui + Radix Themes + Vercel AI Elements + big-calendar</td>
+              <td><code>Inter</code> + <code>JetBrains Mono</code> (<code>tabular-nums</code>), <code>4–8px</code></td>
+              <td>High-density 1px hairlines, dot + left bar, compact headers</td>
+              <td>Agentic Command Terminal: <code>ChainOfThought</code> + <code>Tool</code> diff card (<code>⌘K</code>)</td>
+              <td>Crisp White (<code>#fafafa</code>) ↔ Linear Obsidian (<code>#0b0d10</code>)</td>
+              <td>Power users wanting speed &amp; dense precision</td>
+              <td><a class="matrix-link" href="./prototypes/cal-linear-precision/index.html">Open A ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>B: Cupertino Glass &amp; Bento</strong></td>
+              <td>HeroUI + KokonutUI + Animate UI + Tremor + CopilotKit</td>
+              <td><code>Plus Jakarta Sans</code>, <code>16–22px</code> squircles, <code>blur(12px)</code></td>
+              <td>Soft frosted cards + Tremor Bento KPI focus-hour strip</td>
+              <td>Conversational Copilot Sheet with HITL Confirm/Adjust/Dismiss</td>
+              <td>Apple Sky Glass ↔ Deep Frosted Indigo</td>
+              <td>Visual warmth, tactile depth &amp; KPI clarity</td>
+              <td><a class="matrix-link" href="./prototypes/cupertino-glass-bento/index.html">Open B ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>C: Swiss Editorial Paper</strong></td>
+              <td>Park UI (Ark UI) + Catalyst + assistant-ui + React DayPicker</td>
+              <td><code>Instrument Serif</code> + <code>Plus Jakarta Sans</code>, sharp <code>4px</code></td>
+              <td>Archival hairline rules, earthy muted bars, generous spacing</td>
+              <td>Calm Editorial Assistant: flat divider-separated turns (no bubbles)</td>
+              <td>Warm Paper (<code>#faf8f5</code>) ↔ Warm Charcoal (<code>#161514</code>)</td>
+              <td>Distraction-free, bookish academic planning</td>
+              <td><a class="matrix-link" href="./prototypes/swiss-editorial-paper/index.html">Open C ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>D: Expressive Themeable Studio</strong></td>
+              <td>daisyUI v5 + Tailwind v4 CDN + Cult UI + Schedule-X</td>
+              <td><code>Inter</code>, semantic <code>10–14px</code> radii, pill badges</td>
+              <td>Semantic <code>card</code> + tightened grid slots + category badges</td>
+              <td>Friendly Coach Messenger: <code>chat-start</code>/<code>chat-end</code> bubbles + chips</td>
+              <td>Semantic <code>data-theme</code> (<code>nord</code> ↔ <code>night</code>)</td>
+              <td>Instant multi-theme flexibility &amp; fast zero-build CDN</td>
+              <td><a class="matrix-link" href="./prototypes/daisyui-themeable-studio/index.html">Open D ↗</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Interactive 28-Resource Library Explorer -->
+    <section id="libraries" class="section" aria-labelledby="librariesHeading">
+      <div class="section-head">
+        <div>
+          <p class="section-eyebrow">CURATED RESOURCE DIRECTORY · BEYOND SHADCN/UI</p>
+          <h2 class="section-title" id="librariesHeading">Interactive 28-Resource Library Explorer</h2>
+          <p class="section-sub">Filter all 28 curated libraries, registries, AI-chat kits, and calendar engines synced 1:1 with <code>ui-library-comparison.md</code>.</p>
+        </div>
+      </div>
+
+      <div class="card-panel">
+        <div class="explorer-toolbar">
+          <div class="filter-row">
+            <div class="cat-pills" role="group" aria-label="Filter by library category">
+              <button type="button" class="cat-pill active" data-category="all" aria-pressed="true">All <span class="cat-count">28</span></button>
+              <button type="button" class="cat-pill" data-category="shadcn" aria-pressed="false">Shadcn Registries <span class="cat-count">7</span></button>
+              <button type="button" class="cat-pill" data-category="ai-chat" aria-pressed="false">AI-Chat Kits <span class="cat-count">5</span></button>
+              <button type="button" class="cat-pill" data-category="design-system" aria-pressed="false">Design Systems <span class="cat-count">10</span></button>
+              <button type="button" class="cat-pill" data-category="calendar" aria-pressed="false">Calendar Kits <span class="cat-count">6</span></button>
+            </div>
+            <span id="libraryResultCount" class="result-count" aria-live="polite">Showing 28 of 28 resources</span>
+          </div>
+
+          <div class="search-controls">
+            <div class="search-wrap">
+              <input type="search" id="librarySearchInput" class="search-input" placeholder="Search 28 libraries, stacks, licenses…" aria-label="Search curated UI libraries" />
+              <button type="button" id="clearSearchBtn" class="clear-search-btn" aria-label="Clear search" hidden>×</button>
+            </div>
+            <button type="button" id="cdnOnlyToggle" class="cdn-toggle-btn" aria-pressed="false">Direct CDN Only (4)</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table id="libraryTable">
+            <thead>
+              <tr>
+                <th>Resource &amp; Stack</th>
+                <th>Category</th>
+                <th>Visual Language &amp; Strengths</th>
+                <th>Calendar Fit</th>
+                <th>AI Chat Fit</th>
+                <th>License &amp; Caveats</th>
+                <th>CDN Viability</th>
+              </tr>
+            </thead>
+            <tbody id="libraryTableBody"></tbody>
+          </table>
+        </div>
+
+        <div id="libraryEmptyState" class="empty-state" hidden>
+          <p>No libraries match the current category, search query, or CDN filter.</p>
+          <button type="button" id="resetFiltersBtn" class="btn-secondary">Reset all filters</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container gallery-footer">
+    <span>Smart Week Planner · UI Exploration Hub (<code>redesigned-ui</code> @ <code>62bf8e4</code> unmodified)</span>
+    <span>28 Verified Resources · 4 Standalone Prototypes · <a href="./ui-library-comparison.md">Read Full Markdown Report ↗</a></span>
+  </footer>
+
+  <script>
+    (function () {
+      var CURATED_LIBRARIES = [
+        /* Category 1: Shadcn-Compatible Registries & Micro-Interaction Kits (7) */
+        {
+          name: "coss ui (Origin UI)",
+          site: "https://coss.com/ui",
+          repo: "https://github.com/cosscom/ui",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "Base UI + Tailwind CSS v4",
+          visual: "Cal.com minimalist SaaS; crisp opaque 1px borders + bottom hairline shadows, high-contrast dark mode.",
+          calRating: "High",
+          calNote: "Crisp time-grid headers, segmented Week|Day|Agenda, date/time inputs.",
+          aiRating: "Medium",
+          aiNote: "Clean input & dialog shells; pair with AI kit for threads.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype A"
+        },
+        {
+          name: "Magic UI",
+          site: "https://magicui.design",
+          repo: "https://github.com/magicuidesign/magicui",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "React + TS + Tailwind + Motion",
+          visual: "Linear/Vercel marketing sheen; NumberTicker, ShimmerButton, BentoGrid.",
+          calRating: "Low",
+          calNote: "Heavy beams/glows hurt dense 15m slot text legibility.",
+          aiRating: "Medium",
+          aiNote: "ShimmerButton for primary Apply AI Plan CTA & KPI NumberTicker.",
+          license: "MIT (Core) / Paid Pro",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype D"
+        },
+        {
+          name: "Aceternity UI",
+          site: "https://ui.aceternity.com",
+          repo: "",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "React + Next.js + Tailwind + Motion",
+          visual: "Dark-first dramatic spotlights, 3D tilt, glowing borders, FloatingDock.",
+          calRating: "Low",
+          calNote: "3D tilt and spotlights fight dense overlapping schedule blocks.",
+          aiRating: "Low",
+          aiNote: "Inspires dark-mode command dock; avoid on utilitarian chat turns.",
+          license: "Free + Commercial Pro ⚠️",
+          licenseWarn: true,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: ""
+        },
+        {
+          name: "KokonutUI",
+          site: "https://kokonutui.com",
+          repo: "https://github.com/kokonut-labs/kokonutui",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "React + Tailwind + Motion (shadcn CLI & MCP)",
+          visual: "Soft modern SaaS, monochrome/pastel polish, tactile springs.",
+          calRating: "Medium",
+          calNote: "Clean bento/profile cards suited for Agenda and KPI summaries.",
+          aiRating: "Excellent",
+          aiNote: "AI Input composer, Action Search Bar (⌘K), and prompt chips.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype B"
+        },
+        {
+          name: "Cult UI",
+          site: "https://cult-ui.com",
+          repo: "https://github.com/nolly-studio/cult-ui",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "React + Tailwind + Motion",
+          visual: "Indie design-engineer tactile depth, soft card textures, Expandable Dock.",
+          calRating: "Medium",
+          calNote: "Tactile texture cards and floating mobile view switcher dock.",
+          aiRating: "High",
+          aiNote: "AI SDK agent prompt patterns and compact action pills.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype D"
+        },
+        {
+          name: "Animate UI",
+          site: "https://animate-ui.com",
+          repo: "https://github.com/imskyleen/animate-ui",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "React + Tailwind + Motion",
+          visual: "Fluid spring transitions, sliding Tabs indicator, animated sun/moon icons.",
+          calRating: "Medium",
+          calNote: "Spring-animated Week|Day|Agenda Tabs indicator; keep card motion subtle.",
+          aiRating: "Medium",
+          aiNote: "Smooth accordion and disclosure transitions for AI cards.",
+          license: "MIT + Commons Clause ⚠️",
+          licenseWarn: true,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype B"
+        },
+        {
+          name: "Shadcnblocks",
+          site: "https://shadcnblocks.com",
+          repo: "",
+          category: "shadcn",
+          categoryLabel: "Shadcn Registry",
+          stack: "React + Tailwind + shadcn/ui",
+          visual: "Standard clean shadcn/ui SaaS blocks at full-page shell scale.",
+          calRating: "Medium",
+          calNote: "Dashboard shells, sidebar skeletons, and timeline/agenda blocks.",
+          aiRating: "Low",
+          aiNote: "General SaaS page blocks rather than agentic chat primitives.",
+          license: "Free + Commercial Pro ⚠️",
+          licenseWarn: true,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: ""
+        },
+
+        /* Category 2: AI-Chat & Agentic UI Kits (5) */
+        {
+          name: "assistant-ui",
+          site: "https://www.assistant-ui.com",
+          repo: "https://github.com/assistant-ui/assistant-ui",
+          category: "ai-chat",
+          categoryLabel: "AI-Chat Kit",
+          stack: "React + TS + Tailwind + Radix/Base UI",
+          visual: "Crisp ChatGPT/Claude-grade neutral typography, flat divider-friendly turns.",
+          calRating: "N/A",
+          calNote: "Chat-only primitive layer; pairs cleanly beside any calendar grid.",
+          aiRating: "Excellent",
+          aiNote: "Composable Thread, Composer, ActionBar, tool-call cards, auto-scroll.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: "Used in Archetype C"
+        },
+        {
+          name: "Vercel AI Elements",
+          site: "https://ai-sdk.dev/elements",
+          repo: "https://github.com/vercel/ai-elements",
+          category: "ai-chat",
+          categoryLabel: "AI-Chat Kit",
+          stack: "React + shadcn/ui + Tailwind + AI SDK",
+          visual: "Geist-inspired minimal monochrome, high signal-to-noise ratio.",
+          calRating: "N/A",
+          calNote: "AI-UI specialist rendering inline schedule diff & plan cards.",
+          aiRating: "Excellent",
+          aiNote: "ChainOfThought trace, Tool execution diff cards, PromptInput.",
+          license: "Apache 2.0",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype A"
+        },
+        {
+          name: "Prompt Kit",
+          site: "https://www.prompt-kit.com",
+          repo: "https://github.com/ibelick/prompt-kit",
+          category: "ai-chat",
+          categoryLabel: "AI-Chat Kit",
+          stack: "React + Tailwind + shadcn/ui",
+          visual: "Clean, airy Tailwind LLM blocks with subtle hairline surfaces.",
+          calRating: "N/A",
+          calNote: "AI-UI specialist; pairs cleanly with any schedule grid.",
+          aiRating: "Excellent",
+          aiNote: "Modular PromptInput quick pills, ChatContainer scroll, ChainOfThought.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: ""
+        },
+        {
+          name: "CopilotKit",
+          site: "https://www.copilotkit.ai",
+          repo: "https://github.com/CopilotKit/CopilotKit",
+          category: "ai-chat",
+          categoryLabel: "AI-Chat Kit",
+          stack: "React + TS + AG-UI protocol",
+          visual: "Structured sidebar/popup copilot with explicit approval cards.",
+          calRating: "Medium",
+          calNote: "Shared frontend/calendar state sync pattern across grid and drawer.",
+          aiRating: "Excellent",
+          aiNote: "CopilotSidebar + human-in-the-loop Confirm/Adjust/Reject cards.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: "Used in Archetype B"
+        },
+        {
+          name: "NLUX",
+          site: "https://docs.nlkit.com/nlux",
+          repo: "https://github.com/nlkitai/nlux",
+          category: "ai-chat",
+          categoryLabel: "AI-Chat Kit",
+          stack: "React / Next.js / Vanilla TS & JS",
+          visual: "Self-contained drop-in chat widget with persona avatars.",
+          calRating: "N/A",
+          calNote: "Drop-in chat widget only.",
+          aiRating: "High",
+          aiNote: "AiChat component, streaming Markdown, built-in vanilla JS mode.",
+          license: "Modified MPL-2.0 ⚠️",
+          licenseWarn: true,
+          cdnMode: "React ESM / Vanilla",
+          directCdn: false,
+          prototypeRef: ""
+        },
+
+        /* Category 3: Independent React / Web Design Systems & Headless Primitives (10) */
+        {
+          name: "HeroUI (NextUI)",
+          site: "https://www.heroui.com",
+          repo: "https://github.com/heroui-inc/heroui",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "React Aria Components + Tailwind CSS v4",
+          visual: "Apple-adjacent glassmorphism, squircle 16–22px radii, electric azure #006FEE.",
+          calRating: "High",
+          calNote: "Frosted sticky topbars, tactile squircle event cards, pill tabs.",
+          aiRating: "High",
+          aiNote: "Translucent drawer/sheet and modern rounded composer cards.",
+          license: "Apache 2.0 (Pro paid)",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: "Used in Archetype B"
+        },
+        {
+          name: "Park UI",
+          site: "https://park-ui.com",
+          repo: "https://github.com/chakra-ui/park-ui",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "Ark UI (Zag.js) + Tailwind / Panda CSS",
+          visual: "Editorial neutral precision, calm contrast, hairline borders, Swiss discipline.",
+          calRating: "High",
+          calNote: "SegmentGroup, DatePicker, Popover, Drawer, Tabs across frameworks.",
+          aiRating: "High",
+          aiNote: "Clean flat surfaces for divider-separated editorial assistant turns.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype C"
+        },
+        {
+          name: "Ark UI",
+          site: "https://ark-ui.com",
+          repo: "https://github.com/chakra-ui/ark",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "Headless Zag.js (React/Vue/Solid/Svelte)",
+          visual: "Unstyled state-machine primitives (underlies Park UI).",
+          calRating: "Medium",
+          calNote: "DatePicker, SegmentGroup, Splitter (resizable calendar/chat divider!).",
+          aiRating: "Medium",
+          aiNote: "Headless Dialog/Popover for inline schedule edit previews.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Multi-FW",
+          directCdn: false,
+          prototypeRef: "Used in Archetype C"
+        },
+        {
+          name: "Radix Themes",
+          site: "https://www.radix-ui.com/themes",
+          repo: "https://github.com/radix-ui/themes",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "React + Pre-styled CSS Variables CDN",
+          visual: "Linear/WorkOS-grade SaaS density; 12-step --gray/--accent .light/.dark scales.",
+          calRating: "High",
+          calNote: "SegmentedControl, Badge, Card, ScrollArea, Popover with 1px borders.",
+          aiRating: "High",
+          aiNote: "Dense WorkOS/Linear inspector & structured tool cards.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Direct CDN",
+          directCdn: true,
+          prototypeRef: "Used in Archetype A"
+        },
+        {
+          name: "Base UI",
+          site: "https://base-ui.com",
+          repo: "https://github.com/mui/base-ui",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "Unstyled headless React (MUI + Radix authors)",
+          visual: "Unstyled accessible foundation (powers coss ui).",
+          calRating: "Medium",
+          calNote: "Accessible Popover, Dialog, Tabs, Select, Tooltip without CSS bloat.",
+          aiRating: "Medium",
+          aiNote: "Headless composer and inline action primitives.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: ""
+        },
+        {
+          name: "Mantine",
+          site: "https://mantine.dev",
+          repo: "https://github.com/mantinedev/mantine",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "React + CSS Modules + CSS variables",
+          visual: "Clean utilitarian product UI, crisp blue/neutral defaults.",
+          calRating: "High",
+          calNote: "@mantine/dates, Spotlight (⌘K), SegmentedControl, Timeline (Agenda).",
+          aiRating: "High",
+          aiNote: "Drawer, Paper, and accessible form inputs for inline draft cards.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: ""
+        },
+        {
+          name: "React Aria Components",
+          site: "https://react-spectrum.adobe.com/react-aria",
+          repo: "https://github.com/adobe/react-spectrum",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "Unstyled Adobe WAI-ARIA + i18n React primitives",
+          visual: "Unstyled accessible primitives (powers HeroUI).",
+          calRating: "High",
+          calNote: "Keyboard-navigable Calendar, RangeCalendar, DatePicker, GridList.",
+          aiRating: "Medium",
+          aiNote: "Accessible ListBox and modal dialogs for event confirmation.",
+          license: "Apache 2.0",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: ""
+        },
+        {
+          name: "daisyUI",
+          site: "https://daisyui.com",
+          repo: "https://github.com/saadeghi/daisyui",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "Semantic Tailwind CSS v4 plugin (daisyui@5 CDN)",
+          visual: "Friendly semantic data-theme presets (nord, emerald, cupcake, night, dim).",
+          calRating: "High",
+          calNote: "Semantic card, badge, tabs-box, join nav; tighten grid borders via TW.",
+          aiRating: "Excellent",
+          aiNote: "Native chat-start / chat-end + chat-bubble primitives out of the box.",
+          license: "MIT (Core)",
+          licenseWarn: false,
+          cdnMode: "Direct CDN",
+          directCdn: true,
+          prototypeRef: "Used in Archetype D"
+        },
+        {
+          name: "Catalyst (Tailwind Plus)",
+          site: "https://tailwindcss.com/plus",
+          repo: "",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "React + Headless UI + Tailwind CSS",
+          visual: "Refined editorial SaaS typography, generous whitespace, hairline rings.",
+          calRating: "High",
+          calNote: "Reference blueprint for stacked/sidebar shells and Agenda description lists.",
+          aiRating: "Medium",
+          aiNote: "Clean typography and divider-based inspector list inspiration.",
+          license: "Proprietary Commercial ⚠️",
+          licenseWarn: true,
+          cdnMode: "Design Reference Only",
+          directCdn: false,
+          prototypeRef: "Ref in Archetype C"
+        },
+        {
+          name: "Tremor / Tremor Raw",
+          site: "https://tremor.so",
+          repo: "https://github.com/tremorlabs/tremor",
+          category: "design-system",
+          categoryLabel: "Design System",
+          stack: "React + Tailwind + Radix UI + Recharts",
+          visual: "Crisp BI/analytics density, tabular-nums, subtle 1px borders.",
+          calRating: "Low",
+          calNote: "KPI summary strip (focus hours, tracker bars) rather than time slots.",
+          aiRating: "Low",
+          aiNote: "Metric & telemetry cards only.",
+          license: "Apache 2.0",
+          licenseWarn: false,
+          cdnMode: "Bundler / Copy-Paste",
+          directCdn: false,
+          prototypeRef: "Used in Archetype B"
+        },
+
+        /* Category 4: Calendar / Scheduling UI References & Date Kits (6) */
+        {
+          name: "Schedule-X",
+          site: "https://schedule-x.dev",
+          repo: "https://github.com/schedule-x/schedule-x",
+          category: "calendar",
+          categoryLabel: "Calendar Kit",
+          stack: "JS/TS + Preact core (UMD CDN + @schedule-x/theme-shadcn)",
+          visual: "Material 3 (--sx-color-*) or official Shadcn theme preset.",
+          calRating: "Excellent",
+          calNote: "Native Week, Day, Month, Agenda views, dark mode, drag-and-drop.",
+          aiRating: "N/A",
+          aiNote: "Calendar engine only; pair with custom AI panel.",
+          license: "MIT (Core & Themes)",
+          licenseWarn: false,
+          cdnMode: "Direct CDN",
+          directCdn: true,
+          prototypeRef: "Ref in Archetypes C & D"
+        },
+        {
+          name: "FullCalendar",
+          site: "https://fullcalendar.io",
+          repo: "https://github.com/fullcalendar/fullcalendar",
+          category: "calendar",
+          categoryLabel: "Calendar Kit",
+          stack: "JS/TS (React/Vue/Vanilla + v6 Global CDN)",
+          visual: "Classic utilitarian grid; themeable via --fc-* CSS custom properties.",
+          calRating: "Excellent",
+          calNote: "timeGridWeek, timeGridDay, listWeek (Agenda), 15m snap & resize.",
+          aiRating: "N/A",
+          aiNote: "Calendar engine only.",
+          license: "MIT Core / AGPLv3 Pro ⚠️",
+          licenseWarn: true,
+          cdnMode: "Direct CDN",
+          directCdn: true,
+          prototypeRef: ""
+        },
+        {
+          name: "DayPilot",
+          site: "https://www.daypilot.org",
+          repo: "",
+          category: "calendar",
+          categoryLabel: "Calendar Kit",
+          stack: "JS/TS / React / Angular / Vue (daypilot-lite-react)",
+          visual: "Classic desktop enterprise scheduler with high-density slot rows.",
+          calRating: "High",
+          calNote: "Lite Day/Week/Month time grid with drag/resize and duration bars.",
+          aiRating: "N/A",
+          aiNote: "Calendar engine only.",
+          license: "Apache 2.0 Lite / Pro ⚠️",
+          licenseWarn: true,
+          cdnMode: "Bundler / Vanilla",
+          directCdn: false,
+          prototypeRef: ""
+        },
+        {
+          name: "lramos33/big-calendar & ilamy-calendar",
+          site: "https://ilamy.dev",
+          repo: "https://github.com/lramos33/big-calendar",
+          category: "calendar",
+          categoryLabel: "Calendar Kit",
+          stack: "Next.js / React + TS + Tailwind + shadcn/ui",
+          visual: "Modern Tailwind/shadcn time-grid with clean working-hours shading.",
+          calRating: "Excellent",
+          calNote: "Benchmark Week|Day|Month|Year|Agenda switcher, category filters, RFC 5545.",
+          aiRating: "N/A",
+          aiNote: "Calendar engine & layout reference.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Reference",
+          directCdn: false,
+          prototypeRef: "Used in Archetype A"
+        },
+        {
+          name: "React DayPicker",
+          site: "https://daypicker.dev",
+          repo: "https://github.com/gpbl/react-day-picker",
+          category: "calendar",
+          categoryLabel: "Calendar Kit",
+          stack: "React + TypeScript (date-fns)",
+          visual: "Minimalist accessible mini-month calendar widget (used by shadcn/ui).",
+          calRating: "Medium",
+          calNote: "Mini-month sidebar jump picker, date-range selection, week numbers.",
+          aiRating: "Medium",
+          aiNote: "Inline date selector inside AI schedule draft cards.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "React ESM / Bundler",
+          directCdn: false,
+          prototypeRef: "Ref in Archetype C"
+        },
+        {
+          name: "React Big Calendar & TOAST UI Calendar",
+          site: "https://ui.toast.com/tui-calendar",
+          repo: "https://github.com/jquense/react-big-calendar",
+          category: "calendar",
+          categoryLabel: "Calendar Kit",
+          stack: "React (big-calendar) / Framework-agnostic JS (tui.calendar)",
+          visual: "Classic Outlook / Google Calendar-inspired multi-view time grid.",
+          calRating: "Excellent",
+          calNote: "Time-slot DnD, overlap clustering, custom event renderers, Week/Day/Month.",
+          aiRating: "N/A",
+          aiNote: "Calendar engine only.",
+          license: "MIT",
+          licenseWarn: false,
+          cdnMode: "Bundler / Vanilla",
+          directCdn: false,
+          prototypeRef: ""
+        }
+      ];
+
+      var state = {
+        category: "all",
+        query: "",
+        cdnOnly: false
+      };
+
+      var htmlEl = document.documentElement;
+      var themeBtn = document.getElementById("themeToggleBtn");
+      var themeColorMeta = document.getElementById("themeColorMeta");
+      var guideBtn = document.getElementById("baselineGuideBtn");
+      var rubricEl = document.getElementById("evaluationRubric");
+      var catPills = Array.prototype.slice.call(document.querySelectorAll(".cat-pill"));
+      var searchInput = document.getElementById("librarySearchInput");
+      var clearSearchBtn = document.getElementById("clearSearchBtn");
+      var cdnToggleBtn = document.getElementById("cdnOnlyToggle");
+      var resultCountEl = document.getElementById("libraryResultCount");
+      var tableBody = document.getElementById("libraryTableBody");
+      var emptyStateEl = document.getElementById("libraryEmptyState");
+      var resetFiltersBtn = document.getElementById("resetFiltersBtn");
+
+      function applyTheme(theme) {
+        var isDark = theme === "dark";
+        htmlEl.setAttribute("data-theme", theme);
+        htmlEl.classList.toggle("dark", isDark);
+        if (document.body) {
+          document.body.classList.toggle("dark", isDark);
+        }
+        themeBtn.textContent = isDark ? "☀ Light" : "☾ Dark";
+        themeBtn.setAttribute("aria-pressed", String(isDark));
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute("content", isDark ? "#0b0e12" : "#f6f7f9");
+        }
+        try {
+          localStorage.setItem("swp-gallery-theme", theme);
+        } catch (e) {}
+      }
+
+      applyTheme(htmlEl.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+      themeBtn.addEventListener("click", function () {
+        var next = htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+
+      guideBtn.addEventListener("click", function () {
+        var isHidden = rubricEl.hasAttribute("hidden");
+        if (isHidden) {
+          rubricEl.removeAttribute("hidden");
+          guideBtn.setAttribute("aria-expanded", "true");
+        } else {
+          rubricEl.setAttribute("hidden", "");
+          guideBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      function ratingClass(rating) {
+        var r = rating.toLowerCase();
+        if (r === "excellent") return "pill--excellent";
+        if (r === "high") return "pill--high";
+        if (r === "medium") return "pill--medium";
+        return "pill--low";
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderTable() {
+        var q = state.query.trim().toLowerCase();
+        var filtered = CURATED_LIBRARIES.filter(function (item) {
+          if (state.category !== "all" && item.category !== state.category) return false;
+          if (state.cdnOnly && !item.directCdn) return false;
+          if (q) {
+            var haystack = [
+              item.name,
+              item.categoryLabel,
+              item.stack,
+              item.visual,
+              item.calNote,
+              item.aiNote,
+              item.license,
+              item.cdnMode,
+              item.prototypeRef
+            ].join(" ").toLowerCase();
+            if (haystack.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+
+        resultCountEl.textContent = "Showing " + filtered.length + " of " + CURATED_LIBRARIES.length + " resources";
+        clearSearchBtn.hidden = state.query.length === 0;
+
+        if (filtered.length === 0) {
+          tableBody.innerHTML = "";
+          emptyStateEl.hidden = false;
+          return;
+        }
+
+        emptyStateEl.hidden = true;
+        tableBody.innerHTML = filtered.map(function (item) {
+          var repoLink = item.repo
+            ? '<a href="' + escapeHtml(item.repo) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>'
+            : '<span>Commercial / CLI</span>';
+          var protoBadge = item.prototypeRef
+            ? '<span class="pill pill--proto">' + escapeHtml(item.prototypeRef) + '</span>'
+            : '';
+          var licenseBadgeClass = item.licenseWarn ? "pill--warn" : "pill--low";
+          var cdnBadgeClass = item.directCdn ? "pill--excellent" : "pill--low";
+
+          return (
+            '<tr>' +
+              '<td data-label="Resource &amp; Stack">' +
+                '<a class="res-name-link" href="' + escapeHtml(item.site) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.name) + '</a>' +
+                '<div class="res-sub-links"><span>' + escapeHtml(item.stack) + '</span> · ' + repoLink + '</div>' +
+                protoBadge +
+              '</td>' +
+              '<td data-label="Category"><span class="pill pill--low">' + escapeHtml(item.categoryLabel) + '</span></td>' +
+              '<td data-label="Visual Language &amp; Strengths">' + escapeHtml(item.visual) + '</td>' +
+              '<td data-label="Calendar Fit"><span class="pill ' + ratingClass(item.calRating) + '">' + escapeHtml(item.calRating) + '</span><span class="fit-note">' + escapeHtml(item.calNote) + '</span></td>' +
+              '<td data-label="AI Chat Fit"><span class="pill ' + ratingClass(item.aiRating) + '">' + escapeHtml(item.aiRating) + '</span><span class="fit-note">' + escapeHtml(item.aiNote) + '</span></td>' +
+              '<td data-label="License &amp; Caveats"><span class="pill ' + licenseBadgeClass + '">' + escapeHtml(item.license) + '</span></td>' +
+              '<td data-label="CDN Viability"><span class="pill ' + cdnBadgeClass + '">' + escapeHtml(item.cdnMode) + '</span></td>' +
+            '</tr>'
+          );
+        }).join("");
+      }
+
+      catPills.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.category = btn.getAttribute("data-category");
+          catPills.forEach(function (p) {
+            var active = p === btn;
+            p.classList.toggle("active", active);
+            p.setAttribute("aria-pressed", String(active));
+          });
+          renderTable();
+        });
+      });
+
+      searchInput.addEventListener("input", function () {
+        state.query = searchInput.value;
+        renderTable();
+      });
+
+      clearSearchBtn.addEventListener("click", function () {
+        state.query = "";
+        searchInput.value = "";
+        renderTable();
+        searchInput.focus();
+      });
+
+      cdnToggleBtn.addEventListener("click", function () {
+        state.cdnOnly = !state.cdnOnly;
+        cdnToggleBtn.setAttribute("aria-pressed", String(state.cdnOnly));
+        renderTable();
+      });
+
+      resetFiltersBtn.addEventListener("click", function () {
+        state.category = "all";
+        state.query = "";
+        state.cdnOnly = false;
+        searchInput.value = "";
+        cdnToggleBtn.setAttribute("aria-pressed", "false");
+        catPills.forEach(function (p) {
+          var isAll = p.getAttribute("data-category") === "all";
+          p.classList.toggle("active", isAll);
+          p.setAttribute("aria-pressed", String(isAll));
+        });
+        renderTable();
+      });
+
+      renderTable();
+    })();
+  </script>
+</body>
+</html>

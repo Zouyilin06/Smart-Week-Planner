@@ -1,0 +1,2187 @@
+<!doctype html>
+<html lang="en" class="light" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fafafa" id="themeColorMeta" />
+  <title>Smart Week Planner — Cal.com / Linear Precision Studio</title>
+
+  <!-- Inline SVG data-URI favicon (zero /favicon.ico 404) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%235e6ad2'/%3E%3Cpath d='M7 8h10M7 12h6M7 16h8' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+
+  <!-- Radix Themes v3.3.0 Pure Design Tokens -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@radix-ui/themes@3.3.0/tokens.css" />
+
+  <!-- Tailwind CSS v4 Browser Runtime -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where(.dark, .dark *, .dark-theme, .dark-theme *));
+    @theme {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+
+  <style>
+    :root, .light, .light-theme {
+      color-scheme: light;
+      --cal-bg: #fafafa;
+      --cal-surface: #ffffff;
+      --cal-surface-2: #f4f4f5;
+      --cal-surface-3: #e4e4e7;
+      --cal-ink: #09090b;
+      --cal-ink-2: #3f3f46;
+      --cal-muted: #71717a;
+      --cal-border: #e4e4e7;
+      --cal-border-subtle: #f0f0f3;
+      --cal-accent: #4f46e5;
+      --cal-accent-hover: #4338ca;
+      --cal-accent-soft: rgba(79, 70, 229, 0.08);
+      --cal-now: #ef4444;
+      --cal-shadow-hairline: 0 1px 0 0 rgba(9, 9, 11, 0.04), 0 1px 2px 0 rgba(9, 9, 11, 0.04);
+      --cal-shadow-modal: 0 16px 40px -12px rgba(9, 9, 11, 0.18), 0 0 0 1px #e4e4e7;
+
+      /* Semantic event tokens (Light) */
+      --ev-classes-bg: #f5f3ff;
+      --ev-classes-border: #ddd6fe;
+      --ev-classes-ink: #4c1d95;
+      --ev-classes-bar: #6d28d9;
+
+      --ev-study-bg: #ecfdf5;
+      --ev-study-border: #a7f3d0;
+      --ev-study-ink: #065f46;
+      --ev-study-bar: #059669;
+
+      --ev-work-bg: #fffbeb;
+      --ev-work-border: #fde68a;
+      --ev-work-ink: #92400e;
+      --ev-work-bar: #d97706;
+
+      --ev-exercise-bg: #f0f9ff;
+      --ev-exercise-border: #bae6fd;
+      --ev-exercise-ink: #075985;
+      --ev-exercise-bar: #0284c7;
+
+      --ev-appointments-bg: #fff1f2;
+      --ev-appointments-border: #fecdd3;
+      --ev-appointments-ink: #9f1239;
+      --ev-appointments-bar: #e11d48;
+
+      --ev-personal-bg: #f4f4f5;
+      --ev-personal-border: #d4d4d8;
+      --ev-personal-ink: #27272a;
+      --ev-personal-bar: #52525b;
+    }
+
+    .dark, .dark-theme {
+      color-scheme: dark;
+      --cal-bg: #0b0d10;
+      --cal-surface: #13161c;
+      --cal-surface-2: #191d25;
+      --cal-surface-3: #222631;
+      --cal-ink: #f4f5f7;
+      --cal-ink-2: #a1a8b8;
+      --cal-muted: #8b93a5;
+      --cal-border: #222631;
+      --cal-border-subtle: #1a1e27;
+      --cal-accent: #5e6ad2;
+      --cal-accent-hover: #6e7ae2;
+      --cal-accent-soft: rgba(94, 106, 210, 0.16);
+      --cal-now: #f87171;
+      --cal-shadow-hairline: 0 1px 0 0 rgba(255, 255, 255, 0.03), 0 1px 2px 0 rgba(0, 0, 0, 0.45);
+      --cal-shadow-modal: 0 20px 48px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px #222631;
+
+      /* Semantic event tokens (Dark Linear Obsidian) */
+      --ev-classes-bg: rgba(124, 58, 237, 0.16);
+      --ev-classes-border: rgba(139, 92, 246, 0.34);
+      --ev-classes-ink: #ddd6fe;
+      --ev-classes-bar: #8b5cf6;
+
+      --ev-study-bg: rgba(16, 185, 129, 0.15);
+      --ev-study-border: rgba(52, 211, 153, 0.32);
+      --ev-study-ink: #a7f3d0;
+      --ev-study-bar: #10b981;
+
+      --ev-work-bg: rgba(245, 158, 11, 0.15);
+      --ev-work-border: rgba(251, 191, 36, 0.32);
+      --ev-work-ink: #fde68a;
+      --ev-work-bar: #f59e0b;
+
+      --ev-exercise-bg: rgba(14, 165, 233, 0.15);
+      --ev-exercise-border: rgba(56, 189, 248, 0.32);
+      --ev-exercise-ink: #bae6fd;
+      --ev-exercise-bar: #38bdf8;
+
+      --ev-appointments-bg: rgba(244, 63, 94, 0.15);
+      --ev-appointments-border: rgba(251, 113, 133, 0.32);
+      --ev-appointments-ink: #fecdd3;
+      --ev-appointments-bar: #fb7185;
+
+      --ev-personal-bg: rgba(148, 163, 184, 0.14);
+      --ev-personal-border: rgba(148, 163, 184, 0.30);
+      --ev-personal-ink: #e2e8f0;
+      --ev-personal-bar: #94a3b8;
+    }
+
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--cal-bg);
+        color: var(--cal-ink);
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      button, input, select, textarea {
+        font-family: inherit;
+        color: inherit;
+      }
+
+      input, select, textarea {
+        background-color: var(--cal-surface);
+        color: var(--cal-ink);
+        color-scheme: inherit;
+      }
+
+      button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+        outline: 2px solid var(--cal-accent);
+        outline-offset: 1px;
+      }
+    }
+
+    .hidden { display: none !important; }
+
+    .mono-num {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cal-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      height: calc(100vh - 52px);
+      min-height: 540px;
+    }
+
+    @media (max-width: 1059px) {
+      .cal-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+        min-height: calc(100vh - 52px);
+      }
+    }
+
+    .cal-scroll-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .cal-scroll-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .cal-scroll-thin::-webkit-scrollbar-thumb {
+      background: var(--cal-border);
+      border-radius: 3px;
+    }
+
+    /* Event card crisp styling */
+    .cal-event-card {
+      position: absolute;
+      border-radius: 6px;
+      border: 1px solid var(--ev-border);
+      border-left: 3px solid var(--ev-bar);
+      background-color: var(--ev-bg);
+      color: var(--ev-ink);
+      box-shadow: var(--cal-shadow-hairline);
+      padding: 4px 7px;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+    .cal-event-card:hover {
+      filter: brightness(0.97);
+      z-index: 25 !important;
+    }
+    .dark .cal-event-card:hover {
+      filter: brightness(1.12);
+    }
+
+    .cal-event-ghost {
+      position: absolute;
+      border-radius: 6px;
+      border: 1.5px dashed var(--cal-accent);
+      background-color: var(--cal-accent-soft);
+      color: var(--cal-ink);
+      padding: 4px 7px;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    /* Mobile drawer state */
+    @media (max-width: 1059px) {
+      #aiPanel {
+        position: fixed;
+        top: 52px;
+        right: 0;
+        bottom: 0;
+        width: min(100vw, 400px);
+        z-index: 50;
+        transform: translateX(100%);
+        transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        box-shadow: -12px 0 32px rgba(0, 0, 0, 0.25);
+      }
+      #aiPanel.is-open {
+        transform: translateX(0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Topbar (52px, 1px border, crisp hairline) -->
+  <header class="h-[52px] shrink-0 border-b border-[var(--cal-border)] bg-[var(--cal-surface)] px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <!-- Left cluster -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <a href="../../index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-2)] text-xs font-medium text-[var(--cal-ink-2)] shrink-0 transition-colors" title="Back to UI Exploration Gallery">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+        <span>Gallery</span>
+      </a>
+
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-[22px] h-[22px] rounded-[6px] bg-[var(--cal-accent)] text-white inline-flex items-center justify-center shrink-0 shadow-[var(--cal-shadow-hairline)]" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="3" width="11" height="10.5" rx="1.5"/><path d="M2.5 6.5h11M5.5 1.8v2.2M10.5 1.8v2.2"/></svg>
+        </span>
+        <span class="font-semibold tracking-[-0.015em] text-[13px] sm:text-[14px] text-[var(--cal-ink)] truncate">Smart Week Planner</span>
+        <span class="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-[5px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] mono-num text-[10px] font-medium text-[var(--cal-muted)]">Cal · Linear Studio</span>
+      </div>
+    </div>
+
+    <!-- Center/Right cluster -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="todayBtn" type="button" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-2)] text-xs font-medium text-[var(--cal-ink)] shadow-[var(--cal-shadow-hairline)] cursor-pointer">
+        Today
+        <kbd class="mono-num text-[10px] text-[var(--cal-muted)] bg-[var(--cal-surface-2)] border border-[var(--cal-border)] rounded px-1">T</kbd>
+      </button>
+
+      <div class="hidden md:inline-flex items-center rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] shadow-[var(--cal-shadow-hairline)]">
+        <button id="prevWeekBtn" type="button" aria-label="Previous week" class="px-2 py-1 text-xs text-[var(--cal-ink-2)] hover:bg-[var(--cal-surface-2)] rounded-l-[5px] cursor-pointer">‹</button>
+        <span id="weekRangeLabel" class="px-2.5 py-1 text-xs font-medium text-[var(--cal-ink)] border-x border-[var(--cal-border)] mono-num whitespace-nowrap">Nov 30 – Dec 6</span>
+        <button id="nextWeekBtn" type="button" aria-label="Next week" class="px-2 py-1 text-xs text-[var(--cal-ink-2)] hover:bg-[var(--cal-surface-2)] rounded-r-[5px] cursor-pointer">›</button>
+      </div>
+
+      <!-- Segmented View Switcher -->
+      <div role="tablist" aria-label="Calendar view" class="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--cal-surface-2)] border border-[var(--cal-border)]">
+        <button role="tab" type="button" data-view="week" aria-selected="true" class="view-tab px-2.5 py-1 rounded-[5px] text-xs font-medium cursor-pointer transition-colors">Week</button>
+        <button role="tab" type="button" data-view="day" aria-selected="false" class="view-tab px-2.5 py-1 rounded-[5px] text-xs font-medium cursor-pointer transition-colors">Day</button>
+        <button role="tab" type="button" data-view="agenda" aria-selected="false" class="view-tab px-2.5 py-1 rounded-[5px] text-xs font-medium cursor-pointer transition-colors">Agenda</button>
+      </div>
+
+      <!-- Theme Toggle -->
+      <button id="themeToggleBtn" type="button" aria-label="Toggle light or dark theme" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-2)] text-xs font-medium text-[var(--cal-ink)] shadow-[var(--cal-shadow-hairline)] cursor-pointer">
+        <span id="themeToggleIcon" aria-hidden="true">☾</span>
+        <span id="themeToggleLabel" class="hidden sm:inline">Dark</span>
+      </button>
+
+      <!-- Mobile AI Toggle (< 1060px) -->
+      <button id="mobileAiToggleBtn" type="button" aria-expanded="false" aria-controls="aiPanel" class="inline-flex min-[1060px]:hidden items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[var(--cal-accent)] hover:bg-[var(--cal-accent-hover)] text-white text-xs font-medium shadow-[var(--cal-shadow-hairline)] cursor-pointer">
+        <span>✦</span>
+        <span>AI</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="cal-workspace flex-1 min-h-0">
+
+    <!-- Left Column: Calendar Canvas -->
+    <main class="flex flex-col min-w-0 min-h-0 border-r border-[var(--cal-border)] bg-[var(--cal-bg)]">
+
+      <!-- Sub-header: Category Filter Pills + Precision Metric Strip -->
+      <section aria-label="Filters and schedule telemetry" class="shrink-0 bg-[var(--cal-surface)] border-b border-[var(--cal-border)] px-3 sm:px-4 py-2 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Category Filter Pills -->
+          <div id="categoryFilterBar" role="group" aria-label="Filter by category" class="flex items-center gap-1.5 overflow-x-auto cal-scroll-thin pb-0.5 max-w-full"></div>
+
+          <!-- Precision Metric Strip -->
+          <div id="metricStrip" class="flex flex-wrap items-center gap-3 mono-num text-[11px] text-[var(--cal-ink-2)]">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="text-[var(--cal-muted)] uppercase tracking-wider text-[10px]">Scheduled</span>
+              <strong id="kpiScheduled" class="font-semibold text-[var(--cal-ink)]">10 events · 12.0h</strong>
+            </span>
+            <span class="h-3 w-px bg-[var(--cal-border)] hidden sm:inline-block" aria-hidden="true"></span>
+            <span class="hidden sm:inline-flex items-center gap-1.5">
+              <span class="text-[var(--cal-muted)] uppercase tracking-wider text-[10px]">Focus</span>
+              <strong id="kpiFocus" class="font-semibold text-[var(--cal-ink)]">3.0h deep work</strong>
+            </span>
+            <span class="h-3 w-px bg-[var(--cal-border)] hidden md:inline-block" aria-hidden="true"></span>
+            <button id="kpiNextBtn" type="button" class="hidden md:inline-flex items-center gap-1.5 hover:text-[var(--cal-accent)] cursor-pointer">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+              <span class="text-[var(--cal-muted)] uppercase tracking-wider text-[10px]">Next</span>
+              <strong id="kpiNext" class="font-medium text-[var(--cal-ink)] truncate max-w-[200px]">—</strong>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile compact week nav -->
+        <div class="flex md:hidden items-center justify-between gap-2 text-xs">
+          <div class="inline-flex items-center rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)]">
+            <button id="prevWeekMobileBtn" type="button" aria-label="Previous week" class="px-2 py-0.5 text-[var(--cal-ink-2)]">‹</button>
+            <span id="weekRangeMobileLabel" class="px-2 py-0.5 mono-num text-[11px] font-medium text-[var(--cal-ink)]">Nov 30 – Dec 6</span>
+            <button id="nextWeekMobileBtn" type="button" aria-label="Next week" class="px-2 py-0.5 text-[var(--cal-ink-2)]">›</button>
+          </div>
+          <button id="todayMobileBtn" type="button" class="px-2 py-0.5 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] mono-num text-[11px] font-medium">Today</button>
+        </div>
+
+        <!-- 7-Day Selector Strip (shown in Day view OR mobile) -->
+        <div id="dayStrip" class="hidden grid grid-cols-7 gap-1 pt-0.5" role="group" aria-label="Select day of week"></div>
+      </section>
+
+      <!-- Calendar View Container -->
+      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden cal-scroll-thin p-2 sm:p-3">
+        <!-- Week & Day Grid Container -->
+        <div id="gridViewWrapper" class="rounded-[8px] border border-[var(--cal-border)] bg-[var(--cal-surface)] shadow-[var(--cal-shadow-hairline)] overflow-x-auto cal-scroll-thin">
+          <div id="gridInner" class="min-w-[660px]">
+            <!-- Sticky Grid Header -->
+            <div id="gridHeader" class="grid border-b border-[var(--cal-border)] bg-[var(--cal-surface)] sticky top-0 z-20"></div>
+            <!-- Proportional Body -->
+            <div id="gridBody" class="grid relative"></div>
+          </div>
+        </div>
+
+        <!-- Agenda View Container -->
+        <div id="agendaViewWrapper" class="hidden space-y-2.5 max-w-4xl mx-auto pb-6"></div>
+      </div>
+    </main>
+
+    <!-- Mobile Backdrop for AI Drawer -->
+    <div id="aiBackdrop" class="hidden fixed inset-0 bg-black/45 z-40 min-[1060px]:hidden"></div>
+
+    <!-- Right Column: Agentic Command Terminal AI Side Panel -->
+    <aside id="aiPanel" aria-label="Planner AI Command Terminal" class="flex flex-col min-h-0 bg-[var(--cal-surface)] border-l border-[var(--cal-border)]">
+      <!-- Panel Header -->
+      <div class="shrink-0 px-3.5 py-2.5 border-b border-[var(--cal-border)] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-6 h-6 rounded-[6px] bg-[var(--cal-accent-soft)] border border-[var(--cal-accent)]/30 text-[var(--cal-accent)] inline-flex items-center justify-center text-xs font-semibold">✦</span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h2 class="text-[13px] font-semibold tracking-[-0.01em] text-[var(--cal-ink)]">Planner AI</h2>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] mono-num text-[10px] text-[var(--cal-ink-2)]">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>NL Engine</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="clearChatBtn" type="button" class="px-2 py-1 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-2)] text-[11px] font-medium text-[var(--cal-ink-2)] cursor-pointer">Clear</button>
+          <button id="closeAiDrawerBtn" type="button" aria-label="Close AI panel" class="inline-flex min-[1060px]:hidden items-center justify-center w-7 h-7 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] text-xs font-medium cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <!-- Chat Feed -->
+      <div id="chatMessages" aria-live="polite" class="flex-1 min-h-0 overflow-y-auto cal-scroll-thin p-3.5 space-y-3"></div>
+
+      <!-- Composer -->
+      <form id="chatForm" class="shrink-0 border-t border-[var(--cal-border)] bg-[var(--cal-surface)] p-3 space-y-2">
+        <div class="rounded-[8px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] p-2 focus-within:border-[var(--cal-accent)] transition-colors">
+          <textarea id="chatInput" rows="2" placeholder="Schedule, move, or batch-plan… (⌘K to focus)" class="w-full resize-none bg-transparent text-[13px] text-[var(--cal-ink)] placeholder:text-[var(--cal-muted)] focus:outline-none leading-snug"></textarea>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--cal-border)]/70 mt-1">
+            <span class="mono-num text-[10px] text-[var(--cal-muted)]">Enter to send · ⌘K focus</span>
+            <button id="chatSendBtn" type="submit" aria-label="Send message" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] bg-[var(--cal-accent)] hover:bg-[var(--cal-accent-hover)] text-white text-xs font-medium shadow-[var(--cal-shadow-hairline)] cursor-pointer transition-colors">
+              <span>Send</span>
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2L7 9M14 2l-4 12-3-5-5-3 12-4z"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Event Inspector Modal -->
+  <div id="inspectorOverlay" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3">
+    <div id="inspectorDialog" role="dialog" aria-modal="true" aria-labelledby="inspectorTitleHeading" class="w-full max-w-md rounded-[8px] border border-[var(--cal-border)] bg-[var(--cal-surface)] shadow-[var(--cal-shadow-modal)] overflow-hidden">
+      <div class="px-4 py-3 border-b border-[var(--cal-border)] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="mono-num text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--cal-surface-2)] border border-[var(--cal-border)] text-[var(--cal-muted)]">Inspector</span>
+          <h3 id="inspectorTitleHeading" class="text-sm font-semibold text-[var(--cal-ink)]">Event Details</h3>
+        </div>
+        <button id="inspectorCloseBtn" type="button" aria-label="Close inspector" class="w-7 h-7 rounded-[6px] border border-[var(--cal-border)] hover:bg-[var(--cal-surface-2)] text-xs cursor-pointer">✕</button>
+      </div>
+
+      <form id="inspectorForm" class="p-4 space-y-3 text-xs">
+        <div>
+          <label for="inspTitle" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Title</label>
+          <input id="inspTitle" type="text" required class="w-full px-2.5 py-1.5 rounded-[6px] border border-[var(--cal-border)] text-[13px] font-medium" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="inspDay" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Day</label>
+            <select id="inspDay" class="w-full px-2 py-1.5 rounded-[6px] border border-[var(--cal-border)]">
+              <option value="0">Monday</option>
+              <option value="1">Tuesday</option>
+              <option value="2">Wednesday</option>
+              <option value="3">Thursday</option>
+              <option value="4">Friday</option>
+              <option value="5">Saturday</option>
+              <option value="6">Sunday</option>
+            </select>
+          </div>
+          <div>
+            <label for="inspCategory" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Category</label>
+            <select id="inspCategory" class="w-full px-2 py-1.5 rounded-[6px] border border-[var(--cal-border)]">
+              <option value="classes">Classes</option>
+              <option value="study">Study</option>
+              <option value="work">Work</option>
+              <option value="exercise">Exercise</option>
+              <option value="appointments">Appointments</option>
+              <option value="personal">Personal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="inspStart" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Start</label>
+            <input id="inspStart" type="time" step="900" class="w-full px-2 py-1.5 rounded-[6px] border border-[var(--cal-border)] mono-num" />
+          </div>
+          <div>
+            <label for="inspDuration" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Duration</label>
+            <select id="inspDuration" class="w-full px-2 py-1.5 rounded-[6px] border border-[var(--cal-border)] mono-num">
+              <option value="15">15m</option>
+              <option value="30">30m</option>
+              <option value="45">45m</option>
+              <option value="60">60m (1h)</option>
+              <option value="75">75m (1.25h)</option>
+              <option value="90">90m (1.5h)</option>
+              <option value="120">120m (2h)</option>
+              <option value="150">150m (2.5h)</option>
+              <option value="180">180m (3h)</option>
+            </select>
+          </div>
+          <div>
+            <label for="inspRepeat" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Repeat</label>
+            <select id="inspRepeat" class="w-full px-2 py-1.5 rounded-[6px] border border-[var(--cal-border)]">
+              <option value="Once">Once</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Biweekly">Biweekly</option>
+              <option value="Weekdays">Weekdays</option>
+              <option value="Daily">Daily</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="inspLocation" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Location</label>
+          <input id="inspLocation" type="text" placeholder="Optional room or link" class="w-full px-2.5 py-1.5 rounded-[6px] border border-[var(--cal-border)]" />
+        </div>
+
+        <div>
+          <label for="inspNotes" class="block text-[11px] font-medium text-[var(--cal-ink-2)] mb-1">Notes</label>
+          <textarea id="inspNotes" rows="2" placeholder="Agenda or prep notes" class="w-full px-2.5 py-1.5 rounded-[6px] border border-[var(--cal-border)] resize-none"></textarea>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--cal-border)] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="inspDeleteBtn" type="button" class="px-2.5 py-1.5 rounded-[6px] border border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 font-medium cursor-pointer">Delete</button>
+            <button id="inspDuplicateBtn" type="button" class="px-2.5 py-1.5 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] hover:bg-[var(--cal-surface-3)] font-medium cursor-pointer">Duplicate</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="inspCancelBtn" type="button" class="px-2.5 py-1.5 rounded-[6px] border border-[var(--cal-border)] hover:bg-[var(--cal-surface-2)] font-medium cursor-pointer">Cancel</button>
+            <button id="inspSaveBtn" type="submit" class="px-3.5 py-1.5 rounded-[6px] bg-[var(--cal-accent)] hover:bg-[var(--cal-accent-hover)] text-white font-medium cursor-pointer">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Undo Toast -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[7px] border border-[var(--cal-border)] bg-[var(--cal-surface)] shadow-[var(--cal-shadow-modal)] flex items-center gap-3 text-xs font-medium">
+    <span id="toastMsg">Updated</span>
+    <button id="toastUndoBtn" type="button" class="hidden text-[var(--cal-accent)] hover:underline font-semibold cursor-pointer">Undo</button>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_EVENTS = 'swp-proto-a-events-v1';
+      const STORAGE_THEME = 'swp-proto-a-theme-v1';
+      const HOUR_HEIGHT = 56;
+
+      const DAYS = [
+        { index: 0, short: 'MON', pill: 'Mo', full: 'Monday' },
+        { index: 1, short: 'TUE', pill: 'Tu', full: 'Tuesday' },
+        { index: 2, short: 'WED', pill: 'We', full: 'Wednesday' },
+        { index: 3, short: 'THU', pill: 'Th', full: 'Thursday' },
+        { index: 4, short: 'FRI', pill: 'Fr', full: 'Friday' },
+        { index: 5, short: 'SAT', pill: 'Sa', full: 'Saturday' },
+        { index: 6, short: 'SUN', pill: 'Su', full: 'Sunday' }
+      ];
+
+      const CATEGORIES = [
+        { id: 'all', label: 'All', dot: '#5e6ad2' },
+        { id: 'classes', label: 'Classes', dot: '#6d28d9' },
+        { id: 'study', label: 'Study', dot: '#059669' },
+        { id: 'work', label: 'Work', dot: '#d97706' },
+        { id: 'exercise', label: 'Exercise', dot: '#0284c7' },
+        { id: 'appointments', label: 'Appointments', dot: '#e11d48' },
+        { id: 'personal', label: 'Personal', dot: '#52525b' }
+      ];
+
+      const STARTER_PROMPTS = [
+        'Add Dentist appointment on Thursday at 3pm for 45m',
+        'Schedule Deep Work Tuesday 9am-11am weekly',
+        'Move Gym to Friday 6pm',
+        'Add Study session Wed 4pm and Yoga Sat 9am'
+      ];
+
+      function createSampleEvents() {
+        return [
+          { id: 'ev-1', title: 'Math class', day: 0, start: 9.0, duration: 1.25, category: 'classes', repeat: 'Weekly', location: 'Hall B · Room 204', notes: 'Linear algebra & calculus review', aiSuggested: false },
+          { id: 'ev-6', title: 'Algorithm Sprint', day: 0, start: 9.5, duration: 1.5, category: 'study', repeat: 'Once', location: 'Engineering Hub', notes: 'Suggested deep-focus block for graph problems', aiSuggested: true },
+          { id: 'ev-2', title: 'Team project', day: 1, start: 13.5, duration: 1.5, category: 'work', repeat: 'Weekly', location: 'Library Pod 3', notes: 'Sprint sync and prototype review', aiSuggested: false },
+          { id: 'ev-7', title: 'Morning Mobility', day: 1, start: 8.0, duration: 0.75, category: 'exercise', repeat: 'Weekdays', location: 'Home Mat', notes: 'AI-recommended posture & mobility warm-up', aiSuggested: true },
+          { id: 'ev-3', title: 'Chemistry lab', day: 2, start: 14.0, duration: 2.0, category: 'classes', repeat: 'Weekly', location: 'Science Wing 110', notes: 'Titration & spectroscopy prep', aiSuggested: false },
+          { id: 'ev-8', title: 'Design Review', day: 2, start: 14.5, duration: 1.0, category: 'work', repeat: 'Biweekly', location: 'Studio 4B', notes: 'Component critique & spacing audit', aiSuggested: false },
+          { id: 'ev-4', title: 'Gym', day: 3, start: 17.5, duration: 1.0, category: 'exercise', repeat: 'Weekly', location: 'Campus Rec', notes: 'Strength & conditioning circuit', aiSuggested: false },
+          { id: 'ev-9', title: 'Advisor Check-in', day: 3, start: 11.0, duration: 0.5, category: 'appointments', repeat: 'Once', location: 'Admin 212', notes: 'Fall course registration sign-off', aiSuggested: false },
+          { id: 'ev-5', title: 'Study session', day: 4, start: 16.0, duration: 1.5, category: 'study', repeat: 'Once', location: 'Quiet Desk', notes: 'Problem set completion', aiSuggested: false },
+          { id: 'ev-10', title: 'Coffee & Reading', day: 5, start: 10.5, duration: 1.0, category: 'personal', repeat: 'Weekly', location: 'Roastery Corner', notes: 'Weekend paper reading', aiSuggested: false }
+        ];
+      }
+
+      /* ======================================================================
+         Date & Formatting Helpers
+         ====================================================================== */
+      function getMondayIndex(date) {
+        return (date.getDay() + 6) % 7;
+      }
+
+      function getStartOfWeek(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() - getMondayIndex(d));
+        return d;
+      }
+
+      function getDateForDayIndex(weekStart, dayIndex) {
+        const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+        d.setDate(d.getDate() + dayIndex);
+        return d;
+      }
+
+      function getIsoWeekNumber(date) {
+        const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = tmp.getUTCDay() || 7;
+        tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+        return Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+      }
+
+      function snap15(h) {
+        return Math.round(h * 4) / 4;
+      }
+
+      function fmtHour24(h) {
+        const total = Math.round(h * 60);
+        const hh = Math.floor(total / 60) % 24;
+        const mm = total % 60;
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      }
+
+      function fmtHour12(h, omitZeroMins = false) {
+        const total = Math.round(h * 60);
+        const hr24 = Math.floor(total / 60) % 24;
+        const mm = total % 60;
+        const suffix = hr24 >= 12 ? 'PM' : 'AM';
+        const hr12 = hr24 % 12 === 0 ? 12 : hr24 % 12;
+        if (omitZeroMins && mm === 0) return `${hr12} ${suffix}`;
+        return `${hr12}:${String(mm).padStart(2, '0')} ${suffix}`;
+      }
+
+      function fmtTimeInput(h) {
+        if (h === null || !Number.isFinite(h)) return '';
+        return fmtHour24(h);
+      }
+
+      function parseTimeInput(str) {
+        if (!str || !str.includes(':')) return null;
+        const [hh, mm] = str.split(':').map(Number);
+        if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+        return snap15(hh + mm / 60);
+      }
+
+      function fmtDurationShort(hours) {
+        const mins = Math.round(hours * 60);
+        if (mins < 60) return `${mins}m`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m === 0 ? `${h}h` : `${h}h ${m}m`;
+      }
+
+      function fmtTotalHours(hours) {
+        const rounded = Math.round(hours * 100) / 100;
+        if (Number.isInteger(rounded)) return `${rounded.toFixed(1)}h`;
+        return `${Number(rounded.toFixed(2))}h`;
+      }
+
+      function escapeHtml(val) {
+        return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function makeId() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
+        }
+        return `ev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      /* ======================================================================
+         Unified Standalone Client-Side NL Scheduler Parser (Zero Backend)
+         ====================================================================== */
+      const WORD_NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+
+      const CATEGORY_RULES = [
+        { cat: 'exercise', re: /\b(gym|workout|run|running|yoga|pilates|swim|basketball|sport|cardio|lift|exercise|mobility)\b/i },
+        { cat: 'classes', re: /\b(class|lecture|lab|seminar|lesson|course|tutorial|math|chemistry|physics|biology)\b/i },
+        { cat: 'study', re: /\b(study|deep\s*work|focus|homework|revision|exam|prep|read|reading|thesis|flashcard|algorithm)\b/i },
+        { cat: 'work', re: /\b(work|meeting|sync|project|review|standup|1:1|interview|sprint|design|shift|client)\b/i },
+        { cat: 'appointments', re: /\b(doctor|dentist|therapy|clinic|appointment|checkup|check-in|haircut|visa|advisor)\b/i },
+        { cat: 'personal', re: /\b(dinner|coffee|lunch|errand|groceries|call|family|personal)\b/i }
+      ];
+
+      function normalizePrompt(str) {
+        return String(str || '')
+          .replace(/[–—]/g, '-')
+          .replace(/[‘’]/g, "'")
+          .replace(/[“”]/g, '"')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function classifyCategory(text) {
+        for (const rule of CATEGORY_RULES) {
+          if (rule.re.test(text)) return rule.cat;
+        }
+        return 'personal';
+      }
+
+      function hasTimeToken(text) {
+        return /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(text) ||
+          /\b([01]?\d|2[0-3]):[0-5]\d\b/.test(text) ||
+          /\b(?:at|@)\s*\d{1,2}\b/i.test(text);
+      }
+
+      function splitMultiClauses(text) {
+        // Split on ; , ", then " , ", and " or " and " ONLY when both sides contain time tokens
+        const sepRe = /\s*(?:;\s*|,\s*then\s+|,\s*and\s+|\band\b)\s*/gi;
+        const parts = [];
+        let lastIdx = 0;
+        let match;
+        while ((match = sepRe.exec(text)) !== null) {
+          const left = text.slice(lastIdx, match.index).trim();
+          const right = text.slice(match.index + match[0].length).trim();
+          if (left && right && hasTimeToken(left) && hasTimeToken(right)) {
+            parts.push(left);
+            lastIdx = match.index + match[0].length;
+          }
+        }
+        parts.push(text.slice(lastIdx).trim());
+        return parts.filter(Boolean);
+      }
+
+      function convertHour12To24(h, mer) {
+        let hr = Number(h);
+        if (mer === 'pm') {
+          if (hr < 12) hr += 12;
+        } else if (mer === 'am') {
+          if (hr === 12) hr = 0;
+        } else {
+          if (hr >= 1 && hr <= 7) hr += 12;
+        }
+        return hr;
+      }
+
+      function parseSingleClause(rawClause, opts = {}) {
+        let work = rawClause;
+        const now = new Date();
+        const todayIdx = getMondayIndex(now);
+
+        // 1. Days extraction
+        const daySet = new Set();
+        const dayMatchers = [
+          { idx: 0, re: /\b(monday|mon)\b/gi },
+          { idx: 1, re: /\b(tuesday|tues|tue)\b/gi },
+          { idx: 2, re: /\b(wednesday|wed)\b/gi },
+          { idx: 3, re: /\b(thursday|thurs|thur|thu)\b/gi },
+          { idx: 4, re: /\b(friday|fri)\b/gi },
+          { idx: 5, re: /\b(saturday|sat)\b/gi },
+          { idx: 6, re: /\b(sunday|sun)\b/gi }
+        ];
+
+        for (const dm of dayMatchers) {
+          if (dm.re.test(work)) {
+            daySet.add(dm.idx);
+            work = work.replace(dm.re, ' ');
+          }
+        }
+        if (/\b(every\s+weekday|weekdays)\b/i.test(work)) {
+          [0, 1, 2, 3, 4].forEach((d) => daySet.add(d));
+          work = work.replace(/\b(every\s+weekday|weekdays)\b/gi, ' ');
+        }
+        if (/\b(weekends|weekend)\b/i.test(work)) {
+          [5, 6].forEach((d) => daySet.add(d));
+          work = work.replace(/\b(weekends|weekend)\b/gi, ' ');
+        }
+        if (/\b(every\s+day|daily)\b/i.test(work)) {
+          [0, 1, 2, 3, 4, 5, 6].forEach((d) => daySet.add(d));
+        }
+        if (/\btoday\b/i.test(work)) {
+          daySet.add(todayIdx);
+          work = work.replace(/\btoday\b/gi, ' ');
+        }
+        if (/\btomorrow\b/i.test(work)) {
+          daySet.add((todayIdx + 1) % 7);
+          work = work.replace(/\btomorrow\b/gi, ' ');
+        }
+
+        // 2. Recurrence
+        let repeat = 'Once';
+        if (/\b(every\s+other\s+week|biweekly|bi-weekly)\b/i.test(rawClause)) {
+          repeat = 'Biweekly';
+        } else if (/\b(every\s+weekday|weekdays)\b/i.test(rawClause)) {
+          repeat = 'Weekdays';
+        } else if (/\b(every\s+day|daily)\b/i.test(rawClause)) {
+          repeat = 'Daily';
+        } else if (/\b(every|weekly|each\s+week)\b/i.test(rawClause)) {
+          repeat = 'Weekly';
+        }
+        work = work.replace(/\b(every\s+other\s+week|biweekly|bi-weekly|weekly|each\s+week|daily|every\s+day|every)\b/gi, ' ');
+
+        // 3. Location extraction (@ Studio B, in Room 204, at Campus Rec)
+        let location = '';
+        const atLocRe = /@\s*([A-Za-z0-9][A-Za-z0-9\s·\-]{1,28}?)(?=\s+(?:on|at|from|for|every|weekly|daily|biweekly)\b|$)/i;
+        const inLocRe = /\b(?:in|at)\s+(?:the\s+)?([A-Z][A-Za-z0-9\s·\-]{2,26}?)(?=\s+(?:on|at|from|for|every|weekly|daily|biweekly)\b|$)/;
+        const locMatch = work.match(atLocRe) || work.match(inLocRe);
+        if (locMatch && locMatch[1] && !/^\d/.test(locMatch[1].trim())) {
+          location = locMatch[1].trim();
+          work = work.replace(locMatch[0], ' ');
+        }
+
+        // 4. Time range & start time
+        let start = null;
+        let durationFromRange = null;
+        const rangeRe = /\b(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
+        const rm = work.match(rangeRe);
+        if (rm) {
+          let sH = Number(rm[1]);
+          const sM = Number(rm[2] || 0);
+          let sMer = (rm[3] || '').toLowerCase();
+          let eH = Number(rm[4]);
+          const eM = Number(rm[5] || 0);
+          let eMer = (rm[6] || '').toLowerCase();
+
+          if (!sMer && eMer) {
+            if (eMer === 'pm' && sH >= 8 && sH <= 11 && eH <= 7) {
+              sMer = 'am';
+            } else {
+              sMer = eMer;
+            }
+          } else if (sMer && !eMer) {
+            if (sMer === 'am' && eH < sH && eH <= 7) {
+              eMer = 'pm';
+            } else {
+              eMer = sMer;
+            }
+          }
+
+          const s24 = convertHour12To24(sH, sMer);
+          const e24 = convertHour12To24(eH, eMer);
+          start = snap15(s24 + sM / 60);
+          const end = snap15(e24 + eM / 60);
+          const diffMins = Math.round(((end - start + 24) % 24) * 60);
+          if (diffMins >= 15 && diffMins <= 720) {
+            durationFromRange = diffMins;
+          }
+          work = work.replace(rangeRe, ' ');
+        } else {
+          const singleMerRe = /\b(?:at|around|by|from|starting\s+at)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
+          const single24Re = /\b([01]?\d|2[0-3]):([0-5]\d)\b/;
+          const bareHourRe = /\b(?:at|@)\s*(\d{1,2})\b/i;
+
+          const sm = work.match(singleMerRe);
+          if (sm) {
+            const s24 = convertHour12To24(Number(sm[1]), sm[3].toLowerCase());
+            start = snap15(s24 + Number(sm[2] || 0) / 60);
+            work = work.replace(singleMerRe, ' ');
+          } else {
+            const s24m = work.match(single24Re);
+            if (s24m) {
+              start = snap15(Number(s24m[1]) + Number(s24m[2]) / 60);
+              work = work.replace(single24Re, ' ');
+            } else {
+              const bm = work.match(bareHourRe);
+              if (bm) {
+                const s24 = convertHour12To24(Number(bm[1]), '');
+                start = snap15(s24);
+                work = work.replace(bareHourRe, ' ');
+              }
+            }
+          }
+        }
+
+        // 5. Duration extraction
+        let durationMinutes = durationFromRange;
+        let durationExplicit = durationFromRange !== null;
+        const durRe = /\b(?:for\s+)?(half\s+an\s+hour|a\s+half\s+hour|an\s+hour|one|two|three|four|five|six|\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)?\b/i;
+        // Match explicit unit OR "half an hour" / "an hour"
+        const explicitDurRe = /\b(?:for\s+)?(half\s+an\s+hour|a\s+half\s+hour|an\s+hour)|(?:\b(?:for\s+)?(one|two|three|four|five|six|\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m))\b/i;
+        const dm = work.match(explicitDurRe);
+        if (dm) {
+          durationExplicit = true;
+          if (!durationFromRange) {
+            if (dm[1]) {
+              durationMinutes = /half/i.test(dm[1]) ? 30 : 60;
+            } else {
+              const rawNum = dm[2].toLowerCase();
+              const val = WORD_NUMS[rawNum] !== undefined ? WORD_NUMS[rawNum] : parseFloat(rawNum);
+              const unit = (dm[3] || '').toLowerCase();
+              const rawMins = unit.startsWith('h') ? val * 60 : val;
+              durationMinutes = Math.max(15, Math.round(rawMins / 15) * 15);
+            }
+          }
+          work = work.replace(explicitDurRe, ' ');
+        }
+        if (!durationMinutes) durationMinutes = 60;
+
+        // 6. Clean title
+        let title = work
+          .replace(/^(?:please\s+)?(?:add|schedule|book|create|plan|put|set\s+up|remind\s+me\s+to)\b/i, ' ')
+          .replace(/\b(?:on|at|from|to|until|for|by|around|in|and)\b/gi, ' ')
+          .replace(/[,;]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (title) {
+          title = title.charAt(0).toUpperCase() + title.slice(1);
+        }
+
+        const days = Array.from(daySet).sort((a, b) => a - b);
+        const category = classifyCategory(rawClause);
+        const missingFields = [];
+        if (!opts.isMoveDest && !title) missingFields.push('title');
+        if (days.length === 0) missingFields.push('day');
+        if (start === null) missingFields.push('start');
+
+        return {
+          id: makeId(),
+          intent: 'create',
+          targetEventId: null,
+          targetEventTitle: null,
+          previousDay: null,
+          previousStart: null,
+          title,
+          days,
+          start,
+          durationMinutes,
+          durationExplicit,
+          category,
+          repeat,
+          location,
+          missingFields,
+          needsClarification: missingFields.length > 0,
+          status: 'draft'
+        };
+      }
+
+      function findFuzzyTargetEvent(query, events) {
+        const cleaned = query
+          .toLowerCase()
+          .replace(/^(?:my|the|an|a)\s+/i, '')
+          .replace(/\s+(?:event|session|meeting)$/i, '')
+          .trim();
+        if (!cleaned) return null;
+
+        const exact = events.find((ev) => ev.title.toLowerCase() === cleaned);
+        if (exact) return exact;
+
+        const sub = events.find((ev) => ev.title.toLowerCase().includes(cleaned) || cleaned.includes(ev.title.toLowerCase()));
+        if (sub) return sub;
+
+        const qTokens = cleaned.split(/\s+/).filter(Boolean);
+        let best = null;
+        let bestScore = 0;
+        for (const ev of events) {
+          const evTokens = ev.title.toLowerCase().split(/\s+/);
+          const overlap = qTokens.filter((t) => evTokens.some((et) => et.includes(t) || t.includes(et))).length;
+          if (overlap > bestScore) {
+            bestScore = overlap;
+            best = ev;
+          }
+        }
+        return bestScore > 0 ? best : null;
+      }
+
+      function countConflicts(item, events) {
+        if (item.start === null || item.days.length === 0) return [];
+        const durH = item.durationMinutes / 60;
+        const end = item.start + durH;
+        const conflicts = [];
+        for (const d of item.days) {
+          for (const ev of events) {
+            if (ev.id === item.targetEventId) continue;
+            if (ev.day !== d) continue;
+            const evEnd = ev.start + ev.duration;
+            if (item.start < evEnd - 0.001 && end > ev.start + 0.001) {
+              conflicts.push(`${DAYS[d].pill} ${ev.title}`);
+            }
+          }
+        }
+        return conflicts;
+      }
+
+      function buildParseSummaryAndSteps(intent, items, events, fallbackNote = '') {
+        const allConflicts = items.flatMap((it) => countConflicts(it, events));
+        const first = items[0];
+        const daysLabel = first.days.length ? first.days.map((d) => DAYS[d].pill).join(', ') : 'none';
+        const timeLabel = first.start !== null ? fmtHour24(first.start) : 'unset';
+
+        const reasoningSteps = [
+          `1. Extract temporal entities: intent=${intent}, days=[${daysLabel}], start=${timeLabel}, dur=${first.durationMinutes}m`,
+          `2. Classify category & recurrence: category=${first.category}, repeat=${first.repeat}${items.length > 1 ? `, clauses=${items.length}` : ''}`,
+          `3. Conflict scan against ${events.length} events: ${allConflicts.length === 0 ? '0 conflicts' : `overlaps (${allConflicts.join(', ')})`}`
+        ];
+
+        const anyNeeds = items.some((it) => it.needsClarification);
+        let clarificationQuestion = null;
+        let summaryHtml = '';
+
+        if (anyNeeds) {
+          const missing = Array.from(new Set(items.flatMap((it) => it.missingFields)));
+          const askParts = [];
+          if (missing.includes('title')) askParts.push('an event title');
+          if (missing.includes('day')) askParts.push('which day');
+          if (missing.includes('start')) askParts.push('what start time');
+          clarificationQuestion = `Got it — please pick ${askParts.join(' and ')} below (or reply in chat) before applying.`;
+          summaryHtml = `<p>${escapeHtml(clarificationQuestion)}</p>`;
+        } else if (intent === 'move') {
+          const prevLabel = `${DAYS[first.previousDay].full} ${fmtHour12(first.previousStart)}`;
+          const nextLabel = `${DAYS[first.days[0]].full} ${fmtHour12(first.start)}`;
+          summaryHtml = `<p>Prepared reschedule for <strong>${escapeHtml(first.title)}</strong> (${escapeHtml(prevLabel)} → <strong>${escapeHtml(nextLabel)}</strong>). Review the diff card and click <strong>Apply</strong>.</p>`;
+        } else if (intent === 'create_multi') {
+          summaryHtml = `<p>Parsed <strong>${items.length} events</strong> and staged live previews on your grid. Review and click <strong>Apply (${items.length} events)</strong>.</p>`;
+        } else {
+          const dStr = first.days.map((d) => DAYS[d].full).join(' & ');
+          summaryHtml = `<p>${fallbackNote ? escapeHtml(fallbackNote) + ' ' : ''}Staged <strong>${escapeHtml(first.title)}</strong> on <strong>${escapeHtml(dStr)}</strong> at <strong>${escapeHtml(fmtHour12(first.start))}</strong> (${first.durationMinutes}m). Previewing live on grid.</p>`;
+        }
+
+        return { reasoningSteps, clarificationQuestion, summaryHtml };
+      }
+
+      function parseNLSchedule(rawPrompt, events) {
+        const text = normalizePrompt(rawPrompt);
+
+        // Check Move / Reschedule first
+        const moveRe = /^(?:please\s+)?(?:move|reschedule|shift|push|change)\s+(.+?)\s+(?:to|for)\s+(.+)$/i;
+        const mm = text.match(moveRe);
+        if (mm) {
+          const targetQuery = mm[1].trim();
+          const destSpec = mm[2].trim();
+          const targetEv = findFuzzyTargetEvent(targetQuery, events);
+          const destParsed = parseSingleClause(destSpec, { isMoveDest: true });
+
+          if (targetEv) {
+            const newDays = destParsed.days.length > 0 ? [destParsed.days[0]] : [targetEv.day];
+            const newStart = destParsed.start !== null ? destParsed.start : targetEv.start;
+            const newDur = destParsed.durationExplicit ? destParsed.durationMinutes : Math.round(targetEv.duration * 60);
+            const item = {
+              id: makeId(),
+              intent: 'move',
+              targetEventId: targetEv.id,
+              targetEventTitle: targetEv.title,
+              previousDay: targetEv.day,
+              previousStart: targetEv.start,
+              title: targetEv.title,
+              days: newDays,
+              start: newStart,
+              durationMinutes: newDur,
+              category: targetEv.category,
+              repeat: targetEv.repeat,
+              location: destParsed.location || targetEv.location,
+              missingFields: [],
+              needsClarification: false,
+              status: 'draft'
+            };
+            const meta = buildParseSummaryAndSteps('move', [item], events);
+            return { intent: 'move', items: [item], ...meta };
+          } else {
+            const item = {
+              ...destParsed,
+              title: targetQuery.replace(/^(?:my|the)\s+/i, '').trim() || destParsed.title
+            };
+            item.missingFields = [];
+            if (!item.title) item.missingFields.push('title');
+            if (item.days.length === 0) item.missingFields.push('day');
+            if (item.start === null) item.missingFields.push('start');
+            item.needsClarification = item.missingFields.length > 0;
+            const note = `No existing event matched "${targetQuery}" — prepared as a new event instead.`;
+            const meta = buildParseSummaryAndSteps('create', [item], events, note);
+            return { intent: 'create', items: [item], ...meta };
+          }
+        }
+
+        // Check Multi-event vs Single-event
+        const clauses = splitMultiClauses(text);
+        const items = clauses.map((c) => parseSingleClause(c));
+        const intent = items.length > 1 ? 'create_multi' : 'create';
+        const meta = buildParseSummaryAndSteps(intent, items, events);
+        return { intent, items, ...meta };
+      }
+
+      function recomputeItemMissing(item) {
+        const missing = [];
+        if (!String(item.title || '').trim()) missing.push('title');
+        if (!Array.isArray(item.days) || item.days.length === 0) missing.push('day');
+        if (item.start === null || !Number.isFinite(item.start)) missing.push('start');
+        item.missingFields = missing;
+        item.needsClarification = missing.length > 0;
+      }
+
+      function mergeFollowUpDraft(pendingTurn, followUpText, events) {
+        const norm = normalizePrompt(followUpText);
+        // Only merge if follow-up looks like details (not a completely separate multi/move command with its own full title+day+time)
+        const followClause = parseSingleClause(norm, { isMoveDest: true });
+        const draftItem = { ...pendingTurn.result.items[0] };
+        let mergedAnything = false;
+
+        if (draftItem.days.length === 0 && followClause.days.length > 0) {
+          draftItem.days = followClause.days;
+          mergedAnything = true;
+        }
+        if (draftItem.start === null && followClause.start !== null) {
+          draftItem.start = followClause.start;
+          mergedAnything = true;
+        }
+        if (followClause.durationExplicit) {
+          draftItem.durationMinutes = followClause.durationMinutes;
+          mergedAnything = true;
+        }
+        if (!draftItem.title && followClause.title) {
+          draftItem.title = followClause.title;
+          mergedAnything = true;
+        }
+        if (!mergedAnything) return null;
+
+        recomputeItemMissing(draftItem);
+        const items = [draftItem];
+        const meta = buildParseSummaryAndSteps(pendingTurn.result.intent, items, events);
+        return { intent: pendingTurn.result.intent, items, ...meta };
+      }
+
+      /* ======================================================================
+         Persistence & App State
+         ====================================================================== */
+      function loadTheme() {
+        try {
+          const saved = localStorage.getItem(STORAGE_THEME);
+          return saved === 'dark' ? 'dark' : 'light';
+        } catch {
+          return 'light';
+        }
+      }
+
+      function loadEvents() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_EVENTS) || 'null');
+          if (!Array.isArray(raw) || raw.length === 0) return createSampleEvents();
+          return raw;
+        } catch {
+          return createSampleEvents();
+        }
+      }
+
+      function saveEvents() {
+        try {
+          localStorage.setItem(STORAGE_EVENTS, JSON.stringify(state.events));
+        } catch { /* ignore storage quota */ }
+      }
+
+      const nowInit = new Date();
+      const state = {
+        theme: loadTheme(),
+        events: loadEvents(),
+        weekStart: getStartOfWeek(nowInit),
+        view: 'week',
+        selectedDay: getMondayIndex(nowInit),
+        activeCategory: 'all',
+        inspectorEventId: null,
+        undoSnapshot: null,
+        toastTimer: null,
+        chatTurns: []
+      };
+
+      function createWelcomeTurn() {
+        return {
+          id: 'turn-welcome',
+          type: 'welcome'
+        };
+      }
+      state.chatTurns = [createWelcomeTurn()];
+
+      /* ======================================================================
+         Theme Sync
+         ====================================================================== */
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        const root = document.documentElement;
+        root.classList.toggle('dark', isDark);
+        root.classList.toggle('dark-theme', isDark);
+        root.classList.toggle('light', !isDark);
+        root.classList.toggle('light-theme', !isDark);
+        root.setAttribute('data-theme', state.theme);
+        document.body.classList.toggle('dark', isDark);
+
+        const meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', isDark ? '#0b0d10' : '#fafafa');
+
+        const icon = document.getElementById('themeToggleIcon');
+        const label = document.getElementById('themeToggleLabel');
+        const btn = document.getElementById('themeToggleBtn');
+        if (icon) icon.textContent = isDark ? '☀' : '☾';
+        if (label) label.textContent = isDark ? 'Light' : 'Dark';
+        if (btn) btn.setAttribute('aria-pressed', String(isDark));
+
+        try { localStorage.setItem(STORAGE_THEME, state.theme); } catch {}
+      }
+
+      /* ======================================================================
+         Overlap Layout & Filtering
+         ====================================================================== */
+      function getFilteredEvents() {
+        if (state.activeCategory === 'all') return state.events;
+        return state.events.filter((ev) => ev.category === state.activeCategory);
+      }
+
+      function layoutOverlappingEvents(dayEvents) {
+        const sorted = [...dayEvents].sort((a, b) => a.start - b.start || b.duration - a.duration);
+        const clusters = [];
+
+        for (const ev of sorted) {
+          const evEnd = ev.start + ev.duration;
+          let placed = false;
+          for (const c of clusters) {
+            if (ev.start < c.maxEnd - 0.001) {
+              c.events.push(ev);
+              c.maxEnd = Math.max(c.maxEnd, evEnd);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) clusters.push({ events: [ev], maxEnd: evEnd });
+        }
+
+        const positioned = [];
+        for (const c of clusters) {
+          const colEnds = [];
+          const assigns = [];
+          for (const ev of c.events) {
+            let col = colEnds.findIndex((endT) => endT <= ev.start + 0.001);
+            if (col === -1) {
+              col = colEnds.length;
+              colEnds.push(ev.start + ev.duration);
+            } else {
+              colEnds[col] = ev.start + ev.duration;
+            }
+            assigns.push({ ev, col });
+          }
+          const totalCols = Math.max(1, colEnds.length);
+          for (const a of assigns) {
+            positioned.push({ ...a.ev, col: a.col, totalCols });
+          }
+        }
+        return positioned;
+      }
+
+      function getActiveDraftPreviews() {
+        // Return items from any open draft turn that has day & start ready
+        const previews = [];
+        for (const turn of state.chatTurns) {
+          if (turn.type !== 'assistant' || !turn.result) continue;
+          for (const item of turn.result.items) {
+            if (item.status === 'draft' && item.days.length > 0 && item.start !== null) {
+              for (const d of item.days) {
+                previews.push({
+                  id: `ghost-${item.id}-${d}`,
+                  title: item.title || 'New event',
+                  day: d,
+                  start: item.start,
+                  duration: item.durationMinutes / 60,
+                  category: item.category,
+                  intent: item.intent
+                });
+              }
+            }
+          }
+        }
+        return previews;
+      }
+
+      function getGridBounds(visibleEvents, previews) {
+        let minH = 8;
+        let maxH = 20;
+        for (const ev of [...visibleEvents, ...previews]) {
+          minH = Math.min(minH, Math.floor(ev.start));
+          maxH = Math.max(maxH, Math.ceil(ev.start + ev.duration));
+        }
+        return {
+          startHour: Math.max(0, minH),
+          endHour: Math.min(24, Math.max(minH + 4, maxH))
+        };
+      }
+
+      /* ======================================================================
+         Render: Header, Category Bar, Metrics, Day Strip
+         ====================================================================== */
+      function renderTopControls() {
+        const end = getDateForDayIndex(state.weekStart, 6);
+        const startFmt = state.weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const endFmt = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const wk = getIsoWeekNumber(state.weekStart);
+        const label = `${startFmt} – ${endFmt} · W${wk}`;
+
+        const desktopEl = document.getElementById('weekRangeLabel');
+        const mobileEl = document.getElementById('weekRangeMobileLabel');
+        if (desktopEl) desktopEl.textContent = label;
+        if (mobileEl) mobileEl.textContent = label;
+
+        document.querySelectorAll('.view-tab').forEach((btn) => {
+          const active = btn.dataset.view === state.view;
+          btn.setAttribute('aria-selected', String(active));
+          if (active) {
+            btn.classList.add('bg-[var(--cal-surface)]', 'text-[var(--cal-ink)]', 'border', 'border-[var(--cal-border)]', 'shadow-[var(--cal-shadow-hairline)]');
+            btn.classList.remove('text-[var(--cal-muted)]');
+          } else {
+            btn.classList.remove('bg-[var(--cal-surface)]', 'text-[var(--cal-ink)]', 'border', 'border-[var(--cal-border)]', 'shadow-[var(--cal-shadow-hairline)]');
+            btn.classList.add('text-[var(--cal-muted)]');
+          }
+        });
+      }
+
+      function renderCategoryBar() {
+        const bar = document.getElementById('categoryFilterBar');
+        if (!bar) return;
+
+        const counts = { all: state.events.length };
+        for (const ev of state.events) {
+          counts[ev.category] = (counts[ev.category] || 0) + 1;
+        }
+
+        bar.innerHTML = CATEGORIES.map((cat) => {
+          const active = state.activeCategory === cat.id;
+          const cnt = counts[cat.id] || 0;
+          return `
+            <button type="button" data-category="${cat.id}" aria-pressed="${active}"
+              class="cat-filter-btn shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-xs font-medium cursor-pointer transition-colors ${
+                active
+                  ? 'border-[var(--cal-accent)] bg-[var(--cal-accent-soft)] text-[var(--cal-ink)]'
+                  : 'border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-2)] text-[var(--cal-ink-2)]'
+              }">
+              <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${cat.dot}"></span>
+              <span>${cat.label}</span>
+              <span class="mono-num text-[10px] text-[var(--cal-muted)]">${cnt}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderMetrics() {
+        const filtered = getFilteredEvents();
+        const totalHours = filtered.reduce((acc, ev) => acc + ev.duration, 0);
+        const focusHours = filtered.filter((ev) => ev.category === 'study').reduce((acc, ev) => acc + ev.duration, 0);
+
+        document.getElementById('kpiScheduled').textContent = `${filtered.length} events · ${fmtTotalHours(totalHours)}`;
+        document.getElementById('kpiFocus').textContent = `${fmtTotalHours(focusHours)} deep work`;
+
+        const now = new Date();
+        const curDay = getMondayIndex(now);
+        const curHour = now.getHours() + now.getMinutes() / 60;
+        const sorted = [...filtered].sort((a, b) => a.day - b.day || a.start - b.start);
+        const upcoming = sorted.find((ev) => ev.day > curDay || (ev.day === curDay && ev.start + ev.duration > curHour)) || sorted[0];
+
+        const nextEl = document.getElementById('kpiNext');
+        const nextBtn = document.getElementById('kpiNextBtn');
+        if (upcoming) {
+          nextEl.textContent = `${upcoming.title} · ${DAYS[upcoming.day].pill} ${fmtHour24(upcoming.start)}`;
+          nextBtn.dataset.eventId = upcoming.id;
+        } else {
+          nextEl.textContent = 'No events';
+          nextBtn.dataset.eventId = '';
+        }
+      }
+
+      function renderDayStrip() {
+        const strip = document.getElementById('dayStrip');
+        if (!strip) return;
+        const showStrip = state.view === 'day' || window.innerWidth < 768;
+        strip.classList.toggle('hidden', !showStrip);
+        if (!showStrip) return;
+
+        const todayIso = new Date().toDateString();
+        const filtered = getFilteredEvents();
+
+        strip.innerHTML = DAYS.map((day) => {
+          const d = getDateForDayIndex(state.weekStart, day.index);
+          const isToday = d.toDateString() === todayIso;
+          const isSelected = state.selectedDay === day.index;
+          const hasEvents = filtered.some((ev) => ev.day === day.index);
+          return `
+            <button type="button" data-day="${day.index}" aria-pressed="${isSelected}"
+              class="day-strip-btn flex flex-col items-center py-1 rounded-[6px] border text-center cursor-pointer transition-colors ${
+                isSelected
+                  ? 'border-[var(--cal-accent)] bg-[var(--cal-accent-soft)] text-[var(--cal-ink)]'
+                  : 'border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-2)] text-[var(--cal-ink-2)]'
+              }">
+              <span class="mono-num text-[9px] uppercase tracking-wider text-[var(--cal-muted)]">${day.short}</span>
+              <span class="mono-num text-xs font-semibold ${isToday ? 'text-[var(--cal-accent)]' : ''}">${d.getDate()}</span>
+              <span class="w-1 h-1 rounded-full mt-0.5 ${hasEvents ? 'bg-[var(--cal-accent)]' : 'bg-transparent'}"></span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      /* ======================================================================
+         Render: Calendar Views (Week, Day, Agenda)
+         ====================================================================== */
+      function renderCalendar() {
+        renderTopControls();
+        renderCategoryBar();
+        renderMetrics();
+        renderDayStrip();
+
+        const gridWrap = document.getElementById('gridViewWrapper');
+        const agendaWrap = document.getElementById('agendaViewWrapper');
+
+        if (state.view === 'agenda') {
+          gridWrap.classList.add('hidden');
+          agendaWrap.classList.remove('hidden');
+          renderAgendaView(agendaWrap);
+          return;
+        }
+
+        agendaWrap.classList.add('hidden');
+        gridWrap.classList.remove('hidden');
+        renderTimeGridView();
+      }
+
+      function renderTimeGridView() {
+        const isDay = state.view === 'day';
+        const displayDays = isDay ? [state.selectedDay] : [0, 1, 2, 3, 4, 5, 6];
+        const filtered = getFilteredEvents();
+        const previews = getActiveDraftPreviews();
+        const visibleEvents = filtered.filter((ev) => displayDays.includes(ev.day));
+        const visiblePreviews = previews.filter((pv) => displayDays.includes(pv.day));
+        const { startHour, endHour } = getGridBounds(visibleEvents, visiblePreviews);
+        const totalHours = endHour - startHour;
+        const gridHeight = totalHours * HOUR_HEIGHT;
+
+        const gridInner = document.getElementById('gridInner');
+        gridInner.className = isDay ? 'w-full' : 'min-w-[660px]';
+
+        const colTemplate = isDay ? '60px minmax(0, 1fr)' : '60px repeat(7, minmax(0, 1fr))';
+        const headerEl = document.getElementById('gridHeader');
+        const bodyEl = document.getElementById('gridBody');
+        headerEl.style.gridTemplateColumns = colTemplate;
+        bodyEl.style.gridTemplateColumns = colTemplate;
+
+        const todayStr = new Date().toDateString();
+
+        // Header row
+        let headerHtml = `<div class="px-2 py-2 border-r border-[var(--cal-border)] mono-num text-[10px] text-[var(--cal-muted)] flex items-center justify-center">LOCAL</div>`;
+        for (const dayIdx of displayDays) {
+          const d = getDateForDayIndex(state.weekStart, dayIdx);
+          const isToday = d.toDateString() === todayStr;
+          const isWeekend = dayIdx >= 5;
+          headerHtml += `
+            <button type="button" data-select-day="${dayIdx}" class="px-2 py-2 border-r last:border-r-0 border-[var(--cal-border)] flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--cal-surface-2)] transition-colors ${isWeekend ? 'bg-[var(--cal-surface-2)]/50' : ''}">
+              <span class="mono-num text-[11px] font-medium ${isToday ? 'text-[var(--cal-accent)]' : 'text-[var(--cal-muted)]'}">${DAYS[dayIdx].short}</span>
+              <span class="mono-num text-xs font-semibold px-1.5 py-0.5 rounded-[5px] ${isToday ? 'bg-[var(--cal-accent)] text-white' : 'text-[var(--cal-ink)]'}">${d.getDate()}</span>
+            </button>
+          `;
+        }
+        headerEl.innerHTML = headerHtml;
+
+        // Time axis column
+        let axisHtml = `<div class="relative border-r border-[var(--cal-border)] select-none" style="height:${gridHeight}px">`;
+        for (let h = startHour; h < endHour; h++) {
+          const top = (h - startHour) * HOUR_HEIGHT;
+          axisHtml += `<div class="absolute inset-x-0 px-1.5 mono-num text-[10px] text-[var(--cal-muted)] -translate-y-2 text-right" style="top:${top === 0 ? 6 : top}px">${fmtHour24(h)}</div>`;
+        }
+
+        // Now pill on axis if today is visible
+        const now = new Date();
+        const nowDayIdx = getMondayIndex(now);
+        const nowFloat = now.getHours() + now.getMinutes() / 60;
+        const todayInRange = displayDays.includes(nowDayIdx) && nowFloat >= startHour && nowFloat <= endHour;
+        if (todayInRange) {
+          const nowTop = (nowFloat - startHour) * HOUR_HEIGHT;
+          axisHtml += `<div class="absolute right-1 -translate-y-1/2 px-1 py-0.5 rounded bg-[var(--cal-now)] text-white mono-num text-[9px] font-semibold z-20" style="top:${nowTop}px">${fmtHour24(nowFloat)}</div>`;
+        }
+        axisHtml += `</div>`;
+
+        // Day columns
+        let colsHtml = '';
+        for (const dayIdx of displayDays) {
+          const d = getDateForDayIndex(state.weekStart, dayIdx);
+          const isToday = d.toDateString() === todayStr;
+          const isWeekend = dayIdx >= 5;
+          const dayEvents = layoutOverlappingEvents(visibleEvents.filter((ev) => ev.day === dayIdx));
+          const dayPreviews = visiblePreviews.filter((pv) => pv.day === dayIdx);
+
+          let linesHtml = '';
+          for (let h = startHour; h < endHour; h++) {
+            const top = (h - startHour) * HOUR_HEIGHT;
+            linesHtml += `<div class="absolute inset-x-0 border-t border-[var(--cal-border)] pointer-events-none" style="top:${top}px"></div>`;
+            linesHtml += `<div class="absolute inset-x-0 border-t border-dashed border-[var(--cal-border-subtle)] pointer-events-none" style="top:${top + HOUR_HEIGHT / 2}px"></div>`;
+          }
+
+          let nowLineHtml = '';
+          if (isToday && nowFloat >= startHour && nowFloat <= endHour) {
+            const nowTop = (nowFloat - startHour) * HOUR_HEIGHT;
+            nowLineHtml = `
+              <div class="absolute inset-x-0 pointer-events-none z-20" style="top:${nowTop}px">
+                <div class="w-2 h-2 rounded-full bg-[var(--cal-now)] -ml-1 -mt-[3px]"></div>
+                <div class="border-t-[1.5px] border-[var(--cal-now)] -mt-[4.5px]"></div>
+              </div>
+            `;
+          }
+
+          let cardsHtml = '';
+          for (const ev of dayEvents) {
+            const top = (ev.start - startHour) * HOUR_HEIGHT + 1;
+            const height = Math.max(24, ev.duration * HOUR_HEIGHT - 2);
+            const leftPct = (ev.col / ev.totalCols) * 100;
+            const widthPct = 100 / ev.totalCols;
+            const cat = ev.category || 'personal';
+            const showLoc = height >= 54 && ev.location;
+            const showNotes = isDay && height >= 76 && ev.notes;
+
+            cardsHtml += `
+              <div role="button" tabindex="0"
+                data-event-id="${escapeHtml(ev.id)}"
+                data-day="${ev.day}"
+                aria-label="${escapeHtml(ev.title)}, ${DAYS[ev.day].full} ${fmtHour12(ev.start)} to ${fmtHour12(ev.start + ev.duration)}"
+                class="cal-event-card"
+                style="--ev-bg:var(--ev-${cat}-bg);--ev-border:var(--ev-${cat}-border);--ev-ink:var(--ev-${cat}-ink);--ev-bar:var(--ev-${cat}-bar);top:${top}px;height:${height}px;left:calc(${leftPct}% + 2px);width:calc(${widthPct}% - 4px);z-index:${10 + ev.col};">
+                <div class="flex items-start justify-between gap-1 leading-tight">
+                  <span class="text-[11.5px] font-semibold truncate">${escapeHtml(ev.title)}</span>
+                  <span class="inline-flex items-center gap-0.5 shrink-0">
+                    ${ev.aiSuggested ? `<span class="mono-num text-[9px] px-1 py-px rounded bg-[var(--cal-accent)] text-white font-semibold" title="AI Suggested">✦ AI</span>` : ''}
+                    ${ev.repeat && ev.repeat !== 'Once' ? `<span class="mono-num text-[9px] opacity-85" title="Repeats ${escapeHtml(ev.repeat)}">↻</span>` : ''}
+                  </span>
+                </div>
+                <div class="mono-num text-[10px] opacity-85 truncate mt-0.5">${fmtHour24(ev.start)}–${fmtHour24(ev.start + ev.duration)} · ${fmtDurationShort(ev.duration)}</div>
+                ${showLoc ? `<div class="text-[10px] opacity-80 truncate mt-0.5">${escapeHtml(ev.location)}</div>` : ''}
+                ${showNotes ? `<div class="text-[10.5px] opacity-75 truncate mt-1">${escapeHtml(ev.notes)}</div>` : ''}
+              </div>
+            `;
+          }
+
+          let ghostHtml = '';
+          for (const pv of dayPreviews) {
+            const top = (pv.start - startHour) * HOUR_HEIGHT + 1;
+            const height = Math.max(26, pv.duration * HOUR_HEIGHT - 2);
+            ghostHtml += `
+              <div class="cal-event-ghost" style="top:${top}px;height:${height}px;left:3px;right:3px;">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-semibold truncate">${escapeHtml(pv.title)}</span>
+                  <span class="mono-num text-[9px] px-1 rounded bg-[var(--cal-accent)] text-white">✦ Preview</span>
+                </div>
+                <div class="mono-num text-[10px] text-[var(--cal-accent)] truncate">${fmtHour24(pv.start)}–${fmtHour24(pv.start + pv.duration)}</div>
+              </div>
+            `;
+          }
+
+          colsHtml += `
+            <div data-grid-day="${dayIdx}" data-start-hour="${startHour}"
+              class="grid-day-col relative border-r last:border-r-0 border-[var(--cal-border)] ${isWeekend ? 'bg-[var(--cal-surface-2)]/35' : ''}"
+              style="height:${gridHeight}px">
+              ${linesHtml}
+              ${nowLineHtml}
+              ${cardsHtml}
+              ${ghostHtml}
+            </div>
+          `;
+        }
+
+        bodyEl.innerHTML = axisHtml + colsHtml;
+      }
+
+      function renderAgendaView(container) {
+        const filtered = getFilteredEvents();
+        const todayStr = new Date().toDateString();
+
+        container.innerHTML = DAYS.map((day) => {
+          const d = getDateForDayIndex(state.weekStart, day.index);
+          const isToday = d.toDateString() === todayStr;
+          const dateLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+          const dayEvents = filtered.filter((ev) => ev.day === day.index).sort((a, b) => a.start - b.start);
+
+          const rowsHtml = dayEvents.length
+            ? dayEvents.map((ev) => {
+                const cat = ev.category || 'personal';
+                return `
+                  <button type="button" data-event-id="${escapeHtml(ev.id)}" data-day="${ev.day}"
+                    class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--cal-surface-2)] border-t border-[var(--cal-border-subtle)] cursor-pointer transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-1 h-8 rounded-full shrink-0" style="background-color:var(--ev-${cat}-bar)"></span>
+                      <div class="mono-num text-xs text-[var(--cal-ink-2)] shrink-0 w-28">
+                        <div>${fmtHour24(ev.start)} – ${fmtHour24(ev.start + ev.duration)}</div>
+                        <div class="text-[10px] text-[var(--cal-muted)]">${fmtDurationShort(ev.duration)}</div>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-[13px] font-semibold text-[var(--cal-ink)] truncate">${escapeHtml(ev.title)}</span>
+                          ${ev.aiSuggested ? `<span class="mono-num text-[9px] px-1.5 py-0.5 rounded bg-[var(--cal-accent-soft)] text-[var(--cal-accent)] font-semibold">✦ AI</span>` : ''}
+                          ${ev.repeat && ev.repeat !== 'Once' ? `<span class="mono-num text-[10px] px-1.5 py-0.5 rounded border border-[var(--cal-border)] bg-[var(--cal-surface-2)] text-[var(--cal-ink-2)]">↻ ${escapeHtml(ev.repeat)}</span>` : ''}
+                        </div>
+                        <div class="text-[11px] text-[var(--cal-muted)] truncate">${escapeHtml(ev.location || cat)}</div>
+                      </div>
+                    </div>
+                    <span class="mono-num text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-[var(--cal-border)] bg-[var(--cal-surface-2)] text-[var(--cal-ink-2)] shrink-0">${escapeHtml(cat)}</span>
+                  </button>
+                `;
+              }).join('')
+            : `<div class="px-3.5 py-2.5 border-t border-[var(--cal-border-subtle)] text-xs text-[var(--cal-muted)]">No scheduled events</div>`;
+
+          return `
+            <section class="rounded-[8px] border border-[var(--cal-border)] bg-[var(--cal-surface)] shadow-[var(--cal-shadow-hairline)] overflow-hidden">
+              <header class="px-3.5 py-2 bg-[var(--cal-surface-2)]/60 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-xs font-semibold text-[var(--cal-ink)]">${escapeHtml(dateLabel)}</h3>
+                  ${isToday ? `<span class="mono-num text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[var(--cal-accent)] text-white">TODAY</span>` : ''}
+                </div>
+                <span class="mono-num text-[10px] text-[var(--cal-muted)]">${dayEvents.length} ${dayEvents.length === 1 ? 'item' : 'items'}</span>
+              </header>
+              <div>${rowsHtml}</div>
+            </section>
+          `;
+        }).join('');
+      }
+
+      /* ======================================================================
+         Render: Agentic Command Terminal Chat Feed
+         ====================================================================== */
+      function renderToolItemHtml(turnId, item, idx) {
+        const isSettled = item.status !== 'draft';
+        const catOptions = ['classes', 'study', 'work', 'exercise', 'appointments', 'personal']
+          .map((c) => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c.charAt(0).toUpperCase() + c.slice(1)}</option>`).join('');
+        const durOptions = [15, 30, 45, 60, 75, 90, 120, 150, 180]
+          .map((m) => `<option value="${m}" ${item.durationMinutes === m ? 'selected' : ''}>${m}m</option>`).join('');
+        const repOptions = ['Once', 'Weekly', 'Biweekly', 'Weekdays', 'Daily']
+          .map((r) => `<option value="${r}" ${item.repeat === r ? 'selected' : ''}>${r}</option>`).join('');
+
+        if (isSettled) {
+          const icon = item.status === 'added' ? '✓' : '—';
+          const verb = item.status === 'added'
+            ? (item.intent === 'move' ? 'Moved' : 'Applied')
+            : 'Dismissed';
+          const whenStr = item.days.length && item.start !== null
+            ? `${item.days.map((d) => DAYS[d].pill).join(', ')} ${fmtHour24(item.start)}`
+            : 'unscheduled';
+          return `
+            <div class="px-2.5 py-2 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] mono-num text-[11px] flex items-center justify-between gap-2">
+              <span class="truncate"><strong class="${item.status === 'added' ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--cal-muted)]'}">${icon} ${verb}:</strong> ${escapeHtml(item.title || 'Event')}</span>
+              <span class="text-[var(--cal-muted)] shrink-0">${escapeHtml(whenStr)}</span>
+            </div>
+          `;
+        }
+
+        const missingTitle = item.missingFields.includes('title');
+        const missingDay = item.missingFields.includes('day');
+        const missingStart = item.missingFields.includes('start');
+
+        const moveDiffHtml = item.intent === 'move'
+          ? `<div class="px-2 py-1 rounded-[5px] bg-[var(--cal-accent-soft)] border border-[var(--cal-accent)]/30 mono-num text-[10px] text-[var(--cal-ink)] flex items-center justify-between gap-2">
+              <span>${DAYS[item.previousDay].pill} ${fmtHour24(item.previousStart)}</span>
+              <span>→</span>
+              <strong class="text-[var(--cal-accent)]">${DAYS[item.days[0]].pill} ${fmtHour24(item.start)}</strong>
+            </div>`
+          : '';
+
+        const dayPillsHtml = DAYS.map((d) => {
+          const on = item.days.includes(d.index);
+          return `<button type="button" data-draft-day="${turnId}:${idx}:${d.index}" aria-pressed="${on}"
+            class="px-1.5 py-0.5 rounded-[4px] border mono-num text-[10px] font-medium cursor-pointer ${
+              on
+                ? 'border-[var(--cal-accent)] bg-[var(--cal-accent)] text-white'
+                : 'border-[var(--cal-border)] bg-[var(--cal-surface)] text-[var(--cal-ink-2)] hover:bg-[var(--cal-surface-2)]'
+            }">${d.pill}</button>`;
+        }).join('');
+
+        return `
+          <div class="p-2.5 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] space-y-2 text-[11px]">
+            ${moveDiffHtml}
+            <div>
+              <label class="block text-[10px] mono-num uppercase text-[var(--cal-muted)] mb-0.5">Title</label>
+              <input type="text" data-draft-field="${turnId}:${idx}:title" value="${escapeHtml(item.title)}" placeholder="Event title required"
+                class="w-full px-2 py-1 rounded-[5px] border text-xs font-medium ${missingTitle ? 'border-amber-500 ring-1 ring-amber-500/40' : 'border-[var(--cal-border)]'}" />
+            </div>
+            <div>
+              <span class="block text-[10px] mono-num uppercase mb-1 ${missingDay ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-[var(--cal-muted)]'}">Day(s) ${missingDay ? '· required' : ''}</span>
+              <div class="flex flex-wrap gap-1 ${missingDay ? 'p-1 rounded border border-amber-500/60' : ''}">${dayPillsHtml}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] mono-num uppercase mb-0.5 ${missingStart ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-[var(--cal-muted)]'}">Start ${missingStart ? '· req' : ''}</label>
+                <input type="time" step="900" data-draft-field="${turnId}:${idx}:start" value="${fmtTimeInput(item.start)}"
+                  class="w-full px-1.5 py-1 rounded-[5px] border mono-num text-[11px] ${missingStart ? 'border-amber-500 ring-1 ring-amber-500/40' : 'border-[var(--cal-border)]'}" />
+              </div>
+              <div>
+                <label class="block text-[10px] mono-num uppercase text-[var(--cal-muted)] mb-0.5">Duration</label>
+                <select data-draft-field="${turnId}:${idx}:durationMinutes" class="w-full px-1.5 py-1 rounded-[5px] border border-[var(--cal-border)] mono-num text-[11px]">${durOptions}</select>
+              </div>
+              <div>
+                <label class="block text-[10px] mono-num uppercase text-[var(--cal-muted)] mb-0.5">Category</label>
+                <select data-draft-field="${turnId}:${idx}:category" class="w-full px-1.5 py-1 rounded-[5px] border border-[var(--cal-border)] text-[11px]">${catOptions}</select>
+              </div>
+              <div>
+                <label class="block text-[10px] mono-num uppercase text-[var(--cal-muted)] mb-0.5">Repeat</label>
+                <select data-draft-field="${turnId}:${idx}:repeat" class="w-full px-1.5 py-1 rounded-[5px] border border-[var(--cal-border)] text-[11px]">${repOptions}</select>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderChat() {
+        const feed = document.getElementById('chatMessages');
+        if (!feed) return;
+
+        feed.innerHTML = state.chatTurns.map((turn) => {
+          if (turn.type === 'welcome') {
+            return `
+              <div class="rounded-[8px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)]/60 p-3 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="mono-num text-[10px] uppercase tracking-wider text-[var(--cal-accent)] font-semibold">Agentic Command Terminal</span>
+                  <span class="mono-num text-[10px] text-[var(--cal-muted)]">100% client-side</span>
+                </div>
+                <p class="text-xs text-[var(--cal-ink-2)] leading-relaxed">Describe an event, a reschedule (<code class="mono-num text-[11px] px-1 rounded bg-[var(--cal-surface)] border border-[var(--cal-border)]">Move Gym to Friday 6pm</code>), or multiple events at once.</p>
+                <div class="space-y-1.5">
+                  <div class="mono-num text-[10px] uppercase tracking-wider text-[var(--cal-muted)]">Starter Commands</div>
+                  <div class="flex flex-col gap-1.5">
+                    ${STARTER_PROMPTS.map((p) => `
+                      <button type="button" data-starter-prompt="${escapeHtml(p)}"
+                        class="starter-chip text-left px-2.5 py-1.5 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] hover:border-[var(--cal-accent)] hover:bg-[var(--cal-accent-soft)] text-[11.5px] text-[var(--cal-ink)] transition-colors cursor-pointer">
+                        <span class="mono-num text-[var(--cal-accent)] mr-1">&gt;</span>${escapeHtml(p)}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          if (turn.type === 'user') {
+            return `
+              <div class="px-3 py-2 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)] text-[12.5px] text-[var(--cal-ink)] flex items-start gap-2">
+                <span class="mono-num text-[var(--cal-accent)] font-semibold select-none">&gt;</span>
+                <span class="break-words">${escapeHtml(turn.text)}</span>
+              </div>
+            `;
+          }
+
+          // Assistant turn with ChainOfThought + Tool diff card
+          const res = turn.result;
+          const allDraft = res.items.filter((it) => it.status === 'draft');
+          const hasDraft = allDraft.length > 0;
+          const canApply = hasDraft && allDraft.every((it) => !it.needsClarification);
+          const toolName = res.intent === 'move' ? 'move_event' : res.intent === 'create_multi' ? 'batch_schedule' : 'schedule_event';
+          const statusLabel = !hasDraft
+            ? (res.items.some((i) => i.status === 'added') ? 'APPLIED' : 'DISMISSED')
+            : (canApply ? 'PREVIEWING ON GRID' : 'NEEDS DETAILS');
+
+          const applyLabel = res.intent === 'move'
+            ? 'Apply Move'
+            : (allDraft.length > 1 ? `Add / Apply (${allDraft.length})` : 'Add / Apply');
+
+          return `
+            <div class="space-y-2">
+              <!-- Collapsible ChainOfThought Pill -->
+              <div class="rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)]/50 overflow-hidden">
+                <button type="button" data-cot-toggle="${turn.id}" aria-expanded="${Boolean(turn.cotExpanded)}"
+                  class="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] mono-num text-[var(--cal-ink-2)] hover:bg-[var(--cal-surface-2)] cursor-pointer">
+                  <span class="truncate">✦ Parsed schedule intent · ${res.reasoningSteps.length} steps</span>
+                  <span>${turn.cotExpanded ? '▴' : '▾'}</span>
+                </button>
+                <div class="${turn.cotExpanded ? '' : 'hidden'} px-2.5 py-2 border-t border-[var(--cal-border)] bg-[var(--cal-surface)] mono-num text-[10px] text-[var(--cal-muted)] space-y-1">
+                  ${res.reasoningSteps.map((s) => `<div>${escapeHtml(s)}</div>`).join('')}
+                </div>
+              </div>
+
+              <!-- Summary line -->
+              <div class="text-xs text-[var(--cal-ink-2)] leading-relaxed px-0.5">${res.summaryHtml}</div>
+
+              <!-- Tool Proposed Event Diff Card -->
+              <div class="rounded-[8px] border border-[var(--cal-border)] bg-[var(--cal-surface-2)]/50 overflow-hidden shadow-[var(--cal-shadow-hairline)]">
+                <div class="px-2.5 py-1.5 border-b border-[var(--cal-border)] bg-[var(--cal-surface-2)] flex items-center justify-between gap-2">
+                  <span class="mono-num text-[10.5px] font-medium text-[var(--cal-ink)]">+ tool: ${toolName}</span>
+                  <span class="mono-num text-[9.5px] px-1.5 py-0.5 rounded border ${
+                    !hasDraft
+                      ? 'border-[var(--cal-border)] text-[var(--cal-muted)] bg-[var(--cal-surface)]'
+                      : (canApply
+                          ? 'border-[var(--cal-accent)]/40 text-[var(--cal-accent)] bg-[var(--cal-accent-soft)]'
+                          : 'border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10')
+                  }">${statusLabel}</span>
+                </div>
+
+                <div class="p-2.5 space-y-2">
+                  ${res.items.map((item, idx) => renderToolItemHtml(turn.id, item, idx)).join('')}
+
+                  ${hasDraft ? `
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                      <span class="text-[10.5px] text-[var(--cal-muted)]">${canApply ? 'Ghost preview active' : 'Pick day & start time'}</span>
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" data-dismiss-turn="${turn.id}"
+                          class="px-2.5 py-1 rounded-[6px] border border-[var(--cal-border)] bg-[var(--cal-surface)] hover:bg-[var(--cal-surface-3)] text-xs font-medium text-[var(--cal-ink-2)] cursor-pointer">Dismiss</button>
+                        <button type="button" data-apply-turn="${turn.id}" ${canApply ? '' : 'disabled'}
+                          class="px-3 py-1 rounded-[6px] bg-[var(--cal-accent)] hover:bg-[var(--cal-accent-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-medium cursor-pointer">${applyLabel}</button>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      /* ======================================================================
+         Actions: Submit Prompt, Apply/Dismiss Draft, Inspector, Undo Toast
+         ====================================================================== */
+      function handlePromptSubmit(rawText) {
+        const text = normalizePrompt(rawText);
+        if (!text) return;
+
+        state.chatTurns.push({ id: makeId(), type: 'user', text });
+
+        // Check if there is an open incomplete draft awaiting clarification
+        const pendingTurn = [...state.chatTurns].reverse().find(
+          (t) => t.type === 'assistant' && t.result && t.result.items.some((i) => i.status === 'draft' && i.needsClarification)
+        );
+
+        let result = null;
+        if (pendingTurn) {
+          result = mergeFollowUpDraft(pendingTurn, text, state.events);
+          if (result) {
+            // Mark older incomplete draft as superseded/dismissed so only the merged draft previews
+            pendingTurn.result.items.forEach((i) => { if (i.status === 'draft') i.status = 'dismissed'; });
+          }
+        }
+        if (!result) {
+          result = parseNLSchedule(text, state.events);
+        }
+
+        state.chatTurns.push({
+          id: makeId(),
+          type: 'assistant',
+          result,
+          cotExpanded: false
+        });
+
+        renderChat();
+        renderCalendar();
+      }
+
+      function applyTurn(turnId) {
+        const turn = state.chatTurns.find((t) => t.id === turnId);
+        if (!turn || !turn.result) return;
+        const drafts = turn.result.items.filter((i) => i.status === 'draft');
+        if (!drafts.length || drafts.some((i) => i.needsClarification)) return;
+
+        state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+        let addedCount = 0;
+        let movedTitle = '';
+
+        for (const item of drafts) {
+          if (item.intent === 'move' && item.targetEventId) {
+            const ev = state.events.find((e) => e.id === item.targetEventId);
+            if (ev) {
+              ev.day = item.days[0];
+              ev.start = item.start;
+              ev.duration = item.durationMinutes / 60;
+              ev.category = item.category;
+              ev.repeat = item.repeat;
+              if (item.location) ev.location = item.location;
+              movedTitle = ev.title;
+            }
+          } else {
+            for (const d of item.days) {
+              state.events.push({
+                id: makeId(),
+                title: item.title.trim(),
+                day: d,
+                start: item.start,
+                duration: item.durationMinutes / 60,
+                category: item.category,
+                repeat: item.repeat,
+                location: item.location || '',
+                notes: 'Added via Planner AI',
+                aiSuggested: true
+              });
+              addedCount++;
+            }
+          }
+          item.status = 'added';
+        }
+
+        saveEvents();
+        renderChat();
+        renderCalendar();
+        showToast(movedTitle ? `Moved "${movedTitle}"` : `Added ${addedCount} event${addedCount === 1 ? '' : 's'}`, true);
+      }
+
+      function dismissTurn(turnId) {
+        const turn = state.chatTurns.find((t) => t.id === turnId);
+        if (!turn || !turn.result) return;
+        turn.result.items.forEach((i) => { if (i.status === 'draft') i.status = 'dismissed'; });
+        renderChat();
+        renderCalendar();
+      }
+
+      /* ======================================================================
+         Event Inspector Modal
+         ====================================================================== */
+      function openInspector(eventId) {
+        const ev = state.events.find((e) => e.id === eventId);
+        if (!ev) return;
+        state.inspectorEventId = ev.id;
+        document.getElementById('inspTitle').value = ev.title;
+        document.getElementById('inspDay').value = String(ev.day);
+        document.getElementById('inspCategory').value = ev.category;
+        document.getElementById('inspStart').value = fmtTimeInput(ev.start);
+        document.getElementById('inspDuration').value = String(Math.round(ev.duration * 60));
+        document.getElementById('inspRepeat').value = ev.repeat || 'Once';
+        document.getElementById('inspLocation').value = ev.location || '';
+        document.getElementById('inspNotes').value = ev.notes || '';
+        document.getElementById('inspectorOverlay').classList.remove('hidden');
+        document.getElementById('inspTitle').focus();
+      }
+
+      function closeInspector() {
+        state.inspectorEventId = null;
+        document.getElementById('inspectorOverlay').classList.add('hidden');
+      }
+
+      function showToast(msg, allowUndo = false) {
+        const toast = document.getElementById('toast');
+        const msgEl = document.getElementById('toastMsg');
+        const undoBtn = document.getElementById('toastUndoBtn');
+        msgEl.textContent = msg;
+        undoBtn.classList.toggle('hidden', !allowUndo || !state.undoSnapshot);
+        toast.classList.remove('hidden');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+      }
+
+      function setMobileAiDrawer(open) {
+        const panel = document.getElementById('aiPanel');
+        const backdrop = document.getElementById('aiBackdrop');
+        const btn = document.getElementById('mobileAiToggleBtn');
+        panel.classList.toggle('is-open', open);
+        backdrop.classList.toggle('hidden', !open);
+        if (btn) btn.setAttribute('aria-expanded', String(open));
+      }
+
+      /* ======================================================================
+         Event Listeners
+         ====================================================================== */
+      function bindEvents() {
+        // Theme Toggle
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark';
+          applyTheme();
+        });
+
+        // View Switcher Tabs
+        document.querySelectorAll('.view-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.view = btn.dataset.view;
+            renderCalendar();
+          });
+        });
+
+        // Week Navigation
+        const shiftWeek = (delta) => {
+          state.weekStart.setDate(state.weekStart.getDate() + delta * 7);
+          renderCalendar();
+        };
+        const goToday = () => {
+          const now = new Date();
+          state.weekStart = getStartOfWeek(now);
+          state.selectedDay = getMondayIndex(now);
+          renderCalendar();
+        };
+
+        document.getElementById('prevWeekBtn').addEventListener('click', () => shiftWeek(-1));
+        document.getElementById('nextWeekBtn').addEventListener('click', () => shiftWeek(1));
+        document.getElementById('todayBtn').addEventListener('click', goToday);
+        document.getElementById('prevWeekMobileBtn').addEventListener('click', () => shiftWeek(-1));
+        document.getElementById('nextWeekMobileBtn').addEventListener('click', () => shiftWeek(1));
+        document.getElementById('todayMobileBtn').addEventListener('click', goToday);
+
+        // Category Filter Pills
+        document.getElementById('categoryFilterBar').addEventListener('click', (e) => {
+          const btn = e.target.closest('.cat-filter-btn');
+          if (!btn) return;
+          state.activeCategory = btn.dataset.category;
+          renderCalendar();
+        });
+
+        // 7-Day Selector Strip
+        document.getElementById('dayStrip').addEventListener('click', (e) => {
+          const btn = e.target.closest('.day-strip-btn');
+          if (!btn) return;
+          state.selectedDay = Number(btn.dataset.day);
+          state.view = 'day';
+          renderCalendar();
+        });
+
+        // Grid header day click -> Day view
+        document.getElementById('gridHeader').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-select-day]');
+          if (!btn) return;
+          state.selectedDay = Number(btn.dataset.selectDay);
+          if (state.view === 'week') {
+            state.view = 'day';
+            renderCalendar();
+          }
+        });
+
+        // Event card click (Grid + Agenda + KPI Next)
+        const handleEventTrigger = (e) => {
+          const card = e.target.closest('[data-event-id]');
+          if (!card || !card.dataset.eventId) return;
+          openInspector(card.dataset.eventId);
+        };
+        document.getElementById('gridBody').addEventListener('click', handleEventTrigger);
+        document.getElementById('agendaViewWrapper').addEventListener('click', handleEventTrigger);
+        document.getElementById('kpiNextBtn').addEventListener('click', handleEventTrigger);
+
+        document.getElementById('gridBody').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            const card = e.target.closest('[data-event-id]');
+            if (card) {
+              e.preventDefault();
+              openInspector(card.dataset.eventId);
+            }
+          }
+        });
+
+        // Inspector Modal Controls
+        document.getElementById('inspectorCloseBtn').addEventListener('click', closeInspector);
+        document.getElementById('inspCancelBtn').addEventListener('click', closeInspector);
+        document.getElementById('inspectorOverlay').addEventListener('click', (e) => {
+          if (e.target.id === 'inspectorOverlay') closeInspector();
+        });
+
+        document.getElementById('inspectorForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const ev = state.events.find((item) => item.id === state.inspectorEventId);
+          if (!ev) return;
+          state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+          ev.title = document.getElementById('inspTitle').value.trim() || ev.title;
+          ev.day = Number(document.getElementById('inspDay').value);
+          ev.category = document.getElementById('inspCategory').value;
+          const parsedStart = parseTimeInput(document.getElementById('inspStart').value);
+          if (parsedStart !== null) ev.start = parsedStart;
+          ev.duration = Number(document.getElementById('inspDuration').value) / 60;
+          ev.repeat = document.getElementById('inspRepeat').value;
+          ev.location = document.getElementById('inspLocation').value.trim();
+          ev.notes = document.getElementById('inspNotes').value.trim();
+          saveEvents();
+          closeInspector();
+          renderCalendar();
+          showToast(`Saved "${ev.title}"`, true);
+        });
+
+        document.getElementById('inspDeleteBtn').addEventListener('click', () => {
+          const idx = state.events.findIndex((item) => item.id === state.inspectorEventId);
+          if (idx === -1) return;
+          state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+          const [removed] = state.events.splice(idx, 1);
+          saveEvents();
+          closeInspector();
+          renderCalendar();
+          showToast(`Deleted "${removed.title}"`, true);
+        });
+
+        document.getElementById('inspDuplicateBtn').addEventListener('click', () => {
+          const ev = state.events.find((item) => item.id === state.inspectorEventId);
+          if (!ev) return;
+          state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+          const copy = { ...ev, id: makeId(), title: `${ev.title} (copy)`, day: (ev.day + 1) % 7 };
+          state.events.push(copy);
+          saveEvents();
+          closeInspector();
+          renderCalendar();
+          showToast(`Duplicated "${ev.title}"`, true);
+        });
+
+        // Undo Toast
+        document.getElementById('toastUndoBtn').addEventListener('click', () => {
+          if (!state.undoSnapshot) return;
+          state.events = state.undoSnapshot;
+          state.undoSnapshot = null;
+          saveEvents();
+          renderCalendar();
+          document.getElementById('toast').classList.add('hidden');
+        });
+
+        // Mobile AI Drawer
+        document.getElementById('mobileAiToggleBtn').addEventListener('click', () => {
+          const isOpen = document.getElementById('aiPanel').classList.contains('is-open');
+          setMobileAiDrawer(!isOpen);
+        });
+        document.getElementById('closeAiDrawerBtn').addEventListener('click', () => setMobileAiDrawer(false));
+        document.getElementById('aiBackdrop').addEventListener('click', () => setMobileAiDrawer(false));
+
+        // Clear Chat
+        document.getElementById('clearChatBtn').addEventListener('click', () => {
+          state.chatTurns = [createWelcomeTurn()];
+          renderChat();
+          renderCalendar();
+        });
+
+        // Chat Form
+        const chatInput = document.getElementById('chatInput');
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = chatInput.value;
+          if (!val.trim()) return;
+          chatInput.value = '';
+          handlePromptSubmit(val);
+        });
+
+        chatInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('chatForm').requestSubmit();
+          }
+        });
+
+        // Chat Feed Delegated Actions (Starter chips, CoT, Draft edits, Apply/Dismiss)
+        const chatFeed = document.getElementById('chatMessages');
+        chatFeed.addEventListener('click', (e) => {
+          const starter = e.target.closest('[data-starter-prompt]');
+          if (starter) {
+            handlePromptSubmit(starter.dataset.starterPrompt);
+            return;
+          }
+
+          const cotBtn = e.target.closest('[data-cot-toggle]');
+          if (cotBtn) {
+            const turn = state.chatTurns.find((t) => t.id === cotBtn.dataset.cotToggle);
+            if (turn) {
+              turn.cotExpanded = !turn.cotExpanded;
+              renderChat();
+            }
+            return;
+          }
+
+          const dayBtn = e.target.closest('[data-draft-day]');
+          if (dayBtn) {
+            const [turnId, idxStr, dayStr] = dayBtn.dataset.draftDay.split(':');
+            const turn = state.chatTurns.find((t) => t.id === turnId);
+            const item = turn?.result?.items[Number(idxStr)];
+            if (item && item.status === 'draft') {
+              const d = Number(dayStr);
+              if (item.intent === 'move') {
+                item.days = [d];
+              } else {
+                const pos = item.days.indexOf(d);
+                if (pos >= 0) item.days.splice(pos, 1);
+                else item.days.push(d);
+                item.days.sort((a, b) => a - b);
+              }
+              recomputeItemMissing(item);
+              renderChat();
+              renderCalendar();
+            }
+            return;
+          }
+
+          const applyBtn = e.target.closest('[data-apply-turn]');
+          if (applyBtn) {
+            applyTurn(applyBtn.dataset.applyTurn);
+            return;
+          }
+
+          const dismissBtn = e.target.closest('[data-dismiss-turn]');
+          if (dismissBtn) {
+            dismissTurn(dismissBtn.dataset.dismissTurn);
+          }
+        });
+
+        chatFeed.addEventListener('input', (e) => {
+          const fieldEl = e.target.closest('[data-draft-field]');
+          if (!fieldEl) return;
+          const [turnId, idxStr, prop] = fieldEl.dataset.draftField.split(':');
+          const turn = state.chatTurns.find((t) => t.id === turnId);
+          const item = turn?.result?.items[Number(idxStr)];
+          if (!item || item.status !== 'draft') return;
+
+          if (prop === 'title') item.title = fieldEl.value;
+          else if (prop === 'start') item.start = parseTimeInput(fieldEl.value);
+          else if (prop === 'durationMinutes') item.durationMinutes = Number(fieldEl.value);
+          else if (prop === 'category') item.category = fieldEl.value;
+          else if (prop === 'repeat') item.repeat = fieldEl.value;
+
+          recomputeItemMissing(item);
+          // Re-render calendar ghost preview & update Apply button disabled state without losing input focus
+          renderCalendar();
+          const applyBtn = chatFeed.querySelector(`[data-apply-turn="${turnId}"]`);
+          if (applyBtn) {
+            const canApply = turn.result.items.filter((i) => i.status === 'draft').every((i) => !i.needsClarification);
+            applyBtn.disabled = !canApply;
+          }
+        });
+
+        // Keyboard shortcuts: Cmd/Ctrl+K, Escape, T
+        document.addEventListener('keydown', (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            if (window.innerWidth < 1060) setMobileAiDrawer(true);
+            chatInput.focus();
+          } else if (e.key === 'Escape') {
+            closeInspector();
+            setMobileAiDrawer(false);
+          } else if (e.key.toLowerCase() === 't' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
+            goToday();
+          }
+        });
+
+        window.addEventListener('resize', () => renderDayStrip());
+      }
+
+      // Initialize
+      applyTheme();
+      bindEvents();
+      renderChat();
+      renderCalendar();
+    })();
+  </script>
+</body>
+</html>

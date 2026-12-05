@@ -1,0 +1,2026 @@
+<!doctype html>
+<html lang="en" class="light" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#eef3fb" id="themeColorMeta" />
+  <title>Smart Week Planner — Cupertino Glass &amp; Tactile Bento</title>
+
+  <!-- Inline SVG data-URI favicon (zero /favicon.ico 404) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='24' y2='24' gradientUnits='userSpaceOnUse'%3E%3Cstop stop-color='%23006FEE'/%3E%3Cstop offset='1' stop-color='%237828C8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='7' fill='url(%23g)'/%3E%3Crect x='5.5' y='6.5' width='13' height='11' rx='2.5' stroke='white' stroke-width='1.8'/%3E%3Cpath d='M5.5 10.5h13' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Plus Jakarta Sans + Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+
+  <!-- Tailwind CSS v4 Browser Runtime -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <style type="text/tailwindcss">
+    @custom-variant dark (&:where(.dark, .dark *, .dark-theme, .dark-theme *));
+    @theme {
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+
+  <style>
+    :root, .light, .light-theme {
+      color-scheme: light;
+      --bg-canvas: #eef3fb;
+      --bg-mesh:
+        radial-gradient(at 12% 8%, rgba(0, 111, 238, 0.12) 0px, transparent 48%),
+        radial-gradient(at 88% 12%, rgba(120, 40, 200, 0.10) 0px, transparent 46%),
+        radial-gradient(at 52% 92%, rgba(23, 201, 100, 0.09) 0px, transparent 50%);
+      --glass-surface: rgba(255, 255, 255, 0.74);
+      --glass-elevated: rgba(255, 255, 255, 0.90);
+      --glass-subtle: rgba(241, 245, 249, 0.72);
+      --glass-border: rgba(15, 23, 42, 0.09);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --ink-primary: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+
+      --azure: #006FEE;
+      --azure-soft: rgba(0, 111, 238, 0.12);
+      --azure-ink: #004493;
+      --mint: #17C964;
+      --mint-soft: rgba(23, 201, 100, 0.15);
+      --mint-ink: #095028;
+      --violet: #7828C8;
+      --violet-soft: rgba(120, 40, 200, 0.13);
+      --violet-ink: #481878;
+      --amber: #F5A524;
+      --amber-soft: rgba(245, 165, 36, 0.16);
+      --amber-ink: #784906;
+      --rose: #F31260;
+      --rose-soft: rgba(243, 18, 96, 0.13);
+      --rose-ink: #7A0930;
+      --slate: #64748B;
+      --slate-soft: rgba(100, 116, 139, 0.15);
+      --slate-ink: #334155;
+
+      --now-color: #F31260;
+      --radius-bento: 20px;
+      --radius-card: 16px;
+      --shadow-ambient: 0 12px 36px -8px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+
+      /* Event Category Tokens (High-Contrast >= 7:1) */
+      --ev-classes-bg: rgba(120, 40, 200, 0.12);
+      --ev-classes-border: rgba(120, 40, 200, 0.28);
+      --ev-classes-ink: #481878;
+      --ev-classes-bar: #7828C8;
+
+      --ev-study-bg: rgba(23, 201, 100, 0.14);
+      --ev-study-border: rgba(23, 201, 100, 0.30);
+      --ev-study-ink: #095028;
+      --ev-study-bar: #17C964;
+
+      --ev-work-bg: rgba(245, 165, 36, 0.16);
+      --ev-work-border: rgba(245, 165, 36, 0.34);
+      --ev-work-ink: #784906;
+      --ev-work-bar: #F5A524;
+
+      --ev-exercise-bg: rgba(0, 111, 238, 0.12);
+      --ev-exercise-border: rgba(0, 111, 238, 0.28);
+      --ev-exercise-ink: #004493;
+      --ev-exercise-bar: #006FEE;
+
+      --ev-appointments-bg: rgba(243, 18, 96, 0.12);
+      --ev-appointments-border: rgba(243, 18, 96, 0.28);
+      --ev-appointments-ink: #7A0930;
+      --ev-appointments-bar: #F31260;
+
+      --ev-personal-bg: rgba(100, 116, 139, 0.14);
+      --ev-personal-border: rgba(100, 116, 139, 0.28);
+      --ev-personal-ink: #334155;
+      --ev-personal-bar: #64748B;
+    }
+
+    .dark, .dark-theme {
+      color-scheme: dark;
+      --bg-canvas: #070b14;
+      --bg-mesh:
+        radial-gradient(at 12% 8%, rgba(51, 142, 247, 0.18) 0px, transparent 50%),
+        radial-gradient(at 88% 12%, rgba(147, 83, 211, 0.16) 0px, transparent 48%),
+        radial-gradient(at 52% 92%, rgba(23, 201, 100, 0.10) 0px, transparent 52%);
+      --glass-surface: rgba(17, 24, 39, 0.76);
+      --glass-elevated: rgba(24, 34, 54, 0.90);
+      --glass-subtle: rgba(30, 41, 59, 0.65);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --ink-primary: #f8fafc;
+      --ink-secondary: #cbd5e1;
+      --ink-muted: #94a3b8;
+
+      --azure: #338EF7;
+      --azure-soft: rgba(51, 142, 247, 0.20);
+      --azure-ink: #99C7FB;
+      --mint: #45D483;
+      --mint-soft: rgba(69, 212, 131, 0.22);
+      --mint-ink: #A2E9C1;
+      --violet: #9353D3;
+      --violet-soft: rgba(147, 83, 211, 0.24);
+      --violet-ink: #D4B4F5;
+      --amber: #F7B750;
+      --amber-soft: rgba(247, 183, 80, 0.22);
+      --amber-ink: #FDE2B8;
+      --rose: #F54180;
+      --rose-soft: rgba(245, 65, 128, 0.22);
+      --rose-ink: #FBB0CA;
+      --slate: #94A3B8;
+      --slate-soft: rgba(148, 163, 184, 0.22);
+      --slate-ink: #E2E8F0;
+
+      --now-color: #F54180;
+      --shadow-ambient: 0 16px 40px -8px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+
+      --ev-classes-bg: rgba(147, 83, 211, 0.22);
+      --ev-classes-border: rgba(147, 83, 211, 0.42);
+      --ev-classes-ink: #E8D5FA;
+      --ev-classes-bar: #9353D3;
+
+      --ev-study-bg: rgba(69, 212, 131, 0.19);
+      --ev-study-border: rgba(69, 212, 131, 0.38);
+      --ev-study-ink: #B7F4D1;
+      --ev-study-bar: #45D483;
+
+      --ev-work-bg: rgba(247, 183, 80, 0.20);
+      --ev-work-border: rgba(247, 183, 80, 0.40);
+      --ev-work-ink: #FDE2B8;
+      --ev-work-bar: #F7B750;
+
+      --ev-exercise-bg: rgba(51, 142, 247, 0.21);
+      --ev-exercise-border: rgba(51, 142, 247, 0.40);
+      --ev-exercise-ink: #B8D9FC;
+      --ev-exercise-bar: #338EF7;
+
+      --ev-appointments-bg: rgba(245, 65, 128, 0.20);
+      --ev-appointments-border: rgba(245, 65, 128, 0.40);
+      --ev-appointments-ink: #FBB0CA;
+      --ev-appointments-bar: #F54180;
+
+      --ev-personal-bg: rgba(148, 163, 184, 0.18);
+      --ev-personal-border: rgba(148, 163, 184, 0.36);
+      --ev-personal-ink: #E2E8F0;
+      --ev-personal-bar: #94A3B8;
+    }
+
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background-color: var(--bg-canvas);
+        background-image: var(--bg-mesh);
+        background-attachment: fixed;
+        color: var(--ink-primary);
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      h1, h2, h3, .font-display {
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+      }
+
+      button, input, select, textarea {
+        font-family: inherit;
+        color: inherit;
+      }
+
+      input, select, textarea {
+        background: var(--glass-elevated);
+        color: var(--ink-primary);
+        color-scheme: inherit;
+      }
+
+      button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+        outline: 2px solid var(--azure);
+        outline-offset: 2px;
+      }
+    }
+
+    .hidden { display: none !important; }
+
+    .tabular-mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular-nums-sans {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .glass-panel {
+      background: var(--glass-surface);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-highlight), var(--shadow-ambient);
+    }
+
+    .glass-elevated {
+      background: var(--glass-elevated);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-highlight), var(--shadow-ambient);
+    }
+
+    /* Animate UI Spring-Animated Sliding Pill Tabs */
+    .view-pill-track {
+      position: relative;
+      background: var(--glass-subtle);
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .view-pill-indicator {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      border-radius: 9999px;
+      background: var(--azure);
+      box-shadow: 0 4px 12px rgba(0, 111, 238, 0.34);
+      transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1), width 280ms cubic-bezier(0.34, 1.4, 0.64, 1);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .view-tab-btn {
+      position: relative;
+      z-index: 2;
+      transition: color 200ms ease;
+    }
+
+    /* Two-column Bento + Copilot Grid */
+    .bento-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 20px;
+    }
+
+    @media (max-width: 1059px) {
+      .bento-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+      }
+      #copilotSheet {
+        position: fixed;
+        inset: 68px 12px 12px 12px;
+        z-index: 50;
+        height: auto !important;
+        transform: translateY(115%);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+      }
+      #copilotSheet.is-open {
+        transform: translateY(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
+    /* Frosted Squircle Event Card */
+    .bento-event-card {
+      position: absolute;
+      border-radius: 14px;
+      border: 1px solid var(--ev-border);
+      border-left: 3.5px solid var(--ev-bar);
+      background: var(--ev-bg);
+      color: var(--ev-ink);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      padding: 5px 8px;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 160ms ease;
+    }
+    .bento-event-card:hover {
+      transform: translateY(-1px) scale(1.01);
+      box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.18);
+      z-index: 25 !important;
+    }
+
+    .event-ghost {
+      position: absolute;
+      border-radius: 14px;
+      border: 1.5px dashed var(--azure);
+      background: var(--azure-soft);
+      color: var(--ink-primary);
+      backdrop-filter: blur(10px);
+      padding: 5px 8px;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    /* KokonutUI Shimmer Skeleton */
+    @keyframes shimmerSweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .shimmer-bar {
+      background: linear-gradient(90deg, var(--glass-subtle) 25%, var(--azure-soft) 50%, var(--glass-subtle) 75%);
+      background-size: 200% 100%;
+      animation: shimmerSweep 1.2s infinite linear;
+    }
+
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Floating Frosted Glass Navbar (HeroUI + Animate UI) -->
+  <div class="sticky top-0 z-30 px-3 sm:px-5 pt-2.5">
+    <header class="max-w-[1440px] mx-auto glass-panel rounded-[20px] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Left: Gallery back + Cupertino Squircle + Greeting -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <a href="../../index.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--glass-subtle)] hover:bg-[var(--glass-elevated)] border border-[var(--glass-border)] text-xs font-semibold text-[var(--ink-secondary)] shrink-0 transition-colors" title="Back to UI Exploration Gallery">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
+          <span>Gallery</span>
+        </a>
+
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-[11px] inline-flex items-center justify-center text-white shrink-0 shadow-md" style="background:linear-gradient(135deg,#006FEE,#7828C8);" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M3 9.5h18M8 2.5v3M16 2.5v3"/></svg>
+          </span>
+          <div class="min-w-0">
+            <h1 class="font-display font-bold text-[14px] sm:text-[15px] tracking-tight text-[var(--ink-primary)] truncate leading-tight">Smart Week Planner</h1>
+            <p id="greetingChip" class="hidden sm:block text-[11px] font-medium text-[var(--ink-muted)] truncate">Cupertino Glass &amp; Bento</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Animate UI Spring Sliding Pill View Tabs -->
+      <div id="viewTabList" role="tablist" aria-label="Calendar view" class="view-pill-track inline-flex items-center p-[3px] rounded-full shrink-0">
+        <div id="viewPillIndicator" class="view-pill-indicator" aria-hidden="true"></div>
+        <button role="tab" type="button" data-view="week" aria-selected="true" class="view-tab-btn px-3 sm:px-4 py-1 rounded-full text-xs font-semibold cursor-pointer">Week</button>
+        <button role="tab" type="button" data-view="day" aria-selected="false" class="view-tab-btn px-3 sm:px-4 py-1 rounded-full text-xs font-semibold cursor-pointer">Day</button>
+        <button role="tab" type="button" data-view="agenda" aria-selected="false" class="view-tab-btn px-3 sm:px-4 py-1 rounded-full text-xs font-semibold cursor-pointer">Agenda</button>
+      </div>
+
+      <!-- Right: Today + Light/Dark Toggle + Mobile Copilot Sheet Trigger -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="todayBtn" type="button" class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full bg-[var(--glass-subtle)] hover:bg-[var(--glass-elevated)] border border-[var(--glass-border)] text-xs font-semibold text-[var(--ink-primary)] cursor-pointer transition-colors">Today</button>
+
+        <button id="themeToggleBtn" type="button" aria-label="Toggle Light/Dark theme" aria-pressed="false"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--glass-subtle)] hover:bg-[var(--glass-elevated)] border border-[var(--glass-border)] text-xs font-semibold text-[var(--ink-primary)] cursor-pointer transition-colors">
+          <span id="themeToggleIcon" aria-hidden="true">☾</span>
+          <span id="themeToggleLabel">Dark</span>
+        </button>
+
+        <button id="mobileCopilotBtn" type="button" aria-expanded="false" aria-controls="copilotSheet"
+          class="inline-flex min-[1060px]:hidden items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold text-white shadow-md cursor-pointer"
+          style="background:linear-gradient(135deg,#006FEE,#7828C8);">
+          <span>✦</span>
+          <span>Copilot</span>
+        </button>
+      </div>
+    </header>
+  </div>
+
+  <!-- Main Content Shell -->
+  <div class="max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 flex-1">
+    <div class="bento-workspace items-start">
+
+      <!-- Left Canvas: Tremor Bento KPI Strip + Calendar Controls + Views -->
+      <main class="min-w-0 space-y-4">
+
+        <!-- 3-Tile Tremor Bento KPI Strip -->
+        <section aria-label="Weekly schedule insights" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <!-- Tile 1: Focus & Scheduled Hours + Segmented Tracker Bar -->
+          <div class="glass-panel rounded-[20px] p-4 flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Scheduled Load</span>
+              <span id="kpiEventCountPill" class="tabular-nums-sans px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:var(--azure-soft);color:var(--azure-ink);">10 events</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="kpiTotalHours" class="font-display text-2xl font-extrabold tracking-tight tabular-nums-sans text-[var(--ink-primary)]">12.0h</span>
+              <span id="kpiFocusHoursSub" class="text-xs font-medium text-[var(--ink-secondary)]">this week</span>
+            </div>
+            <!-- Tremor Segmented Tracker Bar -->
+            <div id="tremorTrackerBar" class="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--glass-subtle)] p-0.5" aria-label="Category distribution bar"></div>
+          </div>
+
+          <!-- Tile 2: Free Focus Blocks -->
+          <div class="glass-panel rounded-[20px] p-4 flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">Free Focus Blocks</span>
+              <span id="kpiOpenHoursPill" class="tabular-nums-sans px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:var(--mint-soft);color:var(--mint-ink);">72.0h open</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="kpiFreeBlocksCount" class="font-display text-2xl font-extrabold tracking-tight tabular-nums-sans text-[var(--ink-primary)]">—</span>
+              <span class="text-xs font-medium text-[var(--ink-secondary)]">blocks ≥ 1h</span>
+            </div>
+            <div id="kpiLongestBlock" class="text-xs font-medium text-[var(--ink-secondary)] truncate">Longest window: —</div>
+          </div>
+
+          <!-- Tile 3: Next Up -->
+          <button id="kpiNextCardBtn" type="button" class="glass-panel rounded-[20px] p-4 flex flex-col justify-between gap-2.5 text-left hover:scale-[1.01] transition-transform cursor-pointer">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                <span class="w-2 h-2 rounded-full animate-pulse" style="background:var(--mint);"></span>
+                <span>Next Up</span>
+              </span>
+              <span id="kpiNextDayPill" class="tabular-mono px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:var(--violet-soft);color:var(--violet-ink);">—</span>
+            </div>
+            <div id="kpiNextTitle" class="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)] truncate w-full">—</div>
+            <div id="kpiNextMeta" class="text-xs font-medium text-[var(--ink-secondary)] truncate w-full tabular-nums-sans">—</div>
+          </button>
+        </section>
+
+        <!-- Controls Row: Week Range Nav + HeroUI Category Filter Pills + 7-Day Selector Strip -->
+        <section class="glass-panel rounded-[20px] p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <!-- Week Navigator -->
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-[var(--glass-subtle)] border border-[var(--glass-border)] px-1.5 py-1">
+              <button id="prevWeekBtn" type="button" aria-label="Previous week" class="w-7 h-7 rounded-full hover:bg-[var(--glass-elevated)] inline-flex items-center justify-center text-sm font-semibold cursor-pointer">‹</button>
+              <span id="weekRangeLabel" class="px-2 text-xs font-semibold text-[var(--ink-primary)] tabular-nums-sans whitespace-nowrap">Nov 30 – Dec 6 · W49</span>
+              <button id="nextWeekBtn" type="button" aria-label="Next week" class="w-7 h-7 rounded-full hover:bg-[var(--glass-elevated)] inline-flex items-center justify-center text-sm font-semibold cursor-pointer">›</button>
+            </div>
+
+            <!-- HeroUI Category Filter Pills -->
+            <div id="categoryFilterBar" role="group" aria-label="Filter by category" class="flex items-center gap-1.5 overflow-x-auto thin-scroll max-w-full pb-0.5"></div>
+          </div>
+
+          <!-- 7-Day Selector Strip (Day view or <768px) -->
+          <div id="dayStrip" class="hidden grid grid-cols-7 gap-1.5" role="group" aria-label="Select day"></div>
+        </section>
+
+        <!-- Calendar Views Container -->
+        <section aria-label="Calendar schedule">
+          <!-- Week & Day Proportional Time Grid -->
+          <div id="scheduleView" class="glass-panel rounded-[20px] overflow-hidden">
+            <div class="overflow-x-auto thin-scroll">
+              <div id="gridInner" class="min-w-[660px]">
+                <div id="gridHeader" class="grid border-b border-[var(--glass-border)] bg-[var(--glass-subtle)]"></div>
+                <div id="gridBody" class="grid relative"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Agenda View -->
+          <div id="agendaView" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+        </section>
+      </main>
+
+      <!-- Mobile Backdrop -->
+      <div id="copilotBackdrop" class="hidden fixed inset-0 bg-slate-950/50 backdrop-blur-sm z-40 min-[1060px]:hidden"></div>
+
+      <!-- Right Column: Conversational Copilot Sheet (CopilotKit + KokonutUI) -->
+      <aside id="copilotSheet" aria-label="Planner Copilot Sheet" aria-hidden="false"
+        class="glass-elevated rounded-[20px] flex flex-col overflow-hidden min-[1060px]:sticky min-[1060px]:top-[84px] min-[1060px]:h-[calc(100vh-104px)]">
+
+        <!-- Copilot Header -->
+        <div class="shrink-0 px-4 py-3 border-b border-[var(--glass-border)] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-[11px] inline-flex items-center justify-center text-white text-sm font-bold shadow-sm shrink-0" style="background:linear-gradient(135deg,#006FEE,#7828C8);">✦</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h2 class="font-display text-sm font-bold text-[var(--ink-primary)] truncate">Planner Copilot</h2>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:var(--mint-soft);color:var(--mint-ink);">
+                  <span class="w-1.5 h-1.5 rounded-full" style="background:var(--mint);"></span>
+                  <span>Offline NL Engine</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="clearChatBtn" type="button" class="px-2.5 py-1 rounded-full bg-[var(--glass-subtle)] hover:bg-[var(--glass-elevated)] border border-[var(--glass-border)] text-[11px] font-semibold text-[var(--ink-secondary)] cursor-pointer">Clear</button>
+            <button id="closeCopilotBtn" type="button" aria-label="Close Copilot Sheet" class="inline-flex min-[1060px]:hidden w-7 h-7 rounded-full bg-[var(--glass-subtle)] border border-[var(--glass-border)] items-center justify-center text-xs font-bold cursor-pointer">✕</button>
+          </div>
+        </div>
+
+        <!-- Copilot Feed -->
+        <div id="chatMessages" aria-live="polite" class="flex-1 min-h-0 overflow-y-auto thin-scroll p-3.5 space-y-3"></div>
+
+        <!-- KokonutUI Composer -->
+        <form id="chatForm" class="shrink-0 p-3 border-t border-[var(--glass-border)] bg-[var(--glass-subtle)]">
+          <div class="rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-elevated)] p-2.5 focus-within:ring-2 focus-within:ring-[var(--azure)] transition-shadow">
+            <textarea id="chatInput" rows="2" placeholder="Ask Copilot to schedule, move, or plan… (⌘K)" class="w-full resize-none bg-transparent text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none leading-snug"></textarea>
+            <div class="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-[var(--glass-border)]">
+              <span class="tabular-mono text-[10px] text-[var(--ink-muted)]">Enter sends · ⌘K focus</span>
+              <button id="chatSendBtn" type="submit" aria-label="Send message"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-95"
+                style="background:linear-gradient(135deg,#006FEE,#338EF7);">
+                <span>Send</span>
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2L7 9M14 2l-4 12-3-5-5-3 12-4z"/></svg>
+              </button>
+            </div>
+          </div>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <!-- HeroUI Frosted Event Inspector Modal -->
+  <div id="inspectorOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-3">
+    <div id="inspectorDialog" role="dialog" aria-modal="true" aria-labelledby="inspectorTitleHeading" class="w-full max-w-md glass-elevated rounded-[22px] overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--glass-border)] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full" style="background:var(--azure);"></span>
+          <h3 id="inspectorTitleHeading" class="font-display text-base font-bold text-[var(--ink-primary)]">Event Inspector</h3>
+        </div>
+        <button id="inspectorCloseBtn" type="button" aria-label="Close inspector" class="w-8 h-8 rounded-full bg-[var(--glass-subtle)] hover:bg-[var(--glass-elevated)] border border-[var(--glass-border)] text-xs font-bold cursor-pointer">✕</button>
+      </div>
+
+      <form id="inspectorForm" class="p-5 space-y-3.5 text-xs">
+        <div>
+          <label for="inspTitle" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Title</label>
+          <input id="inspTitle" type="text" required class="w-full px-3 py-2 rounded-[12px] border border-[var(--glass-border)] text-sm font-semibold" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="inspDay" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Day</label>
+            <select id="inspDay" class="w-full px-2.5 py-2 rounded-[12px] border border-[var(--glass-border)] font-medium">
+              <option value="0">Monday</option>
+              <option value="1">Tuesday</option>
+              <option value="2">Wednesday</option>
+              <option value="3">Thursday</option>
+              <option value="4">Friday</option>
+              <option value="5">Saturday</option>
+              <option value="6">Sunday</option>
+            </select>
+          </div>
+          <div>
+            <label for="inspCategory" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Category</label>
+            <select id="inspCategory" class="w-full px-2.5 py-2 rounded-[12px] border border-[var(--glass-border)] font-medium">
+              <option value="classes">Classes</option>
+              <option value="study">Study</option>
+              <option value="work">Work</option>
+              <option value="exercise">Exercise</option>
+              <option value="appointments">Appointments</option>
+              <option value="personal">Personal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="inspStart" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Start</label>
+            <input id="inspStart" type="time" step="900" class="w-full px-2 py-2 rounded-[12px] border border-[var(--glass-border)] tabular-mono" />
+          </div>
+          <div>
+            <label for="inspDuration" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Duration</label>
+            <select id="inspDuration" class="w-full px-2 py-2 rounded-[12px] border border-[var(--glass-border)] tabular-mono">
+              <option value="15">15m</option>
+              <option value="30">30m</option>
+              <option value="45">45m</option>
+              <option value="60">60m (1h)</option>
+              <option value="75">75m (1.25h)</option>
+              <option value="90">90m (1.5h)</option>
+              <option value="120">120m (2h)</option>
+              <option value="150">150m (2.5h)</option>
+              <option value="180">180m (3h)</option>
+            </select>
+          </div>
+          <div>
+            <label for="inspRepeat" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Repeat</label>
+            <select id="inspRepeat" class="w-full px-2 py-2 rounded-[12px] border border-[var(--glass-border)]">
+              <option value="Once">Once</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Biweekly">Biweekly</option>
+              <option value="Weekdays">Weekdays</option>
+              <option value="Daily">Daily</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="inspLocation" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Location</label>
+          <input id="inspLocation" type="text" placeholder="Room, gym, or video link" class="w-full px-3 py-2 rounded-[12px] border border-[var(--glass-border)]" />
+        </div>
+
+        <div>
+          <label for="inspNotes" class="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">Notes</label>
+          <textarea id="inspNotes" rows="2" placeholder="Optional details" class="w-full px-3 py-2 rounded-[12px] border border-[var(--glass-border)] resize-none"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-[var(--glass-border)] flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="inspDeleteBtn" type="button" class="px-3 py-1.5 rounded-full font-semibold cursor-pointer" style="background:var(--rose-soft);color:var(--rose-ink);">Delete</button>
+            <button id="inspDuplicateBtn" type="button" class="px-3 py-1.5 rounded-full bg-[var(--glass-subtle)] border border-[var(--glass-border)] font-semibold cursor-pointer">Duplicate</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="inspCancelBtn" type="button" class="px-3 py-1.5 rounded-full bg-[var(--glass-subtle)] border border-[var(--glass-border)] font-semibold cursor-pointer">Cancel</button>
+            <button id="inspSaveBtn" type="submit" class="px-4 py-1.5 rounded-full font-semibold text-white shadow-md cursor-pointer" style="background:var(--azure);">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Undo Toast -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 glass-elevated rounded-full px-4 py-2 flex items-center gap-3 text-xs font-semibold">
+    <span id="toastMsg">Updated</span>
+    <button id="toastUndoBtn" type="button" class="hidden underline cursor-pointer" style="color:var(--azure);">Undo</button>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_EVENTS = 'swp-proto-b-events-v1';
+      const STORAGE_THEME = 'swp-proto-b-theme-v1';
+      const HOUR_HEIGHT = 56;
+
+      const DAYS = [
+        { index: 0, short: 'MON', pill: 'Mo', full: 'Monday' },
+        { index: 1, short: 'TUE', pill: 'Tu', full: 'Tuesday' },
+        { index: 2, short: 'WED', pill: 'We', full: 'Wednesday' },
+        { index: 3, short: 'THU', pill: 'Th', full: 'Thursday' },
+        { index: 4, short: 'FRI', pill: 'Fr', full: 'Friday' },
+        { index: 5, short: 'SAT', pill: 'Sa', full: 'Saturday' },
+        { index: 6, short: 'SUN', pill: 'Su', full: 'Sunday' }
+      ];
+
+      const CATEGORIES = [
+        { id: 'all', label: 'All', color: 'var(--azure)' },
+        { id: 'classes', label: 'Classes', color: 'var(--violet)' },
+        { id: 'study', label: 'Study', color: 'var(--mint)' },
+        { id: 'work', label: 'Work', color: 'var(--amber)' },
+        { id: 'exercise', label: 'Exercise', color: 'var(--azure)' },
+        { id: 'appointments', label: 'Appointments', color: 'var(--rose)' },
+        { id: 'personal', label: 'Personal', color: 'var(--slate)' }
+      ];
+
+      const STARTER_PROMPTS = [
+        'Add Dentist appointment on Thursday at 3pm for 45m',
+        'Schedule Deep Work Tuesday 9am-11am weekly',
+        'Move Gym to Friday 6pm',
+        'Add Study session Wed 4pm and Yoga Sat 9am'
+      ];
+
+      function createSampleEvents() {
+        return [
+          { id: 'ev-1', title: 'Math class', day: 0, start: 9.0, duration: 1.25, category: 'classes', repeat: 'Weekly', location: 'Hall B · Room 204', notes: 'Linear algebra & calculus review', aiSuggested: false },
+          { id: 'ev-6', title: 'Algorithm Sprint', day: 0, start: 9.5, duration: 1.5, category: 'study', repeat: 'Once', location: 'Engineering Hub', notes: 'Suggested deep-focus block for graph problems', aiSuggested: true },
+          { id: 'ev-2', title: 'Team project', day: 1, start: 13.5, duration: 1.5, category: 'work', repeat: 'Weekly', location: 'Library Pod 3', notes: 'Sprint sync and prototype review', aiSuggested: false },
+          { id: 'ev-7', title: 'Morning Mobility', day: 1, start: 8.0, duration: 0.75, category: 'exercise', repeat: 'Weekdays', location: 'Home Mat', notes: 'AI-recommended posture & mobility warm-up', aiSuggested: true },
+          { id: 'ev-3', title: 'Chemistry lab', day: 2, start: 14.0, duration: 2.0, category: 'classes', repeat: 'Weekly', location: 'Science Wing 110', notes: 'Titration & spectroscopy prep', aiSuggested: false },
+          { id: 'ev-8', title: 'Design Review', day: 2, start: 14.5, duration: 1.0, category: 'work', repeat: 'Biweekly', location: 'Studio 4B', notes: 'Component critique & spacing audit', aiSuggested: false },
+          { id: 'ev-4', title: 'Gym', day: 3, start: 17.5, duration: 1.0, category: 'exercise', repeat: 'Weekly', location: 'Campus Rec', notes: 'Strength & conditioning circuit', aiSuggested: false },
+          { id: 'ev-9', title: 'Advisor Check-in', day: 3, start: 11.0, duration: 0.5, category: 'appointments', repeat: 'Once', location: 'Admin 212', notes: 'Fall course registration sign-off', aiSuggested: false },
+          { id: 'ev-5', title: 'Study session', day: 4, start: 16.0, duration: 1.5, category: 'study', repeat: 'Once', location: 'Quiet Desk', notes: 'Problem set completion', aiSuggested: false },
+          { id: 'ev-10', title: 'Coffee & Reading', day: 5, start: 10.5, duration: 1.0, category: 'personal', repeat: 'Weekly', location: 'Roastery Corner', notes: 'Weekend paper reading', aiSuggested: false }
+        ];
+      }
+
+      /* ======================================================================
+         Date & Time Formatting Helpers
+         ====================================================================== */
+      function getMondayIndex(date) { return (date.getDay() + 6) % 7; }
+      function getStartOfWeek(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() - getMondayIndex(d));
+        return d;
+      }
+      function getDateForDayIndex(weekStart, dayIndex) {
+        const d = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+        d.setDate(d.getDate() + dayIndex);
+        return d;
+      }
+      function getIsoWeekNumber(date) {
+        const tmp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = tmp.getUTCDay() || 7;
+        tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+        return Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+      }
+      function snap15(h) { return Math.round(h * 4) / 4; }
+      function fmtHour12(h, omitZeroMins = false) {
+        const total = Math.round(h * 60);
+        const hr24 = Math.floor(total / 60) % 24;
+        const mm = total % 60;
+        const suffix = hr24 >= 12 ? 'PM' : 'AM';
+        const hr12 = hr24 % 12 === 0 ? 12 : hr24 % 12;
+        if (omitZeroMins && mm === 0) return `${hr12} ${suffix}`;
+        return `${hr12}:${String(mm).padStart(2, '0')} ${suffix}`;
+      }
+      function fmtTimeInput(h) {
+        if (h === null || !Number.isFinite(h)) return '';
+        const total = Math.round(h * 60);
+        return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+      }
+      function parseTimeInput(str) {
+        if (!str || !str.includes(':')) return null;
+        const [hh, mm] = str.split(':').map(Number);
+        if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
+        return snap15(hh + mm / 60);
+      }
+      function fmtTotalHours(hours) {
+        const rounded = Math.round(hours * 100) / 100;
+        return Number.isInteger(rounded) ? `${rounded.toFixed(1)}h` : `${Number(rounded.toFixed(2))}h`;
+      }
+      function escapeHtml(val) {
+        return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+      function makeId() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+        return `ev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      /* ======================================================================
+         Unified Standalone Client-Side NL Scheduler Parser (Zero Backend)
+         ====================================================================== */
+      const WORD_NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+      const CATEGORY_RULES = [
+        { cat: 'exercise', re: /\b(gym|workout|run|running|yoga|pilates|swim|basketball|sport|cardio|lift|exercise|mobility)\b/i },
+        { cat: 'classes', re: /\b(class|lecture|lab|seminar|lesson|course|tutorial|math|chemistry|physics|biology)\b/i },
+        { cat: 'study', re: /\b(study|deep\s*work|focus|homework|revision|exam|prep|read|reading|thesis|flashcard|algorithm)\b/i },
+        { cat: 'work', re: /\b(work|meeting|sync|project|review|standup|1:1|interview|sprint|design|shift|client)\b/i },
+        { cat: 'appointments', re: /\b(doctor|dentist|therapy|clinic|appointment|checkup|check-in|haircut|visa|advisor)\b/i },
+        { cat: 'personal', re: /\b(dinner|coffee|lunch|errand|groceries|call|family|personal)\b/i }
+      ];
+
+      function normalizePrompt(str) {
+        return String(str || '').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+      }
+      function classifyCategory(text) {
+        for (const r of CATEGORY_RULES) if (r.re.test(text)) return r.cat;
+        return 'personal';
+      }
+      function hasTimeToken(text) {
+        return /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i.test(text) || /\b([01]?\d|2[0-3]):[0-5]\d\b/.test(text) || /\b(?:at|@)\s*\d{1,2}\b/i.test(text);
+      }
+      function splitMultiClauses(text) {
+        const sepRe = /\s*(?:;\s*|,\s*then\s+|,\s*and\s+|\band\b)\s*/gi;
+        const parts = [];
+        let lastIdx = 0;
+        let match;
+        while ((match = sepRe.exec(text)) !== null) {
+          const left = text.slice(lastIdx, match.index).trim();
+          const right = text.slice(match.index + match[0].length).trim();
+          if (left && right && hasTimeToken(left) && hasTimeToken(right)) {
+            parts.push(left);
+            lastIdx = match.index + match[0].length;
+          }
+        }
+        parts.push(text.slice(lastIdx).trim());
+        return parts.filter(Boolean);
+      }
+      function convertHour12To24(h, mer) {
+        let hr = Number(h);
+        if (mer === 'pm') { if (hr < 12) hr += 12; }
+        else if (mer === 'am') { if (hr === 12) hr = 0; }
+        else if (hr >= 1 && hr <= 7) hr += 12;
+        return hr;
+      }
+
+      function parseSingleClause(rawClause, opts = {}) {
+        let work = rawClause;
+        const todayIdx = getMondayIndex(new Date());
+        const daySet = new Set();
+        const dayMatchers = [
+          { idx: 0, re: /\b(monday|mon)\b/gi },
+          { idx: 1, re: /\b(tuesday|tues|tue)\b/gi },
+          { idx: 2, re: /\b(wednesday|wed)\b/gi },
+          { idx: 3, re: /\b(thursday|thurs|thur|thu)\b/gi },
+          { idx: 4, re: /\b(friday|fri)\b/gi },
+          { idx: 5, re: /\b(saturday|sat)\b/gi },
+          { idx: 6, re: /\b(sunday|sun)\b/gi }
+        ];
+        for (const dm of dayMatchers) {
+          if (dm.re.test(work)) { daySet.add(dm.idx); work = work.replace(dm.re, ' '); }
+        }
+        if (/\b(every\s+weekday|weekdays)\b/i.test(work)) {
+          [0, 1, 2, 3, 4].forEach((d) => daySet.add(d));
+          work = work.replace(/\b(every\s+weekday|weekdays)\b/gi, ' ');
+        }
+        if (/\b(weekends|weekend)\b/i.test(work)) {
+          [5, 6].forEach((d) => daySet.add(d));
+          work = work.replace(/\b(weekends|weekend)\b/gi, ' ');
+        }
+        if (/\b(every\s+day|daily)\b/i.test(work)) {
+          [0, 1, 2, 3, 4, 5, 6].forEach((d) => daySet.add(d));
+        }
+        if (/\btoday\b/i.test(work)) { daySet.add(todayIdx); work = work.replace(/\btoday\b/gi, ' '); }
+        if (/\btomorrow\b/i.test(work)) { daySet.add((todayIdx + 1) % 7); work = work.replace(/\btomorrow\b/gi, ' '); }
+
+        let repeat = 'Once';
+        if (/\b(every\s+other\s+week|biweekly|bi-weekly)\b/i.test(rawClause)) repeat = 'Biweekly';
+        else if (/\b(every\s+weekday|weekdays)\b/i.test(rawClause)) repeat = 'Weekdays';
+        else if (/\b(every\s+day|daily)\b/i.test(rawClause)) repeat = 'Daily';
+        else if (/\b(every|weekly|each\s+week)\b/i.test(rawClause)) repeat = 'Weekly';
+        work = work.replace(/\b(every\s+other\s+week|biweekly|bi-weekly|weekly|each\s+week|daily|every\s+day|every)\b/gi, ' ');
+
+        let location = '';
+        const atLocRe = /@\s*([A-Za-z0-9][A-Za-z0-9\s·\-]{1,28}?)(?=\s+(?:on|at|from|for|every|weekly|daily|biweekly)\b|$)/i;
+        const inLocRe = /\b(?:in|at)\s+(?:the\s+)?([A-Z][A-Za-z0-9\s·\-]{2,26}?)(?=\s+(?:on|at|from|for|every|weekly|daily|biweekly)\b|$)/;
+        const locMatch = work.match(atLocRe) || work.match(inLocRe);
+        if (locMatch && locMatch[1] && !/^\d/.test(locMatch[1].trim())) {
+          location = locMatch[1].trim();
+          work = work.replace(locMatch[0], ' ');
+        }
+
+        let start = null;
+        let durationFromRange = null;
+        const rangeRe = /\b(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
+        const rm = work.match(rangeRe);
+        if (rm) {
+          const sH = Number(rm[1]), sM = Number(rm[2] || 0);
+          let sMer = (rm[3] || '').toLowerCase();
+          const eH = Number(rm[4]), eM = Number(rm[5] || 0);
+          let eMer = (rm[6] || '').toLowerCase();
+          if (!sMer && eMer) sMer = (eMer === 'pm' && sH >= 8 && sH <= 11 && eH <= 7) ? 'am' : eMer;
+          else if (sMer && !eMer) eMer = (sMer === 'am' && eH < sH && eH <= 7) ? 'pm' : sMer;
+          start = snap15(convertHour12To24(sH, sMer) + sM / 60);
+          const end = snap15(convertHour12To24(eH, eMer) + eM / 60);
+          const diffMins = Math.round(((end - start + 24) % 24) * 60);
+          if (diffMins >= 15 && diffMins <= 720) durationFromRange = diffMins;
+          work = work.replace(rangeRe, ' ');
+        } else {
+          const singleMerRe = /\b(?:at|around|by|from|starting\s+at)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
+          const single24Re = /\b([01]?\d|2[0-3]):([0-5]\d)\b/;
+          const bareHourRe = /\b(?:at|@)\s*(\d{1,2})\b/i;
+          const sm = work.match(singleMerRe);
+          if (sm) {
+            start = snap15(convertHour12To24(Number(sm[1]), sm[3].toLowerCase()) + Number(sm[2] || 0) / 60);
+            work = work.replace(singleMerRe, ' ');
+          } else {
+            const s24m = work.match(single24Re);
+            if (s24m) {
+              start = snap15(Number(s24m[1]) + Number(s24m[2]) / 60);
+              work = work.replace(single24Re, ' ');
+            } else {
+              const bm = work.match(bareHourRe);
+              if (bm) { start = snap15(convertHour12To24(Number(bm[1]), '')); work = work.replace(bareHourRe, ' '); }
+            }
+          }
+        }
+
+        let durationMinutes = durationFromRange;
+        let durationExplicit = durationFromRange !== null;
+        const explicitDurRe = /\b(?:for\s+)?(half\s+an\s+hour|a\s+half\s+hour|an\s+hour)|(?:\b(?:for\s+)?(one|two|three|four|five|six|\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m))\b/i;
+        const dm = work.match(explicitDurRe);
+        if (dm) {
+          durationExplicit = true;
+          if (!durationFromRange) {
+            if (dm[1]) durationMinutes = /half/i.test(dm[1]) ? 30 : 60;
+            else {
+              const rawNum = dm[2].toLowerCase();
+              const val = WORD_NUMS[rawNum] !== undefined ? WORD_NUMS[rawNum] : parseFloat(rawNum);
+              const unit = (dm[3] || '').toLowerCase();
+              durationMinutes = Math.max(15, Math.round((unit.startsWith('h') ? val * 60 : val) / 15) * 15);
+            }
+          }
+          work = work.replace(explicitDurRe, ' ');
+        }
+        if (!durationMinutes) durationMinutes = 60;
+
+        let title = work
+          .replace(/^(?:please\s+)?(?:add|schedule|book|create|plan|put|set\s+up|remind\s+me\s+to)\b/i, ' ')
+          .replace(/\b(?:on|at|from|to|until|for|by|around|in|and)\b/gi, ' ')
+          .replace(/[,;]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (title) title = title.charAt(0).toUpperCase() + title.slice(1);
+
+        const days = Array.from(daySet).sort((a, b) => a - b);
+        const missingFields = [];
+        if (!opts.isMoveDest && !title) missingFields.push('title');
+        if (days.length === 0) missingFields.push('day');
+        if (start === null) missingFields.push('start');
+
+        return {
+          id: makeId(),
+          intent: 'create',
+          targetEventId: null,
+          targetEventTitle: null,
+          previousDay: null,
+          previousStart: null,
+          title,
+          days,
+          start,
+          durationMinutes,
+          durationExplicit,
+          category: classifyCategory(rawClause),
+          repeat,
+          location,
+          missingFields,
+          needsClarification: missingFields.length > 0,
+          status: 'draft'
+        };
+      }
+
+      function findFuzzyTargetEvent(query, events) {
+        const cleaned = query.toLowerCase().replace(/^(?:my|the|an|a)\s+/i, '').replace(/\s+(?:event|session|meeting)$/i, '').trim();
+        if (!cleaned) return null;
+        const exact = events.find((ev) => ev.title.toLowerCase() === cleaned);
+        if (exact) return exact;
+        const sub = events.find((ev) => ev.title.toLowerCase().includes(cleaned) || cleaned.includes(ev.title.toLowerCase()));
+        if (sub) return sub;
+        const qTokens = cleaned.split(/\s+/).filter(Boolean);
+        let best = null, bestScore = 0;
+        for (const ev of events) {
+          const evTokens = ev.title.toLowerCase().split(/\s+/);
+          const overlap = qTokens.filter((t) => evTokens.some((et) => et.includes(t) || t.includes(et))).length;
+          if (overlap > bestScore) { bestScore = overlap; best = ev; }
+        }
+        return bestScore > 0 ? best : null;
+      }
+
+      function buildCopilotSummary(intent, items, fallbackNote = '') {
+        const first = items[0];
+        const anyNeeds = items.some((it) => it.needsClarification);
+        if (anyNeeds) {
+          const missing = Array.from(new Set(items.flatMap((it) => it.missingFields)));
+          const askParts = [];
+          if (missing.includes('title')) askParts.push('a title');
+          if (missing.includes('day')) askParts.push('a day');
+          if (missing.includes('start')) askParts.push('a start time');
+          return `Please pick ${askParts.join(' & ')} below (or reply in chat) to confirm.`;
+        }
+        if (intent === 'move') {
+          return `Ready to move "${first.title}" from ${DAYS[first.previousDay].full} ${fmtHour12(first.previousStart)} to ${DAYS[first.days[0]].full} ${fmtHour12(first.start)}.`;
+        }
+        if (intent === 'create_multi') {
+          return `Prepared ${items.length} events and previewing both on your calendar.`;
+        }
+        return `${fallbackNote ? fallbackNote + ' ' : ''}Staged "${first.title}" for ${first.days.map((d) => DAYS[d].full).join(' & ')} at ${fmtHour12(first.start)}.`;
+      }
+
+      function parseNLSchedule(rawPrompt, events) {
+        const text = normalizePrompt(rawPrompt);
+        const moveRe = /^(?:please\s+)?(?:move|reschedule|shift|push|change)\s+(.+?)\s+(?:to|for)\s+(.+)$/i;
+        const mm = text.match(moveRe);
+        if (mm) {
+          const targetQuery = mm[1].trim();
+          const destSpec = mm[2].trim();
+          const targetEv = findFuzzyTargetEvent(targetQuery, events);
+          const destParsed = parseSingleClause(destSpec, { isMoveDest: true });
+          if (targetEv) {
+            const item = {
+              id: makeId(),
+              intent: 'move',
+              targetEventId: targetEv.id,
+              targetEventTitle: targetEv.title,
+              previousDay: targetEv.day,
+              previousStart: targetEv.start,
+              title: targetEv.title,
+              days: destParsed.days.length > 0 ? [destParsed.days[0]] : [targetEv.day],
+              start: destParsed.start !== null ? destParsed.start : targetEv.start,
+              durationMinutes: destParsed.durationExplicit ? destParsed.durationMinutes : Math.round(targetEv.duration * 60),
+              category: targetEv.category,
+              repeat: targetEv.repeat,
+              location: destParsed.location || targetEv.location,
+              missingFields: [],
+              needsClarification: false,
+              status: 'draft'
+            };
+            return { intent: 'move', items: [item], summaryText: buildCopilotSummary('move', [item]) };
+          } else {
+            const item = { ...destParsed, title: targetQuery.replace(/^(?:my|the)\s+/i, '').trim() || destParsed.title };
+            recomputeItemMissing(item);
+            const note = `Couldn't find "${targetQuery}" — prepared as a new event instead.`;
+            return { intent: 'create', items: [item], summaryText: buildCopilotSummary('create', [item], note) };
+          }
+        }
+
+        const clauses = splitMultiClauses(text);
+        const items = clauses.map((c) => parseSingleClause(c));
+        const intent = items.length > 1 ? 'create_multi' : 'create';
+        return { intent, items, summaryText: buildCopilotSummary(intent, items) };
+      }
+
+      function recomputeItemMissing(item) {
+        const missing = [];
+        if (!String(item.title || '').trim()) missing.push('title');
+        if (!Array.isArray(item.days) || item.days.length === 0) missing.push('day');
+        if (item.start === null || !Number.isFinite(item.start)) missing.push('start');
+        item.missingFields = missing;
+        item.needsClarification = missing.length > 0;
+      }
+
+      function mergeFollowUpDraft(pendingTurn, followUpText) {
+        const followClause = parseSingleClause(normalizePrompt(followUpText), { isMoveDest: true });
+        const draftItem = { ...pendingTurn.result.items[0] };
+        let merged = false;
+        if (draftItem.days.length === 0 && followClause.days.length > 0) { draftItem.days = followClause.days; merged = true; }
+        if (draftItem.start === null && followClause.start !== null) { draftItem.start = followClause.start; merged = true; }
+        if (followClause.durationExplicit) { draftItem.durationMinutes = followClause.durationMinutes; merged = true; }
+        if (!draftItem.title && followClause.title) { draftItem.title = followClause.title; merged = true; }
+        if (!merged) return null;
+        recomputeItemMissing(draftItem);
+        const items = [draftItem];
+        return { intent: pendingTurn.result.intent, items, summaryText: buildCopilotSummary(pendingTurn.result.intent, items) };
+      }
+
+      /* ======================================================================
+         State & Theme
+         ====================================================================== */
+      function loadTheme() {
+        try { return localStorage.getItem(STORAGE_THEME) === 'dark' ? 'dark' : 'light'; }
+        catch { return 'light'; }
+      }
+      function loadEvents() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_EVENTS) || 'null');
+          return (Array.isArray(raw) && raw.length > 0) ? raw : createSampleEvents();
+        } catch { return createSampleEvents(); }
+      }
+      function saveEvents() {
+        try { localStorage.setItem(STORAGE_EVENTS, JSON.stringify(state.events)); } catch {}
+      }
+
+      const nowInit = new Date();
+      const state = {
+        theme: loadTheme(),
+        events: loadEvents(),
+        weekStart: getStartOfWeek(nowInit),
+        view: 'week',
+        selectedDay: getMondayIndex(nowInit),
+        activeCategory: 'all',
+        inspectorEventId: null,
+        undoSnapshot: null,
+        toastTimer: null,
+        chatTurns: [{ id: 'welcome', type: 'welcome' }]
+      };
+
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        const root = document.documentElement;
+        root.classList.toggle('dark', isDark);
+        root.classList.toggle('dark-theme', isDark);
+        root.classList.toggle('light', !isDark);
+        root.classList.toggle('light-theme', !isDark);
+        root.setAttribute('data-theme', state.theme);
+        document.body.classList.toggle('dark', isDark);
+
+        const meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', isDark ? '#070b14' : '#eef3fb');
+        document.getElementById('themeToggleIcon').textContent = isDark ? '☀' : '☾';
+        document.getElementById('themeToggleLabel').textContent = isDark ? 'Light' : 'Dark';
+        document.getElementById('themeToggleBtn').setAttribute('aria-pressed', String(isDark));
+
+        try { localStorage.setItem(STORAGE_THEME, state.theme); } catch {}
+      }
+
+      function updateGreeting() {
+        const now = new Date();
+        const hr = now.getHours();
+        const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+        const dateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        const el = document.getElementById('greetingChip');
+        if (el) el.textContent = `${dateStr} · ${greet}`;
+      }
+
+      /* ======================================================================
+         Overlap Layout & Free Focus Block Analytics
+         ====================================================================== */
+      function getFilteredEvents() {
+        return state.activeCategory === 'all' ? state.events : state.events.filter((ev) => ev.category === state.activeCategory);
+      }
+
+      function layoutOverlappingEvents(dayEvents) {
+        const sorted = [...dayEvents].sort((a, b) => a.start - b.start || b.duration - a.duration);
+        const clusters = [];
+        for (const ev of sorted) {
+          const evEnd = ev.start + ev.duration;
+          let placed = false;
+          for (const c of clusters) {
+            if (ev.start < c.maxEnd - 0.001) {
+              c.events.push(ev);
+              c.maxEnd = Math.max(c.maxEnd, evEnd);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) clusters.push({ events: [ev], maxEnd: evEnd });
+        }
+        const positioned = [];
+        for (const c of clusters) {
+          const colEnds = [], assigns = [];
+          for (const ev of c.events) {
+            let col = colEnds.findIndex((t) => t <= ev.start + 0.001);
+            if (col === -1) { col = colEnds.length; colEnds.push(ev.start + ev.duration); }
+            else colEnds[col] = ev.start + ev.duration;
+            assigns.push({ ev, col });
+          }
+          const totalCols = Math.max(1, colEnds.length);
+          for (const a of assigns) positioned.push({ ...a.ev, col: a.col, totalCols });
+        }
+        return positioned;
+      }
+
+      function computeFreeFocusStats(visibleEvents, scopeDays) {
+        // Scan 08:00-20:00 across scopeDays for gaps >= 60m
+        const WIN_START = 8, WIN_END = 20;
+        let blocks = 0;
+        let openHours = 0;
+        let longest = { day: scopeDays[0], dur: 0 };
+
+        for (const dayIdx of scopeDays) {
+          const intervals = visibleEvents
+            .filter((ev) => ev.day === dayIdx)
+            .map((ev) => [Math.max(WIN_START, ev.start), Math.min(WIN_END, ev.start + ev.duration)])
+            .filter(([s, e]) => e > s)
+            .sort((a, b) => a[0] - b[0]);
+
+          const merged = [];
+          for (const iv of intervals) {
+            if (!merged.length || iv[0] > merged[merged.length - 1][1]) merged.push([...iv]);
+            else merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], iv[1]);
+          }
+
+          let cursor = WIN_START;
+          for (const [s, e] of merged) {
+            if (s - cursor >= 1.0 - 0.001) {
+              const gap = s - cursor;
+              blocks++;
+              openHours += gap;
+              if (gap > longest.dur) longest = { day: dayIdx, dur: gap };
+            }
+            cursor = Math.max(cursor, e);
+          }
+          if (WIN_END - cursor >= 1.0 - 0.001) {
+            const gap = WIN_END - cursor;
+            blocks++;
+            openHours += gap;
+            if (gap > longest.dur) longest = { day: dayIdx, dur: gap };
+          }
+        }
+        return { blocks, openHours, longest };
+      }
+
+      function getActiveDraftPreviews() {
+        const previews = [];
+        for (const turn of state.chatTurns) {
+          if (turn.type !== 'assistant' || !turn.result) continue;
+          for (const item of turn.result.items) {
+            if (item.status === 'draft' && item.days.length > 0 && item.start !== null) {
+              for (const d of item.days) {
+                previews.push({
+                  id: `ghost-${item.id}-${d}`,
+                  title: item.title || 'New event',
+                  day: d,
+                  start: item.start,
+                  duration: item.durationMinutes / 60,
+                  category: item.category
+                });
+              }
+            }
+          }
+        }
+        return previews;
+      }
+
+      function getGridBounds(visibleEvents, previews) {
+        let minH = 8, maxH = 20;
+        for (const ev of [...visibleEvents, ...previews]) {
+          minH = Math.min(minH, Math.floor(ev.start));
+          maxH = Math.max(maxH, Math.ceil(ev.start + ev.duration));
+        }
+        return { startHour: Math.max(0, minH), endHour: Math.min(24, Math.max(minH + 4, maxH)) };
+      }
+
+      /* ======================================================================
+         Render: Animate UI Sliding Pill, Tremor Bento KPIs, Filters, Views
+         ====================================================================== */
+      function updateViewPillIndicator() {
+        const track = document.getElementById('viewTabList');
+        const indicator = document.getElementById('viewPillIndicator');
+        const activeBtn = track?.querySelector(`.view-tab-btn[data-view="${state.view}"]`);
+        if (!track || !indicator || !activeBtn) return;
+
+        const trackRect = track.getBoundingClientRect();
+        const btnRect = activeBtn.getBoundingClientRect();
+        const offsetX = Math.max(0, btnRect.left - trackRect.left);
+        indicator.style.width = `${btnRect.width}px`;
+        indicator.style.transform = `translateX(${offsetX}px)`;
+
+        track.querySelectorAll('.view-tab-btn').forEach((btn) => {
+          const isActive = btn.dataset.view === state.view;
+          btn.setAttribute('aria-selected', String(isActive));
+          btn.style.color = isActive ? '#ffffff' : 'var(--ink-secondary)';
+        });
+      }
+
+      function renderBentoKpis() {
+        const filtered = getFilteredEvents();
+        const totalHours = filtered.reduce((acc, ev) => acc + ev.duration, 0);
+        document.getElementById('kpiTotalHours').textContent = fmtTotalHours(totalHours);
+        document.getElementById('kpiEventCountPill').textContent = `${filtered.length} event${filtered.length === 1 ? '' : 's'}`;
+        document.getElementById('kpiFocusHoursSub').textContent = state.activeCategory === 'all' ? 'this week' : `in ${state.activeCategory}`;
+
+        // Tremor Segmented Tracker Bar
+        const tracker = document.getElementById('tremorTrackerBar');
+        const catOrder = [
+          { id: 'classes', color: 'var(--violet)' },
+          { id: 'study', color: 'var(--mint)' },
+          { id: 'work', color: 'var(--amber)' },
+          { id: 'exercise', color: 'var(--azure)' },
+          { id: 'appointments', color: 'var(--rose)' },
+          { id: 'personal', color: 'var(--slate)' }
+        ];
+        if (totalHours <= 0) {
+          tracker.innerHTML = `<div class="w-full h-full rounded-full opacity-30" style="background:var(--slate)"></div>`;
+        } else {
+          tracker.innerHTML = catOrder.map((c) => {
+            const hrs = filtered.filter((ev) => ev.category === c.id).reduce((s, ev) => s + ev.duration, 0);
+            if (hrs <= 0) return '';
+            const pct = (hrs / totalHours) * 100;
+            return `<div title="${c.id}: ${fmtTotalHours(hrs)}" class="h-full rounded-full transition-all duration-300" style="width:${pct.toFixed(2)}%;background:${c.color};"></div>`;
+          }).join('');
+        }
+
+        // Tile 2: Free Focus Blocks
+        const scopeDays = state.view === 'day' ? [state.selectedDay] : [0, 1, 2, 3, 4, 5, 6];
+        const freeStats = computeFreeFocusStats(filtered, scopeDays);
+        document.getElementById('kpiFreeBlocksCount').textContent = `${freeStats.blocks} free block${freeStats.blocks === 1 ? '' : 's'}`;
+        document.getElementById('kpiOpenHoursPill').textContent = `${fmtTotalHours(freeStats.openHours)} open`;
+        document.getElementById('kpiLongestBlock').textContent = freeStats.longest.dur > 0
+          ? `Longest: ${DAYS[freeStats.longest.day].short} ${fmtTotalHours(freeStats.longest.dur)}`
+          : 'No open ≥1h blocks';
+
+        // Tile 3: Next Up
+        const now = new Date();
+        const curDay = getMondayIndex(now);
+        const curHour = now.getHours() + now.getMinutes() / 60;
+        const sorted = [...filtered].sort((a, b) => a.day - b.day || a.start - b.start);
+        const upcoming = sorted.find((ev) => ev.day > curDay || (ev.day === curDay && ev.start + ev.duration > curHour)) || sorted[0];
+        const nextBtn = document.getElementById('kpiNextCardBtn');
+        if (upcoming) {
+          nextBtn.dataset.eventId = upcoming.id;
+          document.getElementById('kpiNextDayPill').textContent = DAYS[upcoming.day].short;
+          document.getElementById('kpiNextTitle').textContent = upcoming.title;
+          document.getElementById('kpiNextMeta').textContent = `${fmtHour12(upcoming.start)} – ${fmtHour12(upcoming.start + upcoming.duration)}${upcoming.location ? ` · ${upcoming.location}` : ''}`;
+        } else {
+          nextBtn.dataset.eventId = '';
+          document.getElementById('kpiNextDayPill').textContent = '—';
+          document.getElementById('kpiNextTitle').textContent = 'No upcoming events';
+          document.getElementById('kpiNextMeta').textContent = 'Add one with Planner Copilot';
+        }
+      }
+
+      function renderControls() {
+        const end = getDateForDayIndex(state.weekStart, 6);
+        const sFmt = state.weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const eFmt = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        document.getElementById('weekRangeLabel').textContent = `${sFmt} – ${eFmt} · W${getIsoWeekNumber(state.weekStart)}`;
+
+        const counts = { all: state.events.length };
+        for (const ev of state.events) counts[ev.category] = (counts[ev.category] || 0) + 1;
+
+        document.getElementById('categoryFilterBar').innerHTML = CATEGORIES.map((cat) => {
+          const active = state.activeCategory === cat.id;
+          return `
+            <button type="button" data-category="${cat.id}" aria-pressed="${active}"
+              class="cat-filter-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-all ${
+                active ? 'shadow-sm' : 'bg-[var(--glass-subtle)] border-[var(--glass-border)] text-[var(--ink-secondary)] hover:bg-[var(--glass-elevated)]'
+              }"
+              style="${active ? `background:var(--azure-soft);border-color:var(--azure);color:var(--azure-ink);` : ''}">
+              <span class="w-2 h-2 rounded-full" style="background:${cat.color};"></span>
+              <span>${cat.label}</span>
+              <span class="tabular-mono text-[10px] opacity-80">${counts[cat.id] || 0}</span>
+            </button>
+          `;
+        }).join('');
+
+        // 7-Day Selector Strip
+        const strip = document.getElementById('dayStrip');
+        const showStrip = state.view === 'day' || window.innerWidth < 768;
+        strip.classList.toggle('hidden', !showStrip);
+        if (showStrip) {
+          const todayStr = new Date().toDateString();
+          const filtered = getFilteredEvents();
+          strip.innerHTML = DAYS.map((day) => {
+            const d = getDateForDayIndex(state.weekStart, day.index);
+            const isToday = d.toDateString() === todayStr;
+            const isSelected = state.selectedDay === day.index;
+            const hasEv = filtered.some((ev) => ev.day === day.index);
+            return `
+              <button type="button" data-day="${day.index}" aria-pressed="${isSelected}"
+                class="day-strip-btn flex flex-col items-center py-1.5 rounded-[14px] border text-center cursor-pointer transition-all"
+                style="${isSelected
+                  ? 'background:var(--azure);border-color:var(--azure);color:#ffffff;box-shadow:0 6px 14px -4px rgba(0,111,238,0.45);'
+                  : `background:var(--glass-subtle);border-color:${isToday ? 'var(--azure)' : 'var(--glass-border)'};color:var(--ink-primary);`}">
+                <span class="text-[10px] font-semibold opacity-80">${day.short}</span>
+                <span class="tabular-nums-sans text-sm font-bold">${d.getDate()}</span>
+                <span class="w-1.5 h-1.5 rounded-full mt-0.5" style="background:${hasEv ? (isSelected ? '#ffffff' : 'var(--azure)') : 'transparent'};"></span>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderCalendar() {
+        updateViewPillIndicator();
+        renderBentoKpis();
+        renderControls();
+
+        const scheduleEl = document.getElementById('scheduleView');
+        const agendaEl = document.getElementById('agendaView');
+
+        if (state.view === 'agenda') {
+          scheduleEl.classList.add('hidden');
+          agendaEl.classList.remove('hidden');
+          renderAgendaView(agendaEl);
+          return;
+        }
+
+        agendaEl.classList.add('hidden');
+        scheduleEl.classList.remove('hidden');
+        renderTimeGridView();
+      }
+
+      function renderTimeGridView() {
+        const isDay = state.view === 'day';
+        const displayDays = isDay ? [state.selectedDay] : [0, 1, 2, 3, 4, 5, 6];
+        const filtered = getFilteredEvents();
+        const previews = getActiveDraftPreviews();
+        const visibleEvents = filtered.filter((ev) => displayDays.includes(ev.day));
+        const visiblePreviews = previews.filter((pv) => displayDays.includes(pv.day));
+        const { startHour, endHour } = getGridBounds(visibleEvents, visiblePreviews);
+        const gridHeight = (endHour - startHour) * HOUR_HEIGHT;
+
+        document.getElementById('gridInner').className = isDay ? 'w-full' : 'min-w-[660px]';
+        const colTemplate = isDay ? '64px minmax(0, 1fr)' : '64px repeat(7, minmax(0, 1fr))';
+        const headerEl = document.getElementById('gridHeader');
+        const bodyEl = document.getElementById('gridBody');
+        headerEl.style.gridTemplateColumns = colTemplate;
+        bodyEl.style.gridTemplateColumns = colTemplate;
+
+        const todayStr = new Date().toDateString();
+
+        let headerHtml = `<div class="px-2 py-2.5 border-r border-[var(--glass-border)] tabular-mono text-[10px] font-semibold text-[var(--ink-muted)] flex items-center justify-center">TIME</div>`;
+        for (const dayIdx of displayDays) {
+          const d = getDateForDayIndex(state.weekStart, dayIdx);
+          const isToday = d.toDateString() === todayStr;
+          headerHtml += `
+            <button type="button" data-select-day="${dayIdx}" class="px-2 py-2.5 border-r last:border-r-0 border-[var(--glass-border)] flex items-center justify-center gap-1.5 hover:bg-[var(--glass-elevated)] cursor-pointer transition-colors">
+              <span class="text-[11px] font-bold" style="color:${isToday ? 'var(--azure)' : 'var(--ink-muted)'};">${DAYS[dayIdx].short}</span>
+              <span class="tabular-nums-sans text-xs font-bold px-2 py-0.5 rounded-full" style="${isToday ? 'background:var(--azure);color:#ffffff;' : 'color:var(--ink-primary);'}">${d.getDate()}</span>
+            </button>
+          `;
+        }
+        headerEl.innerHTML = headerHtml;
+
+        // Time axis
+        let axisHtml = `<div class="relative border-r border-[var(--glass-border)] select-none" style="height:${gridHeight}px">`;
+        for (let h = startHour; h < endHour; h++) {
+          const top = (h - startHour) * HOUR_HEIGHT;
+          axisHtml += `<div class="absolute inset-x-0 px-2 tabular-mono text-[10px] font-medium text-[var(--ink-muted)] -translate-y-2 text-right" style="top:${top === 0 ? 8 : top}px">${fmtHour12(h, true)}</div>`;
+        }
+        const now = new Date();
+        const nowDayIdx = getMondayIndex(now);
+        const nowFloat = now.getHours() + now.getMinutes() / 60;
+        if (displayDays.includes(nowDayIdx) && nowFloat >= startHour && nowFloat <= endHour) {
+          const nowTop = (nowFloat - startHour) * HOUR_HEIGHT;
+          axisHtml += `<div class="now-pill absolute right-1 -translate-y-1/2 px-1.5 py-0.5 rounded-full text-white tabular-mono text-[9px] font-bold z-20" style="top:${nowTop}px;background:var(--now-color);">${fmtHour12(nowFloat)}</div>`;
+        }
+        axisHtml += `</div>`;
+
+        // Columns
+        let colsHtml = '';
+        for (const dayIdx of displayDays) {
+          const d = getDateForDayIndex(state.weekStart, dayIdx);
+          const isToday = d.toDateString() === todayStr;
+          const isWeekend = dayIdx >= 5;
+          const dayEvents = layoutOverlappingEvents(visibleEvents.filter((ev) => ev.day === dayIdx));
+          const dayPreviews = visiblePreviews.filter((pv) => pv.day === dayIdx);
+
+          let linesHtml = '';
+          for (let h = startHour; h < endHour; h++) {
+            const top = (h - startHour) * HOUR_HEIGHT;
+            linesHtml += `<div class="absolute inset-x-0 border-t border-[var(--glass-border)] pointer-events-none" style="top:${top}px"></div>`;
+            linesHtml += `<div class="absolute inset-x-0 border-t border-dashed border-[var(--glass-border)] opacity-50 pointer-events-none" style="top:${top + HOUR_HEIGHT / 2}px"></div>`;
+          }
+
+          let nowLineHtml = '';
+          if (isToday && nowFloat >= startHour && nowFloat <= endHour) {
+            const nowTop = (nowFloat - startHour) * HOUR_HEIGHT;
+            nowLineHtml = `
+              <div class="current-line absolute inset-x-0 pointer-events-none z-20" style="top:${nowTop}px">
+                <div class="w-2.5 h-2.5 rounded-full -ml-1 -mt-[4px]" style="background:var(--now-color);"></div>
+                <div class="border-t-2 -mt-[5px]" style="border-color:var(--now-color);"></div>
+              </div>
+            `;
+          }
+
+          let cardsHtml = '';
+          for (const ev of dayEvents) {
+            const top = (ev.start - startHour) * HOUR_HEIGHT + 2;
+            const height = Math.max(26, ev.duration * HOUR_HEIGHT - 4);
+            const leftPct = (ev.col / ev.totalCols) * 100;
+            const widthPct = 100 / ev.totalCols;
+            const cat = ev.category || 'personal';
+            const showLoc = height >= 54 && ev.location;
+
+            cardsHtml += `
+              <div role="button" tabindex="0"
+                data-event-id="${escapeHtml(ev.id)}"
+                data-day="${ev.day}"
+                aria-label="${escapeHtml(ev.title)}, ${DAYS[ev.day].full} ${fmtHour12(ev.start)}"
+                class="bento-event-card"
+                style="--ev-bg:var(--ev-${cat}-bg);--ev-border:var(--ev-${cat}-border);--ev-ink:var(--ev-${cat}-ink);--ev-bar:var(--ev-${cat}-bar);top:${top}px;height:${height}px;left:calc(${leftPct}% + 3px);width:calc(${widthPct}% - 6px);z-index:${10 + ev.col};">
+                <div class="flex items-start justify-between gap-1 leading-tight">
+                  <span class="font-display text-[12px] font-bold truncate">${escapeHtml(ev.title)}</span>
+                  <span class="inline-flex items-center gap-0.5 shrink-0">
+                    ${ev.aiSuggested ? `<span class="px-1.5 py-px rounded-full text-[9px] font-bold text-white" style="background:var(--violet);" title="AI Suggested">✦ AI</span>` : ''}
+                    ${ev.repeat && ev.repeat !== 'Once' ? `<span class="text-[10px] font-bold opacity-85" title="${escapeHtml(ev.repeat)}">↻</span>` : ''}
+                  </span>
+                </div>
+                <div class="tabular-nums-sans text-[10.5px] font-semibold opacity-85 truncate mt-0.5">${fmtHour12(ev.start)} – ${fmtHour12(ev.start + ev.duration)}</div>
+                ${showLoc ? `<div class="text-[10px] font-medium opacity-80 truncate mt-0.5">${escapeHtml(ev.location)}</div>` : ''}
+              </div>
+            `;
+          }
+
+          let ghostHtml = '';
+          for (const pv of dayPreviews) {
+            const top = (pv.start - startHour) * HOUR_HEIGHT + 2;
+            const height = Math.max(28, pv.duration * HOUR_HEIGHT - 4);
+            ghostHtml += `
+              <div class="event-ghost" style="top:${top}px;height:${height}px;left:3px;right:3px;">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-display text-[11.5px] font-bold truncate">${escapeHtml(pv.title)}</span>
+                  <span class="px-1.5 py-px rounded-full text-[9px] font-bold text-white" style="background:var(--azure);">✦ Preview</span>
+                </div>
+                <div class="tabular-nums-sans text-[10px] font-semibold" style="color:var(--azure-ink);">${fmtHour12(pv.start)} – ${fmtHour12(pv.start + pv.duration)}</div>
+              </div>
+            `;
+          }
+
+          colsHtml += `
+            <div class="relative border-r last:border-r-0 border-[var(--glass-border)] ${isWeekend ? 'bg-[var(--glass-subtle)]/40' : ''}" style="height:${gridHeight}px">
+              ${linesHtml}
+              ${nowLineHtml}
+              ${cardsHtml}
+              ${ghostHtml}
+            </div>
+          `;
+        }
+
+        bodyEl.innerHTML = axisHtml + colsHtml;
+      }
+
+      function renderAgendaView(container) {
+        const filtered = getFilteredEvents();
+        const todayStr = new Date().toDateString();
+
+        container.innerHTML = DAYS.map((day) => {
+          const d = getDateForDayIndex(state.weekStart, day.index);
+          const isToday = d.toDateString() === todayStr;
+          const dateLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+          const dayEvents = filtered.filter((ev) => ev.day === day.index).sort((a, b) => a.start - b.start);
+
+          const itemsHtml = dayEvents.length
+            ? dayEvents.map((ev) => {
+                const cat = ev.category || 'personal';
+                return `
+                  <button type="button" data-event-id="${escapeHtml(ev.id)}" data-day="${ev.day}"
+                    class="w-full text-left p-2.5 rounded-[14px] border flex items-center justify-between gap-2.5 hover:scale-[1.01] transition-transform cursor-pointer"
+                    style="background:var(--ev-${cat}-bg);border-color:var(--ev-${cat}-border);color:var(--ev-${cat}-ink);">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-1.5 h-8 rounded-full shrink-0" style="background:var(--ev-${cat}-bar);"></span>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="font-display text-[13px] font-bold truncate">${escapeHtml(ev.title)}</span>
+                          ${ev.aiSuggested ? `<span class="px-1.5 py-px rounded-full text-[9px] font-bold text-white" style="background:var(--violet);">✦ AI</span>` : ''}
+                          ${ev.repeat && ev.repeat !== 'Once' ? `<span class="text-[10px] font-semibold opacity-85">↻ ${escapeHtml(ev.repeat)}</span>` : ''}
+                        </div>
+                        <div class="text-[11px] font-semibold opacity-85 tabular-nums-sans truncate">${fmtHour12(ev.start)} – ${fmtHour12(ev.start + ev.duration)}${ev.location ? ` · ${escapeHtml(ev.location)}` : ''}</div>
+                      </div>
+                    </div>
+                  </button>
+                `;
+              }).join('')
+            : `<div class="py-3 text-center text-xs font-medium text-[var(--ink-muted)]">Open day — ask Copilot to schedule something</div>`;
+
+          return `
+            <article class="glass-panel rounded-[20px] p-4 space-y-2.5">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="font-display text-sm font-bold text-[var(--ink-primary)]">${escapeHtml(dateLabel)}</h3>
+                  ${isToday ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:var(--azure);">Today</span>` : ''}
+                </div>
+                <span class="tabular-mono text-[11px] font-semibold text-[var(--ink-muted)]">${dayEvents.length}</span>
+              </header>
+              <div class="space-y-2">${itemsHtml}</div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      /* ======================================================================
+         Render: Conversational Copilot Sheet (CopilotKit + KokonutUI)
+         ====================================================================== */
+      function renderCopilotItemHtml(turnId, item, idx) {
+        if (item.status !== 'draft') {
+          const verb = item.status === 'added' ? (item.intent === 'move' ? 'Moved' : 'Added') : 'Dismissed';
+          const badgeStyle = item.status === 'added' ? 'background:var(--mint-soft);color:var(--mint-ink);' : 'background:var(--glass-subtle);color:var(--ink-muted);';
+          return `
+            <div class="px-3 py-2 rounded-[14px] border border-[var(--glass-border)] flex items-center justify-between gap-2 text-xs font-semibold" style="${badgeStyle}">
+              <span class="truncate">${item.status === 'added' ? '✓' : '—'} ${verb} "${escapeHtml(item.title || 'Event')}"</span>
+              <span class="tabular-nums-sans text-[11px] shrink-0">${item.days.length && item.start !== null ? `${item.days.map((d) => DAYS[d].pill).join(', ')} ${fmtHour12(item.start)}` : ''}</span>
+            </div>
+          `;
+        }
+
+        const catOptions = ['classes', 'study', 'work', 'exercise', 'appointments', 'personal']
+          .map((c) => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c.charAt(0).toUpperCase() + c.slice(1)}</option>`).join('');
+        const durOptions = [15, 30, 45, 60, 75, 90, 120, 150, 180]
+          .map((m) => `<option value="${m}" ${item.durationMinutes === m ? 'selected' : ''}>${m}m</option>`).join('');
+        const repOptions = ['Once', 'Weekly', 'Biweekly', 'Weekdays', 'Daily']
+          .map((r) => `<option value="${r}" ${item.repeat === r ? 'selected' : ''}>${r}</option>`).join('');
+
+        const missingTitle = item.missingFields.includes('title');
+        const missingDay = item.missingFields.includes('day');
+        const missingStart = item.missingFields.includes('start');
+
+        const movePill = item.intent === 'move'
+          ? `<div class="px-2.5 py-1.5 rounded-[12px] text-[11px] font-semibold flex items-center justify-between gap-2" style="background:var(--azure-soft);color:var(--azure-ink);">
+              <span>Old: ${DAYS[item.previousDay].pill} ${fmtHour12(item.previousStart)}</span>
+              <span>→</span>
+              <span>New: ${DAYS[item.days[0]].pill} ${fmtHour12(item.start)}</span>
+            </div>`
+          : '';
+
+        const dayPills = DAYS.map((d) => {
+          const on = item.days.includes(d.index);
+          return `<button type="button" data-draft-day="${turnId}:${idx}:${d.index}" aria-pressed="${on}"
+            class="px-2 py-1 rounded-full text-[10.5px] font-bold cursor-pointer transition-colors border"
+            style="${on ? 'background:var(--azure);border-color:var(--azure);color:#ffffff;' : 'background:var(--glass-subtle);border-color:var(--glass-border);color:var(--ink-secondary);'}">${d.pill}</button>`;
+        }).join('');
+
+        return `
+          <div class="p-3 rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-elevated)] space-y-2.5 text-xs">
+            ${movePill}
+            <div>
+              <label class="block text-[10.5px] font-semibold text-[var(--ink-secondary)] mb-1">Title</label>
+              <input type="text" data-draft-field="${turnId}:${idx}:title" value="${escapeHtml(item.title)}" placeholder="Event title required"
+                class="w-full px-2.5 py-1.5 rounded-[10px] border text-xs font-semibold ${missingTitle ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-[var(--glass-border)]'}" />
+            </div>
+            <div>
+              <span class="block text-[10.5px] font-semibold mb-1 ${missingDay ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--ink-secondary)]'}">Day(s) ${missingDay ? '· required' : ''}</span>
+              <div class="flex flex-wrap gap-1 ${missingDay ? 'p-1 rounded-[10px] border border-amber-500/60' : ''}">${dayPills}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10.5px] font-semibold mb-1 ${missingStart ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--ink-secondary)]'}">Start ${missingStart ? '· req' : ''}</label>
+                <input type="time" step="900" data-draft-field="${turnId}:${idx}:start" value="${fmtTimeInput(item.start)}"
+                  class="w-full px-2 py-1.5 rounded-[10px] border tabular-mono text-[11px] ${missingStart ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-[var(--glass-border)]'}" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-[var(--ink-secondary)] mb-1">Duration</label>
+                <select data-draft-field="${turnId}:${idx}:durationMinutes" class="w-full px-2 py-1.5 rounded-[10px] border border-[var(--glass-border)] tabular-mono text-[11px]">${durOptions}</select>
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-[var(--ink-secondary)] mb-1">Category</label>
+                <select data-draft-field="${turnId}:${idx}:category" class="w-full px-2 py-1.5 rounded-[10px] border border-[var(--glass-border)] text-[11px]">${catOptions}</select>
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-[var(--ink-secondary)] mb-1">Repeat</label>
+                <select data-draft-field="${turnId}:${idx}:repeat" class="w-full px-2 py-1.5 rounded-[10px] border border-[var(--glass-border)] text-[11px]">${repOptions}</select>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderChat() {
+        const feed = document.getElementById('chatMessages');
+        feed.innerHTML = state.chatTurns.map((turn) => {
+          if (turn.type === 'welcome') {
+            return `
+              <div class="rounded-[18px] border border-[var(--glass-border)] bg-[var(--glass-subtle)] p-3.5 space-y-2.5">
+                <p class="text-xs font-medium text-[var(--ink-secondary)] leading-relaxed">Tell Copilot what you'd like to schedule, move, or batch-plan. Try a quick starter:</p>
+                <div class="flex flex-col gap-1.5">
+                  ${STARTER_PROMPTS.map((p) => `
+                    <button type="button" data-starter-prompt="${escapeHtml(p)}"
+                      class="starter-chip text-left px-3 py-2 rounded-[14px] border border-[var(--glass-border)] bg-[var(--glass-elevated)] hover:border-[var(--azure)] text-[11.5px] font-semibold text-[var(--ink-primary)] transition-all cursor-pointer">
+                      <span style="color:var(--azure);" class="mr-1">✦</span>${escapeHtml(p)}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+
+          if (turn.type === 'user') {
+            return `
+              <div class="flex justify-end">
+                <div class="max-w-[88%] px-3.5 py-2 rounded-[16px] rounded-br-[4px] text-xs font-semibold text-white shadow-sm" style="background:linear-gradient(135deg,#006FEE,#338EF7);">${escapeHtml(turn.text)}</div>
+              </div>
+            `;
+          }
+
+          if (turn.type === 'thinking') {
+            return `
+              <div class="rounded-[16px] border border-[var(--glass-border)] bg-[var(--glass-subtle)] p-3 space-y-2">
+                <div class="text-[11px] font-semibold text-[var(--ink-secondary)]">Parsing schedule &amp; checking open blocks...</div>
+                <div class="h-3 w-3/4 rounded-full shimmer-bar"></div>
+                <div class="h-3 w-1/2 rounded-full shimmer-bar"></div>
+              </div>
+            `;
+          }
+
+          const res = turn.result;
+          const drafts = res.items.filter((i) => i.status === 'draft');
+          const hasDraft = drafts.length > 0;
+          const canApply = hasDraft && drafts.every((i) => !i.needsClarification);
+          const intentBadge = !hasDraft
+            ? (res.items.some((i) => i.status === 'added') ? 'Confirmed' : 'Dismissed')
+            : (!canApply ? 'Needs Details' : (res.intent === 'move' ? 'Reschedule Move' : res.intent === 'create_multi' ? `Batch Plan (${drafts.length})` : 'New Event'));
+
+          const applyText = res.intent === 'move' ? 'Apply Move' : (drafts.length > 1 ? `Add ${drafts.length} events` : 'Add / Apply');
+
+          return `
+            <div class="space-y-2">
+              <div class="px-3.5 py-2.5 rounded-[16px] rounded-tl-[4px] border border-[var(--glass-border)] bg-[var(--glass-subtle)] text-xs font-medium text-[var(--ink-primary)] leading-relaxed">${escapeHtml(res.summaryText)}</div>
+
+              <div class="rounded-[18px] border border-[var(--glass-border)] bg-[var(--glass-subtle)] p-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-display text-xs font-bold text-[var(--ink-primary)]">Human-in-the-Loop Card</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="${!canApply && hasDraft ? 'background:var(--amber-soft);color:var(--amber-ink);' : 'background:var(--azure-soft);color:var(--azure-ink);'}">${intentBadge}</span>
+                </div>
+
+                <div class="space-y-2">${res.items.map((it, idx) => renderCopilotItemHtml(turn.id, it, idx)).join('')}</div>
+
+                ${hasDraft ? `
+                  <div class="flex items-center justify-between gap-2 pt-1">
+                    <span class="text-[10.5px] font-medium text-[var(--ink-muted)]">${canApply ? 'Live ghost preview on grid' : 'Pick day & start time'}</span>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-dismiss-turn="${turn.id}" class="px-3 py-1.5 rounded-full bg-[var(--glass-elevated)] border border-[var(--glass-border)] text-xs font-semibold text-[var(--ink-secondary)] cursor-pointer">Dismiss</button>
+                      <button type="button" data-apply-turn="${turn.id}" ${canApply ? '' : 'disabled'}
+                        class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white shadow-md disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                        style="background:var(--azure);">${applyText}</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      /* ======================================================================
+         Actions & Interactions
+         ====================================================================== */
+      function handlePromptSubmit(rawText) {
+        const text = normalizePrompt(rawText);
+        if (!text) return;
+
+        state.chatTurns.push({ id: makeId(), type: 'user', text });
+        const thinkingId = makeId();
+        state.chatTurns.push({ id: thinkingId, type: 'thinking' });
+        renderChat();
+
+        setTimeout(() => {
+          state.chatTurns = state.chatTurns.filter((t) => t.id !== thinkingId);
+          const pendingTurn = [...state.chatTurns].reverse().find(
+            (t) => t.type === 'assistant' && t.result && t.result.items.some((i) => i.status === 'draft' && i.needsClarification)
+          );
+          let result = null;
+          if (pendingTurn) {
+            result = mergeFollowUpDraft(pendingTurn, text);
+            if (result) pendingTurn.result.items.forEach((i) => { if (i.status === 'draft') i.status = 'dismissed'; });
+          }
+          if (!result) result = parseNLSchedule(text, state.events);
+
+          state.chatTurns.push({ id: makeId(), type: 'assistant', result });
+          renderChat();
+          renderCalendar();
+        }, 160);
+      }
+
+      function applyTurn(turnId) {
+        const turn = state.chatTurns.find((t) => t.id === turnId);
+        if (!turn || !turn.result) return;
+        const drafts = turn.result.items.filter((i) => i.status === 'draft');
+        if (!drafts.length || drafts.some((i) => i.needsClarification)) return;
+
+        state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+        let addedCount = 0, movedTitle = '';
+
+        for (const item of drafts) {
+          if (item.intent === 'move' && item.targetEventId) {
+            const ev = state.events.find((e) => e.id === item.targetEventId);
+            if (ev) {
+              ev.day = item.days[0];
+              ev.start = item.start;
+              ev.duration = item.durationMinutes / 60;
+              ev.category = item.category;
+              ev.repeat = item.repeat;
+              if (item.location) ev.location = item.location;
+              movedTitle = ev.title;
+            }
+          } else {
+            for (const d of item.days) {
+              state.events.push({
+                id: makeId(),
+                title: item.title.trim(),
+                day: d,
+                start: item.start,
+                duration: item.durationMinutes / 60,
+                category: item.category,
+                repeat: item.repeat,
+                location: item.location || '',
+                notes: 'Added via Planner Copilot',
+                aiSuggested: true
+              });
+              addedCount++;
+            }
+          }
+          item.status = 'added';
+        }
+
+        saveEvents();
+        renderChat();
+        renderCalendar();
+        showToast(movedTitle ? `Moved "${movedTitle}"` : `Added ${addedCount} event${addedCount === 1 ? '' : 's'}`, true);
+      }
+
+      function dismissTurn(turnId) {
+        const turn = state.chatTurns.find((t) => t.id === turnId);
+        if (!turn || !turn.result) return;
+        turn.result.items.forEach((i) => { if (i.status === 'draft') i.status = 'dismissed'; });
+        renderChat();
+        renderCalendar();
+      }
+
+      function openInspector(eventId) {
+        const ev = state.events.find((e) => e.id === eventId);
+        if (!ev) return;
+        state.inspectorEventId = ev.id;
+        document.getElementById('inspTitle').value = ev.title;
+        document.getElementById('inspDay').value = String(ev.day);
+        document.getElementById('inspCategory').value = ev.category;
+        document.getElementById('inspStart').value = fmtTimeInput(ev.start);
+        document.getElementById('inspDuration').value = String(Math.round(ev.duration * 60));
+        document.getElementById('inspRepeat').value = ev.repeat || 'Once';
+        document.getElementById('inspLocation').value = ev.location || '';
+        document.getElementById('inspNotes').value = ev.notes || '';
+        document.getElementById('inspectorOverlay').classList.remove('hidden');
+        document.getElementById('inspTitle').focus();
+      }
+
+      function closeInspector() {
+        state.inspectorEventId = null;
+        document.getElementById('inspectorOverlay').classList.add('hidden');
+      }
+
+      function showToast(msg, allowUndo = false) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        document.getElementById('toastUndoBtn').classList.toggle('hidden', !allowUndo || !state.undoSnapshot);
+        toast.classList.remove('hidden');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+      }
+
+      function setMobileCopilot(open) {
+        const sheet = document.getElementById('copilotSheet');
+        const backdrop = document.getElementById('copilotBackdrop');
+        const btn = document.getElementById('mobileCopilotBtn');
+        sheet.classList.toggle('is-open', open);
+        backdrop.classList.toggle('hidden', !open);
+        if (btn) btn.setAttribute('aria-expanded', String(open));
+        if (window.innerWidth < 1060) sheet.setAttribute('aria-hidden', String(!open));
+        else sheet.setAttribute('aria-hidden', 'false');
+      }
+
+      function bindEvents() {
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark';
+          applyTheme();
+        });
+
+        document.querySelectorAll('.view-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.view = btn.dataset.view;
+            renderCalendar();
+          });
+        });
+
+        const shiftWeek = (delta) => { state.weekStart.setDate(state.weekStart.getDate() + delta * 7); renderCalendar(); };
+        const goToday = () => {
+          const now = new Date();
+          state.weekStart = getStartOfWeek(now);
+          state.selectedDay = getMondayIndex(now);
+          renderCalendar();
+        };
+        document.getElementById('prevWeekBtn').addEventListener('click', () => shiftWeek(-1));
+        document.getElementById('nextWeekBtn').addEventListener('click', () => shiftWeek(1));
+        document.getElementById('todayBtn').addEventListener('click', goToday);
+
+        document.getElementById('categoryFilterBar').addEventListener('click', (e) => {
+          const btn = e.target.closest('.cat-filter-btn');
+          if (!btn) return;
+          state.activeCategory = btn.dataset.category;
+          renderCalendar();
+        });
+
+        document.getElementById('dayStrip').addEventListener('click', (e) => {
+          const btn = e.target.closest('.day-strip-btn');
+          if (!btn) return;
+          state.selectedDay = Number(btn.dataset.day);
+          state.view = 'day';
+          renderCalendar();
+        });
+
+        document.getElementById('gridHeader').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-select-day]');
+          if (!btn) return;
+          state.selectedDay = Number(btn.dataset.selectDay);
+          if (state.view === 'week') { state.view = 'day'; renderCalendar(); }
+        });
+
+        const onEventTrigger = (e) => {
+          const card = e.target.closest('[data-event-id]');
+          if (card && card.dataset.eventId) openInspector(card.dataset.eventId);
+        };
+        document.getElementById('gridBody').addEventListener('click', onEventTrigger);
+        document.getElementById('agendaView').addEventListener('click', onEventTrigger);
+        document.getElementById('kpiNextCardBtn').addEventListener('click', onEventTrigger);
+
+        document.getElementById('gridBody').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            const card = e.target.closest('[data-event-id]');
+            if (card) { e.preventDefault(); openInspector(card.dataset.eventId); }
+          }
+        });
+
+        document.getElementById('inspectorCloseBtn').addEventListener('click', closeInspector);
+        document.getElementById('inspCancelBtn').addEventListener('click', closeInspector);
+        document.getElementById('inspectorOverlay').addEventListener('click', (e) => {
+          if (e.target.id === 'inspectorOverlay') closeInspector();
+        });
+
+        document.getElementById('inspectorForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const ev = state.events.find((x) => x.id === state.inspectorEventId);
+          if (!ev) return;
+          state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+          ev.title = document.getElementById('inspTitle').value.trim() || ev.title;
+          ev.day = Number(document.getElementById('inspDay').value);
+          ev.category = document.getElementById('inspCategory').value;
+          const ps = parseTimeInput(document.getElementById('inspStart').value);
+          if (ps !== null) ev.start = ps;
+          ev.duration = Number(document.getElementById('inspDuration').value) / 60;
+          ev.repeat = document.getElementById('inspRepeat').value;
+          ev.location = document.getElementById('inspLocation').value.trim();
+          ev.notes = document.getElementById('inspNotes').value.trim();
+          saveEvents();
+          closeInspector();
+          renderCalendar();
+          showToast(`Saved "${ev.title}"`, true);
+        });
+
+        document.getElementById('inspDeleteBtn').addEventListener('click', () => {
+          const idx = state.events.findIndex((x) => x.id === state.inspectorEventId);
+          if (idx === -1) return;
+          state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+          const [removed] = state.events.splice(idx, 1);
+          saveEvents();
+          closeInspector();
+          renderCalendar();
+          showToast(`Deleted "${removed.title}"`, true);
+        });
+
+        document.getElementById('inspDuplicateBtn').addEventListener('click', () => {
+          const ev = state.events.find((x) => x.id === state.inspectorEventId);
+          if (!ev) return;
+          state.undoSnapshot = JSON.parse(JSON.stringify(state.events));
+          state.events.push({ ...ev, id: makeId(), title: `${ev.title} (copy)`, day: (ev.day + 1) % 7 });
+          saveEvents();
+          closeInspector();
+          renderCalendar();
+          showToast(`Duplicated "${ev.title}"`, true);
+        });
+
+        document.getElementById('toastUndoBtn').addEventListener('click', () => {
+          if (!state.undoSnapshot) return;
+          state.events = state.undoSnapshot;
+          state.undoSnapshot = null;
+          saveEvents();
+          renderCalendar();
+          document.getElementById('toast').classList.add('hidden');
+        });
+
+        document.getElementById('mobileCopilotBtn').addEventListener('click', () => {
+          const isOpen = document.getElementById('copilotSheet').classList.contains('is-open');
+          setMobileCopilot(!isOpen);
+        });
+        document.getElementById('closeCopilotBtn').addEventListener('click', () => setMobileCopilot(false));
+        document.getElementById('copilotBackdrop').addEventListener('click', () => setMobileCopilot(false));
+
+        document.getElementById('clearChatBtn').addEventListener('click', () => {
+          state.chatTurns = [{ id: 'welcome', type: 'welcome' }];
+          renderChat();
+          renderCalendar();
+        });
+
+        const chatInput = document.getElementById('chatInput');
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = chatInput.value;
+          if (!val.trim()) return;
+          chatInput.value = '';
+          handlePromptSubmit(val);
+        });
+        chatInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('chatForm').requestSubmit();
+          }
+        });
+
+        const chatFeed = document.getElementById('chatMessages');
+        chatFeed.addEventListener('click', (e) => {
+          const starter = e.target.closest('[data-starter-prompt]');
+          if (starter) { handlePromptSubmit(starter.dataset.starterPrompt); return; }
+
+          const dayBtn = e.target.closest('[data-draft-day]');
+          if (dayBtn) {
+            const [turnId, idxStr, dayStr] = dayBtn.dataset.draftDay.split(':');
+            const turn = state.chatTurns.find((t) => t.id === turnId);
+            const item = turn?.result?.items[Number(idxStr)];
+            if (item && item.status === 'draft') {
+              const d = Number(dayStr);
+              if (item.intent === 'move') item.days = [d];
+              else {
+                const pos = item.days.indexOf(d);
+                if (pos >= 0) item.days.splice(pos, 1);
+                else item.days.push(d);
+                item.days.sort((a, b) => a - b);
+              }
+              recomputeItemMissing(item);
+              renderChat();
+              renderCalendar();
+            }
+            return;
+          }
+
+          const applyBtn = e.target.closest('[data-apply-turn]');
+          if (applyBtn) { applyTurn(applyBtn.dataset.applyTurn); return; }
+          const dismissBtn = e.target.closest('[data-dismiss-turn]');
+          if (dismissBtn) { dismissTurn(dismissBtn.dataset.dismissTurn); }
+        });
+
+        chatFeed.addEventListener('input', (e) => {
+          const fieldEl = e.target.closest('[data-draft-field]');
+          if (!fieldEl) return;
+          const [turnId, idxStr, prop] = fieldEl.dataset.draftField.split(':');
+          const turn = state.chatTurns.find((t) => t.id === turnId);
+          const item = turn?.result?.items[Number(idxStr)];
+          if (!item || item.status !== 'draft') return;
+
+          if (prop === 'title') item.title = fieldEl.value;
+          else if (prop === 'start') item.start = parseTimeInput(fieldEl.value);
+          else if (prop === 'durationMinutes') item.durationMinutes = Number(fieldEl.value);
+          else if (prop === 'category') item.category = fieldEl.value;
+          else if (prop === 'repeat') item.repeat = fieldEl.value;
+
+          recomputeItemMissing(item);
+          renderCalendar();
+          const applyBtn = chatFeed.querySelector(`[data-apply-turn="${turnId}"]`);
+          if (applyBtn) {
+            applyBtn.disabled = !turn.result.items.filter((i) => i.status === 'draft').every((i) => !i.needsClarification);
+          }
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            if (window.innerWidth < 1060) setMobileCopilot(true);
+            chatInput.focus();
+          } else if (e.key === 'Escape') {
+            closeInspector();
+            setMobileCopilot(false);
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          updateViewPillIndicator();
+          renderControls();
+          setMobileCopilot(false);
+        });
+      }
+
+      applyTheme();
+      updateGreeting();
+      bindEvents();
+      renderChat();
+      renderCalendar();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => updateViewPillIndicator());
+      }
+    })();
+  </script>
+</body>
+</html>

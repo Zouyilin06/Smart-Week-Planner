@@ -264,6 +264,15 @@ textarea:focus-visible {
   pointer-events: none;
 }
 
+.world-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
 .zine-marquee,
 .hw-screw,
 .hw-grille,
@@ -2117,9 +2126,9 @@ body.dark .agenda-repeat-tag {
 }
 
 .style-slider-wrap {
-  flex: 1;
+  flex: 1 1 360px;
   min-width: 240px;
-  max-width: 440px;
+  max-width: 640px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2177,7 +2186,7 @@ body.dark .agenda-repeat-tag {
 
 .style-stops {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -2188,6 +2197,9 @@ body.dark .agenda-repeat-tag {
   padding: 2px 4px;
   border-radius: 6px;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: color 150ms ease, background-color 150ms ease;
 }
 
@@ -3326,6 +3338,11 @@ body[data-style="d"] .chat-user-bubble {
   .style-slider-wrap {
     order: 3;
     min-width: 100%;
+  }
+
+  .style-stops {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
   }
 
   body[data-style="a"] .bento-row,

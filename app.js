@@ -46,15 +46,45 @@ const CATEGORY_TO_COLOR = {
   personal: 'slate'
 };
 
+const BASE_WORLD_META = {
+  e: { key: 'e', label: 'E · Solari Terminal', dna: 'Split-Flap Departure Board · Swiss Clockwork · Bricolage · Mechanical Detent', lightBg: '#efeae0', darkBg: '#111214' },
+  f: { key: 'f', label: 'F · Liquid Chrome', dna: 'Iridescent Mercury Shader · Titanium Capsule · Bungee Shade · Surface Tension', lightBg: '#e8ecf2', darkBg: '#090a0f' },
+  g: { key: 'g', label: 'G · Kintsugi Ink', dna: 'Sumi-e Wash & Gold Veins · Asymmetric Folio · Shippori Mincho · Calligraphy Silk', lightBg: '#f7f3eb', darkBg: '#121110' },
+  h: { key: 'h', label: 'H · Vector CRT', dna: 'Zdog Gyroscope & Oscilloscope · Tektronix Bezel · Silkscreen · Beam Lock', lightBg: '#f5f0dc', darkBg: '#040b06' }
+};
+
+function resolveWorldStyleMeta(key) {
+  const base = BASE_WORLD_META[key];
+  const plugin = typeof window !== 'undefined' ? window.WORLD_PLUGINS?.[key] : null;
+  return {
+    key,
+    label: plugin?.label || base.label,
+    dna: plugin?.dna || base.dna,
+    lightBg: plugin?.lightBg || base.lightBg,
+    darkBg: plugin?.darkBg || base.darkBg
+  };
+}
+
 const UI_STYLES = [
   { key: 'a', label: 'A · Astral HUD', dna: 'Starfield Astrolabe · Octagonal Sci-Fi HUD · Orbitron · Zero-G Lock', lightBg: '#eaf1fb', darkBg: '#040711' },
   { key: 'b', label: 'B · Punk Zine', dna: 'Kinetic Marquee · Acid Risograph · Hard Ink Stamps · Sticker Slap', lightBg: '#fffdf2', darkBg: '#0b0b0d' },
   { key: 'c', label: 'C · OP-1 Synth', dna: 'CNC Aluminum Chassis · Left OLED Sequencer · 3D Keycaps · Detent Click', lightBg: '#c6cbc4', darkBg: '#0b0c0e' },
-  { key: 'd', label: 'D · Biolume Dream', dna: 'Living Aurora Silk & Spores · Leaf Sea-Glass · Cormorant · Fluid Buoyancy', lightBg: '#eef6f0', darkBg: '#030f14' }
+  { key: 'd', label: 'D · Biolume Dream', dna: 'Living Aurora Silk & Spores · Leaf Sea-Glass · Cormorant · Fluid Buoyancy', lightBg: '#eef6f0', darkBg: '#030f14' },
+  resolveWorldStyleMeta('e'),
+  resolveWorldStyleMeta('f'),
+  resolveWorldStyleMeta('g'),
+  resolveWorldStyleMeta('h')
 ];
 
+const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+
 function getDragSpringProfile() {
-  switch (state.settings.uiStyle) {
+  const styleKey = state.settings.uiStyle;
+  const pluginSpring = typeof window !== 'undefined' ? window.WORLD_PLUGINS?.[styleKey]?.dragSpring : null;
+  if (pluginSpring && typeof pluginSpring === 'object') {
+    return pluginSpring;
+  }
+  switch (styleKey) {
     case 'a':
       return { stiffness: 640, damping: 36, liftScale: 1.04, maxTilt: 1.4, tiltFactor: 0.002, settleMs: 240 };
     case 'b':
@@ -72,7 +102,7 @@ const DEFAULT_SETTINGS = {
   name: 'Alex',
   initials: 'AM',
   theme: 'system', // 'system' | 'light' | 'dark'
-  uiStyle: 'a', // 'a' | 'b' | 'c' | 'd' | 'organic'
+  uiStyle: 'a', // 'a'..'h' | 'organic'
   styleBarCollapsed: false,
   timeFormat: '12h', // '12h' | '24h'
   weekStart: 'mon', // 'mon' | 'sun'
@@ -97,7 +127,11 @@ function createSampleEvents() {
 function loadSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || 'null');
-    return { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
+    const merged = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
+    if (!VALID_UI_STYLES.has(merged.uiStyle)) {
+      merged.uiStyle = DEFAULT_SETTINGS.uiStyle;
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -287,6 +321,19 @@ const state = {
    ========================================================================== */
 
 const systemDarkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+let activePluginKey = null;
+let lastThemeDark = null;
+const worldPointerState = { x: 0.5, y: 0.35, smoothX: 0.5, smoothY: 0.35 };
+
+function getWorldContext() {
+  return {
+    worldStage: document.getElementById('worldStage'),
+    worldCanvas: document.getElementById('worldCanvas'),
+    isDark: isDarkActive,
+    isReducedMotion: () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    getPointer: () => ({ ...worldPointerState })
+  };
+}
 
 function isDarkActive() {
   if (state.settings.theme === 'dark') return true;
@@ -296,7 +343,10 @@ function isDarkActive() {
 
 function getActiveStyleMeta() {
   const found = UI_STYLES.find((s) => s.key === state.settings.uiStyle);
-  if (found) return found;
+  if (found) {
+    if (BASE_WORLD_META[found.key]) return resolveWorldStyleMeta(found.key);
+    return found;
+  }
   return { key: 'organic', label: 'Original · Organic Sage', dna: 'Sage Studio · Forest Obsidian', lightBg: '#f4f7f5', darkBg: '#0e1513' };
 }
 
@@ -306,6 +356,29 @@ function applyUiStyle() {
     delete document.body.dataset.style;
   } else {
     document.body.dataset.style = styleKey;
+  }
+
+  if (styleKey !== activePluginKey) {
+    const worldCtx = getWorldContext();
+    if (activePluginKey && window.WORLD_PLUGINS?.[activePluginKey]?.unmount) {
+      try {
+        window.WORLD_PLUGINS[activePluginKey].unmount(worldCtx);
+      } catch (err) {
+        console.error('[world-plugin] unmount failed:', err);
+      }
+    }
+    if (worldCtx.worldStage) {
+      worldCtx.worldStage.innerHTML = '';
+    }
+    activePluginKey = styleKey;
+    lastThemeDark = null;
+    if (window.WORLD_PLUGINS?.[styleKey]?.mount) {
+      try {
+        window.WORLD_PLUGINS[styleKey].mount(worldCtx);
+      } catch (err) {
+        console.error('[world-plugin] mount failed:', err);
+      }
+    }
   }
 
   const metaObj = getActiveStyleMeta();
@@ -348,6 +421,17 @@ function applyTheme() {
   if (btn) {
     btn.textContent = dark ? '☼' : '☾';
     btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+  if (lastThemeDark !== dark) {
+    lastThemeDark = dark;
+    const plugin = activePluginKey ? window.WORLD_PLUGINS?.[activePluginKey] : null;
+    if (plugin && typeof plugin.onThemeChange === 'function') {
+      try {
+        plugin.onThemeChange(dark, getWorldContext());
+      } catch (err) {
+        console.error('[world-plugin] onThemeChange failed:', err);
+      }
+    }
   }
   if (typeof requestWorldCanvasRedraw === 'function') requestWorldCanvasRedraw();
 }
@@ -2248,7 +2332,7 @@ function bindEvents() {
     applyTheme();
   };
 
-  // Live A / B / C / D Style Switcher Slider
+  // Live A – H Style Switcher Slider
   const setStyle = (styleKey) => {
     state.settings.uiStyle = styleKey;
     saveSettings();
@@ -2492,7 +2576,17 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener('resize', renderDayStrip);
+  window.addEventListener('resize', () => {
+    renderDayStrip();
+    const plugin = activePluginKey ? window.WORLD_PLUGINS?.[activePluginKey] : null;
+    if (plugin && typeof plugin.onResize === 'function') {
+      try {
+        plugin.onResize(window.innerWidth, window.innerHeight, getWorldContext());
+      } catch (err) {
+        console.error('[world-plugin] onResize failed:', err);
+      }
+    }
+  });
 }
 
 /* ==========================================================================
@@ -2732,18 +2826,42 @@ function initWorldCanvas() {
     const t = ts * 0.001;
     smoothX += (pointerX - smoothX) * 0.07;
     smoothY += (pointerY - smoothY) * 0.07;
+    worldPointerState.x = pointerX;
+    worldPointerState.y = pointerY;
+    worldPointerState.smoothX = smoothX;
+    worldPointerState.smoothY = smoothY;
 
     ctx.clearRect(0, 0, width, height);
     const styleKey = state.settings.uiStyle;
     const dark = isDarkActive();
 
-    if (styleKey === 'a') drawAstral(t, dark);
-    else if (styleKey === 'b') drawPunkZine(t, dark);
-    else if (styleKey === 'c') drawOp1Workbench(dark);
-    else if (styleKey === 'd') drawBiolume(t, dark);
+    let shouldContinue = false;
+    if (styleKey === 'a') {
+      drawAstral(t, dark);
+      shouldContinue = true;
+    } else if (styleKey === 'b') {
+      drawPunkZine(t, dark);
+      shouldContinue = true;
+    } else if (styleKey === 'c') {
+      drawOp1Workbench(dark);
+      shouldContinue = true;
+    } else if (styleKey === 'd') {
+      drawBiolume(t, dark);
+      shouldContinue = true;
+    } else if (styleKey !== 'organic') {
+      const plugin = window.WORLD_PLUGINS?.[styleKey];
+      if (plugin && typeof plugin.drawCanvas === 'function') {
+        try {
+          plugin.drawCanvas(ctx, { width, height, t, dark, smoothX, smoothY });
+        } catch (err) {
+          console.error('[world-plugin] drawCanvas failed:', err);
+        }
+        shouldContinue = true;
+      }
+    }
 
     const reduced = reducedMotionQuery && reducedMotionQuery.matches;
-    if (!reduced && !document.hidden && styleKey !== 'organic') {
+    if (!reduced && !document.hidden && shouldContinue) {
       rafId = requestAnimationFrame(renderFrame);
     } else {
       rafId = null;
@@ -2767,12 +2885,29 @@ function initWorldCanvas() {
     if (!width || !height) return;
     pointerX = e.clientX / width;
     pointerY = e.clientY / height;
+    worldPointerState.x = pointerX;
+    worldPointerState.y = pointerY;
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) requestWorldCanvasRedraw();
   });
 
   requestWorldCanvasRedraw();
+}
+
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, '__PLANNER_DEBUG__', {
+    value: Object.freeze({
+      getActiveStyle: () => state.settings.uiStyle,
+      getActivePluginKey: () => activePluginKey,
+      getDragSpringProfile: () => getDragSpringProfile(),
+      getUiStyles: () => UI_STYLES.map((s) => ({ ...s })),
+      getEventCount: () => state.events.length,
+      getView: () => state.view
+    }),
+    enumerable: false,
+    configurable: true
+  });
 }
 
 /* ==========================================================================

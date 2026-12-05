@@ -11,13 +11,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bricolage+Grotesque:wght@400;500;600;700&family=Bungee+Shade&family=DM+Mono:wght@400;500&family=IBM+Plex+Mono:wght@400;500;600;700&family=Share+Tech+Mono&family=Shippori+Mincho:wght@600;700;800&family=Silkscreen:wght@400;700&family=Sora:wght@400;500;600;700&family=Syne+Mono&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <title>Smart Week Planner</title>
 </head>
 <body>
   <!-- Live Generative Canvas & Ambient Backdrop -->
   <div class="ambient-backdrop" aria-hidden="true">
     <canvas id="worldCanvas" class="world-canvas"></canvas>
+    <div id="worldStage" class="world-stage" aria-hidden="true"></div>
     <span class="orb orb-1"></span>
     <span class="orb orb-2"></span>
     <span class="orb orb-3"></span>
@@ -68,7 +70,7 @@
       </div>
     </header>
 
-    <!-- Live A / B / C / D Design System Switcher Slider -->
+    <!-- Live A – H Design System Switcher Slider -->
     <section class="style-switcher-bar" id="styleSwitcherBar" aria-label="UI Style Switcher">
       <div class="style-switcher-info">
         <div class="style-badge-row">
@@ -84,16 +86,20 @@
           id="styleSlider"
           class="style-slider"
           min="0"
-          max="3"
+          max="7"
           step="1"
           value="0"
-          aria-label="Slide between UI styles A, B, C, and D"
+          aria-label="Slide between UI styles A through H"
         />
         <div class="style-stops" role="group" aria-label="Style presets">
-          <button type="button" class="style-stop active" data-style-stop="a">A · Astral HUD</button>
-          <button type="button" class="style-stop" data-style-stop="b">B · Punk Zine</button>
-          <button type="button" class="style-stop" data-style-stop="c">C · OP-1 Synth</button>
+          <button type="button" class="style-stop active" data-style-stop="a">A · Astral</button>
+          <button type="button" class="style-stop" data-style-stop="b">B · Punk</button>
+          <button type="button" class="style-stop" data-style-stop="c">C · OP-1</button>
           <button type="button" class="style-stop" data-style-stop="d">D · Biolume</button>
+          <button type="button" class="style-stop" data-style-stop="e">E · Solari</button>
+          <button type="button" class="style-stop" data-style-stop="f">F · Chrome</button>
+          <button type="button" class="style-stop" data-style-stop="g">G · Kintsugi</button>
+          <button type="button" class="style-stop" data-style-stop="h">H · CRT</button>
         </div>
       </div>
 
@@ -381,7 +387,8 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="app.js?v=8"></script>
+  <script src="worlds/registry.js?v=9"></script>
+  <script src="app.js?v=9"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

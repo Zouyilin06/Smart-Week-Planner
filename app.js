@@ -47,22 +47,22 @@ const CATEGORY_TO_COLOR = {
 };
 
 const UI_STYLES = [
-  { key: 'a', label: 'A · Linear Precision', dna: 'Dot-grid · JetBrains Mono · Mechanical snap · Vercel AI Trace', lightBg: '#fafafa', darkBg: '#0b0d10' },
-  { key: 'b', label: 'B · Cupertino Glass', dna: 'Aurora orbs · Frosted Bento Row · Plus Jakarta · iOS Spring', lightBg: '#e8f1ff', darkBg: '#070b18' },
-  { key: 'c', label: 'C · Swiss Editorial', dna: '3-Col Broadsheet · Mini-Month Rail · Instrument Serif · Calm Glide', lightBg: '#faf8f5', darkBg: '#161514' },
-  { key: 'd', label: 'D · Expressive Studio', dna: 'Left AI Coach · Blueprint Stripes · 2px Tactile · Elastic Bounce', lightBg: '#eef2f6', darkBg: '#0f172a' }
+  { key: 'a', label: 'A · Astral HUD', dna: 'Starfield Astrolabe · Octagonal Sci-Fi HUD · Orbitron · Zero-G Lock', lightBg: '#eaf1fb', darkBg: '#040711' },
+  { key: 'b', label: 'B · Punk Zine', dna: 'Kinetic Marquee · Acid Risograph · Hard Ink Stamps · Sticker Slap', lightBg: '#fffdf2', darkBg: '#0b0b0d' },
+  { key: 'c', label: 'C · OP-1 Synth', dna: 'CNC Aluminum Chassis · Left OLED Sequencer · 3D Keycaps · Detent Click', lightBg: '#c6cbc4', darkBg: '#0b0c0e' },
+  { key: 'd', label: 'D · Biolume Dream', dna: 'Living Aurora Silk & Spores · Leaf Sea-Glass · Cormorant · Fluid Buoyancy', lightBg: '#eef6f0', darkBg: '#030f14' }
 ];
 
 function getDragSpringProfile() {
   switch (state.settings.uiStyle) {
     case 'a':
-      return { stiffness: 920, damping: 60, liftScale: 1.015, maxTilt: 0, tiltFactor: 0, settleMs: 170 };
+      return { stiffness: 640, damping: 36, liftScale: 1.04, maxTilt: 1.4, tiltFactor: 0.002, settleMs: 240 };
     case 'b':
-      return { stiffness: 520, damping: 32, liftScale: 1.045, maxTilt: 2.0, tiltFactor: 0.0024, settleMs: 300 };
+      return { stiffness: 430, damping: 18, liftScale: 1.075, maxTilt: 4.2, tiltFactor: 0.0038, settleMs: 340 };
     case 'c':
-      return { stiffness: 420, damping: 42, liftScale: 1.012, maxTilt: 0, tiltFactor: 0, settleMs: 320 };
+      return { stiffness: 1050, damping: 64, liftScale: 1.015, maxTilt: 0, tiltFactor: 0, settleMs: 140 };
     case 'd':
-      return { stiffness: 360, damping: 20, liftScale: 1.06, maxTilt: 3.0, tiltFactor: 0.0032, settleMs: 340 };
+      return { stiffness: 300, damping: 22, liftScale: 1.055, maxTilt: 2.8, tiltFactor: 0.0028, settleMs: 380 };
     default:
       return { stiffness: 560, damping: 38, liftScale: 1.038, maxTilt: 1.8, tiltFactor: 0.0022, settleMs: 280 };
   }
@@ -335,6 +335,7 @@ function applyUiStyle() {
   const toggleBtn = document.getElementById('styleToggleBarBtn');
   if (bar) bar.classList.toggle('collapsed', Boolean(state.settings.styleBarCollapsed));
   if (toggleBtn) toggleBtn.textContent = state.settings.styleBarCollapsed ? 'Show styles' : 'Hide';
+  if (typeof requestWorldCanvasRedraw === 'function') requestWorldCanvasRedraw();
 }
 
 function applyTheme() {
@@ -348,6 +349,7 @@ function applyTheme() {
     btn.textContent = dark ? '☼' : '☾';
     btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
   }
+  if (typeof requestWorldCanvasRedraw === 'function') requestWorldCanvasRedraw();
 }
 
 if (systemDarkMedia) {
@@ -2494,10 +2496,291 @@ function bindEvents() {
 }
 
 /* ==========================================================================
+   Generative Multi-World <canvas> Engine (Astral / Punk Zine / OP-1 / Biolume)
+   ========================================================================== */
+
+let requestWorldCanvasRedraw = null;
+
+function initWorldCanvas() {
+  const canvas = document.getElementById('worldCanvas');
+  if (!canvas || typeof canvas.getContext !== 'function') return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const reducedMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let width = 0;
+  let height = 0;
+  let pointerX = 0.5;
+  let pointerY = 0.35;
+  let smoothX = 0.5;
+  let smoothY = 0.35;
+  let rafId = null;
+
+  const stars = Array.from({ length: 78 }, (_, i) => ({
+    x: (Math.sin(i * 19.31) * 0.5 + 0.5),
+    y: (Math.cos(i * 43.17) * 0.5 + 0.5),
+    r: 0.7 + (i % 4) * 0.45,
+    depth: 0.3 + (i % 5) * 0.25,
+    phase: i * 0.7
+  }));
+
+  const zineShapes = Array.from({ length: 16 }, (_, i) => ({
+    x: (Math.sin(i * 11.7) * 0.5 + 0.5),
+    y: (Math.cos(i * 27.9) * 0.5 + 0.5),
+    vx: ((i % 2 === 0 ? 1 : -1) * (0.008 + (i % 4) * 0.004)),
+    vy: ((i % 3 === 0 ? 1 : -1) * (0.006 + (i % 3) * 0.003)),
+    size: 16 + (i % 4) * 9,
+    rot: i * 0.6,
+    vRot: (i % 2 === 0 ? 1 : -1) * 0.25,
+    kind: i % 4 // 0: cross, 1: ring, 2: triangle, 3: zigzag
+  }));
+
+  const spores = Array.from({ length: 44 }, (_, i) => ({
+    x: (Math.sin(i * 31.1) * 0.5 + 0.5),
+    y: (Math.cos(i * 17.7) * 0.5 + 0.5),
+    speed: 0.012 + (i % 5) * 0.004,
+    r: 1.6 + (i % 4) * 0.9,
+    phase: i * 0.9
+  }));
+
+  const resize = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+
+  const drawAstral = (t, dark) => {
+    const accent = dark ? '0, 240, 255' : '0, 119, 182';
+    const gold = dark ? '255, 184, 0' : '232, 93, 4';
+    const cx = width * 0.52 + (smoothX - 0.5) * 32;
+    const cy = height * 0.46 + (smoothY - 0.5) * 24;
+
+    // Astrolabe coordinate rings
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let ring = 0; ring < 2; ring++) {
+      const radius = Math.min(width, height) * (ring === 0 ? 0.34 : 0.48);
+      ctx.save();
+      ctx.rotate(t * (ring === 0 ? 0.045 : -0.028));
+      ctx.strokeStyle = `rgba(${ring === 0 ? accent : gold}, ${dark ? 0.16 : 0.12})`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash(ring === 0 ? [8, 10] : [2, 14]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Degree ticks
+      ctx.setLineDash([]);
+      for (let a = 0; a < 24; a++) {
+        const ang = (a / 24) * Math.PI * 2;
+        const r1 = radius - 5;
+        const r2 = radius + (a % 6 === 0 ? 9 : 4);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+        ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Parallax starfield + pointer constellation filaments
+    const px = smoothX * width;
+    const py = smoothY * height;
+    for (const s of stars) {
+      const sx = ((s.x * width + (smoothX - 0.5) * -36 * s.depth) + width) % width;
+      const sy = ((s.y * height + (smoothY - 0.5) * -28 * s.depth) + height) % height;
+      const twinkle = 0.4 + 0.5 * Math.sin(t * 1.6 + s.phase);
+      ctx.fillStyle = `rgba(${accent}, ${(dark ? 0.72 : 0.42) * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      const dist = Math.hypot(sx - px, sy - py);
+      if (dist < 155) {
+        ctx.strokeStyle = `rgba(${accent}, ${(1 - dist / 155) * (dark ? 0.28 : 0.18)})`;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      }
+    }
+  };
+
+  const drawPunkZine = (t, dark) => {
+    // Risograph halftone grid dots
+    const dotCol = dark ? 'rgba(200, 255, 0, 0.1)' : 'rgba(17, 17, 17, 0.08)';
+    ctx.fillStyle = dotCol;
+    const step = 34;
+    for (let x = 16; x < width; x += step) {
+      for (let y = 16; y < height; y += step) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    const strokeA = dark ? '#c8ff00' : '#111111';
+    const strokeB = dark ? '#ff2a85' : '#ff1f7a';
+    const fillShadow = dark ? 'rgba(255, 42, 133, 0.32)' : 'rgba(217, 255, 0, 0.55)';
+
+    for (let i = 0; i < zineShapes.length; i++) {
+      const sh = zineShapes[i];
+      const sx = ((sh.x + t * sh.vx) % 1 + 1) % 1 * width;
+      const sy = ((sh.y + t * sh.vy) % 1 + 1) % 1 * height;
+      const rot = sh.rot + t * sh.vRot;
+      const sz = sh.size;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(rot);
+      ctx.lineWidth = 2;
+
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.save();
+        if (pass === 0) {
+          ctx.translate(4, 4);
+          ctx.strokeStyle = fillShadow;
+        } else {
+          ctx.strokeStyle = i % 2 === 0 ? strokeA : strokeB;
+        }
+        ctx.globalAlpha = dark ? 0.34 : 0.26;
+        ctx.beginPath();
+        if (sh.kind === 0) {
+          ctx.moveTo(-sz * 0.5, 0); ctx.lineTo(sz * 0.5, 0);
+          ctx.moveTo(0, -sz * 0.5); ctx.lineTo(0, sz * 0.5);
+        } else if (sh.kind === 1) {
+          ctx.arc(0, 0, sz * 0.45, 0, Math.PI * 2);
+        } else if (sh.kind === 2) {
+          ctx.moveTo(0, -sz * 0.5);
+          ctx.lineTo(sz * 0.48, sz * 0.42);
+          ctx.lineTo(-sz * 0.48, sz * 0.42);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(-sz * 0.5, -sz * 0.2);
+          ctx.lineTo(-sz * 0.15, sz * 0.2);
+          ctx.lineTo(sz * 0.15, -sz * 0.2);
+          ctx.lineTo(sz * 0.5, sz * 0.2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  };
+
+  const drawOp1Workbench = (dark) => {
+    // Precision CNC pegboard pinholes + studio lamp highlight
+    const gap = 28;
+    ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(23, 24, 26, 0.08)';
+    for (let x = 14; x < width; x += gap) {
+      for (let y = 14; y < height; y += gap) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const gx = smoothX * width;
+    const gy = smoothY * height;
+    const grad = ctx.createRadialGradient(gx, gy, 10, gx, gy, 340);
+    grad.addColorStop(0, dark ? 'rgba(255, 94, 14, 0.11)' : 'rgba(255, 255, 255, 0.36)');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  };
+
+  const drawBiolume = (t, dark) => {
+    const c1 = dark ? '0, 245, 212' : '20, 143, 104';
+    const c2 = dark ? '241, 91, 181' : '14, 165, 233';
+
+    // 3 flowing organic aurora silk ribbons
+    for (let r = 0; r < 3; r++) {
+      ctx.beginPath();
+      const baseY = height * (0.28 + r * 0.24);
+      const amp = 34 + r * 14;
+      const freq = 0.0042 + r * 0.0014;
+      ctx.moveTo(0, baseY);
+      for (let x = 0; x <= width; x += 24) {
+        const y = baseY + Math.sin(x * freq + t * (0.55 + r * 0.15) + r * 1.4) * amp + (smoothY - 0.5) * 35;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(${r % 2 === 0 ? c1 : c2}, ${dark ? 0.18 : 0.14})`;
+      ctx.lineWidth = 26 - r * 5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    // Floating bioluminescent firefly spores
+    for (const sp of spores) {
+      const sy = (((sp.y - t * sp.speed) % 1) + 1) % 1 * height;
+      const sx = ((sp.x * width + Math.sin(t * 0.9 + sp.phase) * 26) + width) % width;
+      const pulse = 0.45 + 0.55 * Math.sin(t * 2.1 + sp.phase);
+      const col = sp.phase % 2 > 1 ? c2 : c1;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sp.r * 5);
+      g.addColorStop(0, `rgba(${col}, ${(dark ? 0.85 : 0.6) * pulse})`);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sp.r * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  const renderFrame = (ts) => {
+    const t = ts * 0.001;
+    smoothX += (pointerX - smoothX) * 0.07;
+    smoothY += (pointerY - smoothY) * 0.07;
+
+    ctx.clearRect(0, 0, width, height);
+    const styleKey = state.settings.uiStyle;
+    const dark = isDarkActive();
+
+    if (styleKey === 'a') drawAstral(t, dark);
+    else if (styleKey === 'b') drawPunkZine(t, dark);
+    else if (styleKey === 'c') drawOp1Workbench(dark);
+    else if (styleKey === 'd') drawBiolume(t, dark);
+
+    const reduced = reducedMotionQuery && reducedMotionQuery.matches;
+    if (!reduced && !document.hidden && styleKey !== 'organic') {
+      rafId = requestAnimationFrame(renderFrame);
+    } else {
+      rafId = null;
+    }
+  };
+
+  requestWorldCanvasRedraw = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    rafId = requestAnimationFrame(renderFrame);
+  };
+
+  resize();
+  window.addEventListener('resize', () => {
+    resize();
+    requestWorldCanvasRedraw();
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!width || !height) return;
+    pointerX = e.clientX / width;
+    pointerY = e.clientY / height;
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) requestWorldCanvasRedraw();
+  });
+
+  requestWorldCanvasRedraw();
+}
+
+/* ==========================================================================
    Boot
    ========================================================================== */
 
 bindEvents();
+initWorldCanvas();
 renderChatMessages();
 renderAll();
 setInterval(() => {

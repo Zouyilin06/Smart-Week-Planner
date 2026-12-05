@@ -10,19 +10,34 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" />
+  <link rel="stylesheet" href="styles.css?v=8" />
   <title>Smart Week Planner</title>
 </head>
 <body>
-  <!-- Ambient Background Layer (Dot Grid / Aurora Orbs / Archival Paper / Studio Stripes) -->
+  <!-- Live Generative Canvas & Ambient Backdrop -->
   <div class="ambient-backdrop" aria-hidden="true">
+    <canvas id="worldCanvas" class="world-canvas"></canvas>
     <span class="orb orb-1"></span>
     <span class="orb orb-2"></span>
     <span class="orb orb-3"></span>
   </div>
 
+  <!-- Style B Kinetic Punk Zine Marquee -->
+  <div class="zine-marquee" id="zineMarquee" aria-hidden="true">
+    <div class="zine-marquee-track">
+      <span>★ TEMPORAL ZINE ISSUE #49 // DRAG BLOCKS IN 15M SNAPS // NATURAL LANGUAGE PRESS ROOM // NO BORING GRIDS ★</span>
+      <span>★ TEMPORAL ZINE ISSUE #49 // DRAG BLOCKS IN 15M SNAPS // NATURAL LANGUAGE PRESS ROOM // NO BORING GRIDS ★</span>
+    </div>
+  </div>
+
   <div class="app-shell">
+    <!-- Style C OP-1 Machined Hardware Corner Screws -->
+    <span class="hw-screw hw-tl" aria-hidden="true"></span>
+    <span class="hw-screw hw-tr" aria-hidden="true"></span>
+    <span class="hw-screw hw-bl" aria-hidden="true"></span>
+    <span class="hw-screw hw-br" aria-hidden="true"></span>
+
     <!-- Top Header -->
     <header class="topbar">
       <div class="brand-lockup">
@@ -35,6 +50,9 @@
           <p class="eyebrow">YOUR WEEK, IN FOCUS</p>
         </div>
       </div>
+
+      <!-- Style C OP-1 Speaker Perforation Grille -->
+      <div class="hw-grille" aria-hidden="true"></div>
 
       <div class="top-actions">
         <button class="btn-pill" id="todayBtn" title="Jump to Today (T)">Today</button>
@@ -55,9 +73,9 @@
       <div class="style-switcher-info">
         <div class="style-badge-row">
           <span class="eyebrow">UI STYLE</span>
-          <span class="style-active-badge" id="styleBadge">A · Linear Precision</span>
+          <span class="style-active-badge" id="styleBadge">A · Astral HUD</span>
         </div>
-        <span class="style-meta-text" id="styleMeta">coss ui · Radix Themes · Vercel AI Elements</span>
+        <span class="style-meta-text" id="styleMeta">Starfield Astrolabe · Octagonal Sci-Fi HUD · Orbitron · Zero-G Lock</span>
       </div>
 
       <div class="style-slider-wrap">
@@ -72,10 +90,10 @@
           aria-label="Slide between UI styles A, B, C, and D"
         />
         <div class="style-stops" role="group" aria-label="Style presets">
-          <button type="button" class="style-stop active" data-style-stop="a">A · Linear</button>
-          <button type="button" class="style-stop" data-style-stop="b">B · Glass</button>
-          <button type="button" class="style-stop" data-style-stop="c">C · Editorial</button>
-          <button type="button" class="style-stop" data-style-stop="d">D · Studio</button>
+          <button type="button" class="style-stop active" data-style-stop="a">A · Astral HUD</button>
+          <button type="button" class="style-stop" data-style-stop="b">B · Punk Zine</button>
+          <button type="button" class="style-stop" data-style-stop="c">C · OP-1 Synth</button>
+          <button type="button" class="style-stop" data-style-stop="d">D · Biolume</button>
         </div>
       </div>
 
@@ -140,6 +158,7 @@
                 <span id="chatEngineBadge">Natural-language scheduler</span>
               </div>
             </div>
+            <div class="hud-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
           </div>
           <div class="chat-header-actions">
             <button type="button" class="chat-clear-btn" id="chatClearBtn" title="New conversation">Clear</button>
@@ -362,7 +381,7 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

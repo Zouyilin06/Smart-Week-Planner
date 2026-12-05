@@ -255,6 +255,22 @@ textarea:focus-visible {
   transition: opacity 400ms ease;
 }
 
+.world-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.zine-marquee,
+.hw-screw,
+.hw-grille,
+.hud-waveform {
+  display: none;
+}
+
 .app-shell {
   position: relative;
   z-index: 1;
@@ -2296,284 +2312,842 @@ body[data-style] .chat-event-card {
 }
 
 /* ==========================================================================
-   STYLE A — Cal.com / Linear Precision (coss ui + Radix + Vercel AI Elements)
-   Architecture: Crisp IDE Masthead · Dot-Matrix Backdrop · Monospace Telemetry · Mechanical Snap
+   WORLD A — Astral HUD (Space Telemetry · Octagonal Sci-Fi · Orbitron + Mono)
    ========================================================================== */
 
 body[data-style="a"] {
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-glass: rgba(255, 255, 255, 0.94);
-  --ink: #09090b;
-  --muted: #71717a;
-  --line: #e4e4e7;
-  --line-subtle: rgba(228, 228, 231, 0.72);
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eef2ff;
-  --accent-ink: #3730a3;
-  --coral: #ef4444;
-  --weekend-bg: rgba(9, 9, 11, 0.018);
-  --today-wash: rgba(79, 70, 229, 0.045);
-  --ev-mint-bg: #ecfdf5; --ev-mint-ink: #065f46; --ev-mint-bar: #10b981;
-  --ev-peach-bg: #fff7ed; --ev-peach-ink: #9a3412; --ev-peach-bar: #f97316;
-  --ev-lilac-bg: #eef2ff; --ev-lilac-ink: #3730a3; --ev-lilac-bar: #6366f1;
-  --ev-blue-bg: #eff6ff; --ev-blue-ink: #1e40af; --ev-blue-bar: #3b82f6;
-  --ev-rose-bg: #fff1f2; --ev-rose-ink: #9f1239; --ev-rose-bar: #f43f5e;
-  --ev-slate-bg: #f4f4f5; --ev-slate-ink: #27272a; --ev-slate-bar: #71717a;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --radius-sm: 5px;
-  --radius-md: 7px;
-  --radius-lg: 9px;
-  --radius-xl: 11px;
-  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --bg: #eaf1fb;
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-2: rgba(226, 238, 252, 0.78);
+  --surface-glass: rgba(234, 241, 251, 0.9);
+  --ink: #081426;
+  --muted: #435c7d;
+  --line: rgba(0, 119, 182, 0.28);
+  --line-subtle: rgba(0, 119, 182, 0.14);
+  --accent: #0077b6;
+  --accent-hover: #005b8e;
+  --accent-soft: rgba(0, 119, 182, 0.14);
+  --accent-ink: #004b75;
+  --coral: #e85d04;
+  --weekend-bg: rgba(0, 119, 182, 0.03);
+  --today-wash: rgba(0, 119, 182, 0.08);
+  --ev-mint-bg: rgba(16, 185, 129, 0.16); --ev-mint-ink: #065f46; --ev-mint-bar: #059669;
+  --ev-peach-bg: rgba(232, 93, 4, 0.14); --ev-peach-ink: #7c2d12; --ev-peach-bar: #e85d04;
+  --ev-lilac-bg: rgba(99, 102, 241, 0.16); --ev-lilac-ink: #312e81; --ev-lilac-bar: #4f46e5;
+  --ev-blue-bg: rgba(0, 119, 182, 0.16); --ev-blue-ink: #0c4a6e; --ev-blue-bar: #0077b6;
+  --ev-rose-bg: rgba(225, 29, 72, 0.14); --ev-rose-ink: #881337; --ev-rose-bar: #e11d48;
+  --ev-slate-bg: rgba(71, 85, 105, 0.15); --ev-slate-ink: #1e293b; --ev-slate-bar: #475569;
+  --shadow-sm: 0 4px 16px rgba(0, 119, 182, 0.08);
+  --shadow-md: 0 12px 34px rgba(0, 119, 182, 0.12);
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  font-family: "Inter", system-ui, sans-serif;
 }
 
 body.dark[data-style="a"] {
-  --bg: #0b0d10;
-  --surface: #111418;
-  --surface-2: #181c22;
-  --surface-glass: rgba(17, 20, 24, 0.94);
-  --ink: #f4f4f5;
-  --muted: #8b949e;
-  --line: #252a33;
-  --line-subtle: rgba(37, 42, 51, 0.8);
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --accent-ink: #a5b4fc;
-  --coral: #f87171;
-  --weekend-bg: rgba(255, 255, 255, 0.015);
-  --today-wash: rgba(99, 102, 241, 0.08);
-  --ev-mint-bg: rgba(16, 185, 129, 0.17); --ev-mint-ink: #6ee7b7; --ev-mint-bar: #34d399;
-  --ev-peach-bg: rgba(249, 115, 22, 0.18); --ev-peach-ink: #fdba74; --ev-peach-bar: #fb923c;
-  --ev-lilac-bg: rgba(99, 102, 241, 0.2); --ev-lilac-ink: #c7d2fe; --ev-lilac-bar: #818cf8;
-  --ev-blue-bg: rgba(59, 130, 246, 0.2); --ev-blue-ink: #bfdbfe; --ev-blue-bar: #60a5fa;
-  --ev-rose-bg: rgba(244, 63, 94, 0.2); --ev-rose-ink: #fecdd3; --ev-rose-bar: #fb7185;
-  --ev-slate-bg: rgba(113, 113, 122, 0.22); --ev-slate-ink: #e4e4e7; --ev-slate-bar: #a1a1aa;
+  --bg: #040711;
+  --surface: rgba(8, 16, 32, 0.78);
+  --surface-2: rgba(14, 27, 52, 0.78);
+  --surface-glass: rgba(4, 9, 20, 0.88);
+  --ink: #e4f6ff;
+  --muted: #769cc2;
+  --line: rgba(0, 240, 255, 0.28);
+  --line-subtle: rgba(0, 240, 255, 0.12);
+  --accent: #00f0ff;
+  --accent-hover: #5ff6ff;
+  --accent-soft: rgba(0, 240, 255, 0.14);
+  --accent-ink: #7cf8ff;
+  --coral: #ffb800;
+  --weekend-bg: rgba(0, 240, 255, 0.02);
+  --today-wash: rgba(0, 240, 255, 0.075);
+  --ev-mint-bg: rgba(0, 245, 180, 0.15); --ev-mint-ink: #8effdf; --ev-mint-bar: #00f5b4;
+  --ev-peach-bg: rgba(255, 184, 0, 0.16); --ev-peach-ink: #ffe08a; --ev-peach-bar: #ffb800;
+  --ev-lilac-bg: rgba(168, 85, 247, 0.19); --ev-lilac-ink: #e9d5ff; --ev-lilac-bar: #c084fc;
+  --ev-blue-bg: rgba(0, 240, 255, 0.16); --ev-blue-ink: #99f8ff; --ev-blue-bar: #00f0ff;
+  --ev-rose-bg: rgba(255, 62, 138, 0.18); --ev-rose-ink: #ffb3d1; --ev-rose-bar: #ff3e8a;
+  --ev-slate-bg: rgba(118, 156, 194, 0.18); --ev-slate-ink: #cfe6ff; --ev-slate-bar: #769cc2;
+  --shadow-sm: 0 0 18px rgba(0, 240, 255, 0.08);
+  --shadow-md: 0 0 32px rgba(0, 240, 255, 0.12);
 }
 
-body[data-style="a"] .ambient-backdrop {
-  background-image: radial-gradient(var(--line) 1px, transparent 1px);
-  background-size: 18px 18px;
+body.dark[data-style="a"] .primary-btn,
+body.dark[data-style="a"] .avatar-btn,
+body.dark[data-style="a"] .chat-send-btn,
+body.dark[data-style="a"] .chat-user-bubble,
+body.dark[data-style="a"] .day-head.today .day-num,
+body.dark[data-style="a"] .filter-pill.active,
+body.dark[data-style="a"] .strip-day-btn.selected,
+body.dark[data-style="a"] .day-pill-btn.active,
+body.dark[data-style="a"] .style-original-btn.active,
+body.dark[data-style="a"] .seg-btn.active,
+body.dark[data-style="a"] .now-pill,
+body.dark[data-style="a"] .sparkle-badge,
+body.dark[data-style="a"] .nav-item-cta {
+  color: #031018;
+}
+
+/* Chamfered Octagonal Sci-Fi HUD Panels + Subtle Scanline Matrix */
+body[data-style="a"] .topbar,
+body[data-style="a"] .style-switcher-bar,
+body[data-style="a"] .bento-card,
+body[data-style="a"] .schedule-card,
+body[data-style="a"] .ai-chat-panel {
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  background-image: repeating-linear-gradient(0deg, transparent 0 3px, var(--line-subtle) 3px 4px);
+  clip-path: polygon(0 11px, 11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px));
 }
 
 body[data-style="a"] .topbar {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  padding: 11px 18px;
+}
+
+body[data-style="a"] h1,
+body[data-style="a"] h2,
+body[data-style="a"] .week-label strong,
+body[data-style="a"] .bento-value,
+body[data-style="a"] .chat-title-wrap strong {
+  font-family: "Orbitron", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+body[data-style="a"] .topbar h1 {
+  font-size: 16px;
 }
 
 body[data-style="a"] .time-axis-label,
 body[data-style="a"] .event .ev-time,
 body[data-style="a"] .now-pill,
 body[data-style="a"] .kpi-pill strong,
-body[data-style="a"] .day-head .day-num {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: -0.025em;
+body[data-style="a"] .day-head .day-num,
+body[data-style="a"] .eyebrow {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* Orbital Telemetry Bento Strip in World A */
+body[data-style="a"] .bento-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+  animation: bentoRise 280ms var(--spring-snappy);
+}
+
+body[data-style="a"] .insights-strip {
+  display: none;
+}
+
+/* Animated Audio/Telemetry Waveform inside Planner AI header */
+body[data-style="a"] .hud-waveform {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+  margin-left: 8px;
+}
+
+.hud-waveform span {
+  display: block;
+  width: 2.5px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: hudWave 1.1s ease-in-out infinite alternate;
+}
+
+.hud-waveform span:nth-child(2) { animation-delay: 0.18s; }
+.hud-waveform span:nth-child(3) { animation-delay: 0.36s; }
+.hud-waveform span:nth-child(4) { animation-delay: 0.54s; }
+.hud-waveform span:nth-child(5) { animation-delay: 0.72s; }
+
+@keyframes hudWave {
+  0% { height: 4px; opacity: 0.45; }
+  100% { height: 17px; opacity: 1; }
+}
+
+/* Holographic Event Shards */
 body[data-style="a"] .event {
-  border-radius: 4px;
+  border-radius: 0;
   border: 1px solid var(--line);
-  border-left-width: 2.5px;
-  box-shadow: none;
-  transition: left 130ms cubic-bezier(0.2, 0, 0, 1), width 130ms cubic-bezier(0.2, 0, 0, 1), border-color 110ms ease, background-color 110ms ease;
+  border-left-width: 3px;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  box-shadow: inset 0 0 14px rgba(0, 240, 255, 0.06);
 }
 
-/* Razor-sharp zero-wobble mechanical hover */
 body[data-style="a"] .event:hover {
-  transform: none;
+  transform: translateY(-2px);
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  box-shadow: 0 0 18px var(--accent-soft);
+}
+
+body[data-style="a"] .current-line {
+  box-shadow: 0 0 12px var(--coral);
+}
+
+body[data-style="a"] .current-line::before {
+  border-radius: 1px;
+  transform: rotate(45deg);
 }
 
 body[data-style="a"] .chat-ai-bubble,
 body[data-style="a"] .chat-user-bubble,
 body[data-style="a"] .chat-event-card {
-  border-radius: 7px;
-  box-shadow: none;
+  border-radius: 3px;
 }
 
 /* ==========================================================================
-   STYLE B — Cupertino Glass & Tactile Bento (HeroUI + KokonutUI + Tremor + CopilotKit)
-   Architecture: Floating Glass Nav · Animated Aurora Orbs · 3-Card Bento Row · Liquid Spring
+   WORLD B — Punk Zine (Acid Risograph · Kinetic Marquee · Hard Ink Stamps)
    ========================================================================== */
 
 body[data-style="b"] {
-  background: linear-gradient(145deg, #e8f1ff 0%, #f3efff 52%, #e6fbf2 100%) fixed;
-  --bg: #e8f1ff;
-  --surface: rgba(255, 255, 255, 0.74);
-  --surface-2: rgba(255, 255, 255, 0.56);
-  --surface-glass: rgba(255, 255, 255, 0.8);
-  --ink: #0f172a;
-  --muted: #52607a;
-  --line: rgba(255, 255, 255, 0.82);
-  --line-subtle: rgba(148, 163, 184, 0.22);
-  --accent: #006fee;
-  --accent-hover: #005bc4;
-  --accent-soft: rgba(0, 111, 238, 0.13);
-  --accent-ink: #004493;
-  --coral: #f31260;
-  --weekend-bg: rgba(0, 111, 238, 0.025);
-  --today-wash: rgba(0, 111, 238, 0.065);
-  --ev-mint-bg: rgba(209, 250, 229, 0.85); --ev-mint-ink: #065f46; --ev-mint-bar: #17c964;
-  --ev-peach-bg: rgba(254, 235, 214, 0.88); --ev-peach-ink: #7c2d12; --ev-peach-bar: #f5a524;
-  --ev-lilac-bg: rgba(237, 233, 254, 0.88); --ev-lilac-ink: #4c1d95; --ev-lilac-bar: #7828c8;
-  --ev-blue-bg: rgba(219, 234, 254, 0.88); --ev-blue-ink: #1e3a8a; --ev-blue-bar: #006fee;
-  --ev-rose-bg: rgba(252, 231, 243, 0.88); --ev-rose-ink: #831843; --ev-rose-bar: #f31260;
-  --ev-slate-bg: rgba(241, 245, 249, 0.88); --ev-slate-ink: #334155; --ev-slate-bar: #64748b;
-  --shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 18px 44px rgba(15, 23, 42, 0.09);
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-xl: 24px;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --bg: #fffdf2;
+  --surface: #ffffff;
+  --surface-2: #f7f2dc;
+  --surface-glass: rgba(255, 253, 242, 0.96);
+  --ink: #111111;
+  --muted: #4b4739;
+  --line: #111111;
+  --line-subtle: rgba(17, 17, 17, 0.28);
+  --accent: #ff1f7a;
+  --accent-hover: #d91162;
+  --accent-soft: #d9ff00;
+  --accent-ink: #111111;
+  --coral: #2447ff;
+  --weekend-bg: rgba(17, 17, 17, 0.04);
+  --today-wash: rgba(217, 255, 0, 0.25);
+  --ev-mint-bg: #d9ff00; --ev-mint-ink: #111111; --ev-mint-bar: #111111;
+  --ev-peach-bg: #ffbe55; --ev-peach-ink: #111111; --ev-peach-bar: #ff1f7a;
+  --ev-lilac-bg: #e0c3ff; --ev-lilac-ink: #111111; --ev-lilac-bar: #6d28d9;
+  --ev-blue-bg: #8ce9ff; --ev-blue-ink: #111111; --ev-blue-bar: #2447ff;
+  --ev-rose-bg: #ff9ec7; --ev-rose-ink: #111111; --ev-rose-bar: #111111;
+  --ev-slate-bg: #ece8d9; --ev-slate-ink: #111111; --ev-slate-bar: #111111;
+  --shadow-sm: 4px 4px 0 #111111;
+  --shadow-md: 6px 6px 0 #111111;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  font-family: "Space Grotesk", system-ui, sans-serif;
 }
 
 body.dark[data-style="b"] {
-  background: linear-gradient(145deg, #070b18 0%, #10122a 52%, #07191f 100%) fixed;
-  --bg: #070b18;
-  --surface: rgba(18, 25, 44, 0.72);
-  --surface-2: rgba(28, 38, 64, 0.56);
-  --surface-glass: rgba(15, 23, 42, 0.82);
-  --ink: #f8fafc;
-  --muted: #94a3b8;
-  --line: rgba(148, 163, 184, 0.22);
-  --line-subtle: rgba(148, 163, 184, 0.14);
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-soft: rgba(59, 130, 246, 0.22);
-  --accent-ink: #93c5fd;
-  --coral: #fb7185;
-  --weekend-bg: rgba(255, 255, 255, 0.02);
-  --today-wash: rgba(59, 130, 246, 0.1);
-  --ev-mint-bg: rgba(23, 201, 100, 0.22); --ev-mint-ink: #86efac; --ev-mint-bar: #17c964;
-  --ev-peach-bg: rgba(245, 165, 36, 0.22); --ev-peach-ink: #fde68a; --ev-peach-bar: #f5a524;
-  --ev-lilac-bg: rgba(147, 83, 211, 0.25); --ev-lilac-ink: #e9d5ff; --ev-lilac-bar: #a855f7;
-  --ev-blue-bg: rgba(0, 111, 238, 0.25); --ev-blue-ink: #bfdbfe; --ev-blue-bar: #3b82f6;
-  --ev-rose-bg: rgba(243, 18, 96, 0.24); --ev-rose-ink: #fbcfe8; --ev-rose-bar: #f43f5e;
-  --ev-slate-bg: rgba(100, 116, 139, 0.26); --ev-slate-ink: #e2e8f0; --ev-slate-bar: #94a3b8;
+  --bg: #0b0b0d;
+  --surface: #151519;
+  --surface-2: #222229;
+  --surface-glass: rgba(15, 15, 18, 0.96);
+  --ink: #faf8f0;
+  --muted: #bab5a3;
+  --line: #faf8f0;
+  --line-subtle: rgba(250, 248, 240, 0.28);
+  --accent: #c8ff00;
+  --accent-hover: #dcff4d;
+  --accent-soft: rgba(200, 255, 0, 0.2);
+  --accent-ink: #d9ff4d;
+  --coral: #ff2a85;
+  --weekend-bg: rgba(255, 255, 255, 0.03);
+  --today-wash: rgba(200, 255, 0, 0.09);
+  --ev-mint-bg: #1e3b17; --ev-mint-ink: #d9ff66; --ev-mint-bar: #c8ff00;
+  --ev-peach-bg: #45210a; --ev-peach-ink: #ffd199; --ev-peach-bar: #ff9900;
+  --ev-lilac-bg: #2d184a; --ev-lilac-ink: #e5ccff; --ev-lilac-bar: #b975ff;
+  --ev-blue-bg: #0d2a4a; --ev-blue-ink: #9ee7ff; --ev-blue-bar: #38bdf8;
+  --ev-rose-bg: #4a102b; --ev-rose-ink: #ffb3d4; --ev-rose-bar: #ff2a85;
+  --ev-slate-bg: #26262e; --ev-slate-ink: #faf8f0; --ev-slate-bar: #faf8f0;
+  --shadow-sm: 4px 4px 0 #c8ff00;
+  --shadow-md: 6px 6px 0 #c8ff00;
 }
 
-/* Animated Drifting Aurora Orbs behind Glass Surfaces */
-body[data-style="b"] .ambient-backdrop .orb {
-  opacity: 0.72;
+body.dark[data-style="b"] .primary-btn,
+body.dark[data-style="b"] .avatar-btn,
+body.dark[data-style="b"] .chat-send-btn,
+body.dark[data-style="b"] .chat-user-bubble,
+body.dark[data-style="b"] .day-head.today .day-num,
+body.dark[data-style="b"] .filter-pill.active,
+body.dark[data-style="b"] .strip-day-btn.selected,
+body.dark[data-style="b"] .day-pill-btn.active,
+body.dark[data-style="b"] .style-original-btn.active,
+body.dark[data-style="b"] .seg-btn.active,
+body.dark[data-style="b"] .sparkle-badge,
+body.dark[data-style="b"] .nav-item-cta {
+  color: #0b0b0d;
 }
 
-body[data-style="b"] .ambient-backdrop .orb-1 {
-  width: 520px;
-  height: 520px;
-  left: -120px;
-  top: -120px;
-  background: radial-gradient(circle, rgba(0, 111, 238, 0.34), transparent 70%);
-  animation: orbFloatA 19s ease-in-out infinite alternate;
+/* Kinetic Street-Zine Top Marquee */
+body[data-style="b"] .zine-marquee {
+  display: block;
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-bottom: 3px solid var(--line);
+  padding: 6px 0;
+  font-family: "Syne", sans-serif;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-body[data-style="b"] .ambient-backdrop .orb-2 {
-  width: 460px;
-  height: 460px;
-  right: -90px;
-  top: 8%;
-  background: radial-gradient(circle, rgba(120, 40, 200, 0.28), transparent 70%);
-  animation: orbFloatB 23s ease-in-out infinite alternate;
+body.dark[data-style="b"] .zine-marquee {
+  background: #c8ff00;
+  color: #0b0b0d;
 }
 
-body[data-style="b"] .ambient-backdrop .orb-3 {
-  width: 440px;
-  height: 440px;
-  left: 34%;
-  bottom: -140px;
-  background: radial-gradient(circle, rgba(23, 201, 100, 0.24), transparent 70%);
-  animation: orbFloatC 26s ease-in-out infinite alternate;
+.zine-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 36px;
+  animation: zineScroll 24s linear infinite;
 }
 
-@keyframes orbFloatA {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(90px, 60px, 0) scale(1.12); }
-}
-
-@keyframes orbFloatB {
-  0% { transform: translate3d(0, 0, 0) scale(1.06); }
-  100% { transform: translate3d(-80px, 95px, 0) scale(0.95); }
-}
-
-@keyframes orbFloatC {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(65px, -70px, 0) scale(1.14); }
+@keyframes zineScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 
 body[data-style="b"] h1,
 body[data-style="b"] h2,
-body[data-style="b"] .bento-value {
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+body[data-style="b"] .week-label strong,
+body[data-style="b"] .day-head .day-num,
+body[data-style="b"] .agenda-day-title h3,
+body[data-style="b"] .mini-month-title,
+body[data-style="b"] .chat-title-wrap strong {
+  font-family: "Syne", sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+}
+
+/* 3-Column Brutalist Poster Layout on Desktop */
+@media (min-width: 1200px) {
+  body[data-style="b"] .workspace-grid {
+    grid-template-columns: 230px minmax(0, 1fr) 345px;
+    gap: 18px;
+  }
+
+  body[data-style="b"] .editorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 18px;
+  }
+
+  body[data-style="b"] .editorial-rail .rail-card:first-child {
+    transform: rotate(-0.7deg);
+  }
+
+  body[data-style="b"] .editorial-rail .rail-card:last-child {
+    transform: rotate(0.55deg);
+  }
+
+  body[data-style="b"] .controls-bar .filter-pills {
+    display: none;
+  }
+}
+
+body[data-style="b"] .topbar,
+body[data-style="b"] .style-switcher-bar,
+body[data-style="b"] .schedule-card,
+body[data-style="b"] .ai-chat-panel,
+body[data-style="b"] .rail-card,
+body[data-style="b"] .modal,
+body[data-style="b"] .drawer {
+  border: 2.5px solid var(--line);
+  border-radius: 0;
+  box-shadow: var(--shadow-md);
 }
 
 body[data-style="b"] .topbar {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  padding: 10px 18px;
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  padding: 12px 16px;
 }
 
-body[data-style="b"] .schedule-card,
-body[data-style="b"] .ai-chat-panel,
-body[data-style="b"] .style-switcher-bar,
-body[data-style="b"] .kpi-pill,
-body[data-style="b"] .modal {
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+body[data-style="b"] .primary-btn,
+body[data-style="b"] .secondary-btn,
+body[data-style="b"] .btn-pill,
+body[data-style="b"] .week-nav-btn,
+body[data-style="b"] .icon-btn,
+body[data-style="b"] .avatar-btn,
+body[data-style="b"] .kpi-pill {
+  border: 2px solid var(--line);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--line);
+  transition: transform 110ms ease, box-shadow 110ms ease;
 }
 
-body.dark[data-style="b"] .topbar,
-body.dark[data-style="b"] .schedule-card,
-body.dark[data-style="b"] .ai-chat-panel,
-body.dark[data-style="b"] .style-switcher-bar {
-  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+body[data-style="b"] .primary-btn:active:not(:disabled),
+body[data-style="b"] .secondary-btn:active,
+body[data-style="b"] .btn-pill:active,
+body[data-style="b"] .week-nav-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--line);
 }
 
-/* Style B 3-Card Bento Analytics Row */
-body[data-style="b"] .bento-row {
+/* Die-Cut Sticker Event Cards */
+body[data-style="b"] .event {
+  border-radius: 0;
+  border: 2px solid var(--line);
+  border-left-width: 6px;
+  box-shadow: 4px 4px 0 var(--line);
+  transition: left 280ms var(--spring-bouncy), width 280ms var(--spring-bouncy), transform 180ms var(--spring-bouncy), box-shadow 180ms ease;
+}
+
+body[data-style="b"] .event:nth-child(odd) {
+  transform: rotate(-0.45deg);
+}
+
+body[data-style="b"] .event:nth-child(even) {
+  transform: rotate(0.4deg);
+}
+
+body[data-style="b"] .event:hover {
+  transform: translate(-3px, -3px) rotate(-1.1deg);
+  box-shadow: 7px 7px 0 var(--line);
+}
+
+body[data-style="b"] .chat-ai-bubble,
+body[data-style="b"] .chat-user-bubble,
+body[data-style="b"] .chat-event-card {
+  border-radius: 0;
+  border: 2px solid var(--line);
+  box-shadow: 3px 3px 0 var(--line);
+}
+
+body[data-style="b"] .chat-msg {
+  animation: zineSlap 260ms var(--spring-bouncy);
+}
+
+@keyframes zineSlap {
+  from { opacity: 0; transform: translateY(10px) rotate(-1.5deg) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+/* ==========================================================================
+   WORLD C — OP-1 Synth (Teenage Engineering Machined Hardware Console)
+   ========================================================================== */
+
+body[data-style="c"] {
+  --bg: #c6cbc4;
+  --surface: #e7e9e4;
+  --surface-2: #d6dad3;
+  --surface-glass: rgba(231, 233, 228, 0.96);
+  --ink: #17181a;
+  --muted: #5a5f59;
+  --line: #adb3aa;
+  --line-subtle: rgba(155, 162, 152, 0.48);
+  --accent: #ff5500;
+  --accent-hover: #e04800;
+  --accent-soft: rgba(255, 85, 0, 0.14);
+  --accent-ink: #b83b00;
+  --coral: #ff5500;
+  --weekend-bg: rgba(23, 24, 26, 0.035);
+  --today-wash: rgba(255, 85, 0, 0.08);
+  --ev-mint-bg: #d9ece4; --ev-mint-ink: #143d2e; --ev-mint-bar: #16a34a;
+  --ev-peach-bg: #f6dfd3; --ev-peach-ink: #5c250c; --ev-peach-bar: #ff5500;
+  --ev-lilac-bg: #e1dfed; --ev-lilac-ink: #322a5c; --ev-lilac-bar: #6366f1;
+  --ev-blue-bg: #d8e5f2; --ev-blue-ink: #173a5e; --ev-blue-bar: #2563eb;
+  --ev-rose-bg: #f2dce2; --ev-rose-ink: #661d31; --ev-rose-bar: #e11d48;
+  --ev-slate-bg: #dfe2dc; --ev-slate-ink: #272a26; --ev-slate-bar: #5a5f59;
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 4px rgba(0, 0, 0, 0.1);
+  --shadow-md: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 4px 10px rgba(0, 0, 0, 0.12);
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  font-family: "Chakra Petch", system-ui, sans-serif;
+}
+
+body.dark[data-style="c"] {
+  --bg: #0b0c0e;
+  --surface: #181a1f;
+  --surface-2: #22252c;
+  --surface-glass: rgba(24, 26, 31, 0.96);
+  --ink: #eef1f4;
+  --muted: #8a919c;
+  --line: #303540;
+  --line-subtle: rgba(58, 64, 77, 0.55);
+  --accent: #ff5e0e;
+  --accent-hover: #ff7a38;
+  --accent-soft: rgba(255, 94, 14, 0.18);
+  --accent-ink: #ff9c6b;
+  --coral: #ff5e0e;
+  --weekend-bg: rgba(255, 255, 255, 0.02);
+  --today-wash: rgba(255, 94, 14, 0.09);
+  --ev-mint-bg: #1b2c25; --ev-mint-ink: #86efac; --ev-mint-bar: #22c55e;
+  --ev-peach-bg: #322119; --ev-peach-ink: #ffb38a; --ev-peach-bar: #ff5e0e;
+  --ev-lilac-bg: #232136; --ev-lilac-ink: #c7d2fe; --ev-lilac-bar: #818cf8;
+  --ev-blue-bg: #1b2838; --ev-blue-ink: #93c5fd; --ev-blue-bar: #3b82f6;
+  --ev-rose-bg: #331c26; --ev-rose-ink: #fda4af; --ev-rose-bar: #f43f5e;
+  --ev-slate-bg: #252830; --ev-slate-ink: #d1d5db; --ev-slate-bar: #9ca3af;
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 14px rgba(0, 0, 0, 0.42);
+}
+
+/* Entire App Shell turns into a Machined Anodized Hardware Chassis */
+body[data-style="c"] .app-shell {
+  margin-top: 18px;
+  margin-bottom: 36px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 28px;
+  padding: 28px 30px 32px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.16),
+    0 28px 65px rgba(0, 0, 0, 0.24);
+}
+
+body.dark[data-style="c"] .app-shell {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.55),
+    0 30px 70px rgba(0, 0, 0, 0.65);
+}
+
+/* Machined Corner Screws */
+body[data-style="c"] .hw-screw {
+  display: block;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, var(--surface), var(--line));
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+body[data-style="c"] .hw-screw::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 5.5px;
+  height: 1.5px;
+  background: rgba(0, 0, 0, 0.38);
+  transform: rotate(-32deg);
+}
+
+.hw-tl { top: 12px; left: 12px; }
+.hw-tr { top: 12px; right: 12px; }
+.hw-bl { bottom: 12px; left: 12px; }
+.hw-br { bottom: 12px; right: 12px; }
+
+/* Speaker Perforation Grille in Topbar */
+body[data-style="c"] .hw-grille {
+  display: block;
+  width: 72px;
+  height: 22px;
+  background-image: radial-gradient(var(--muted) 1.5px, transparent 1.6px);
+  background-size: 7px 7px;
+  opacity: 0.42;
+  flex-shrink: 0;
+}
+
+body[data-style="c"] h1,
+body[data-style="c"] h2,
+body[data-style="c"] .week-label strong,
+body[data-style="c"] .time-axis-label,
+body[data-style="c"] .ev-time,
+body[data-style="c"] .day-head .day-num,
+body[data-style="c"] .bento-value {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body[data-style="c"] .topbar h1 {
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* VU Meter Hardware Strip */
+body[data-style="c"] .bento-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
-  animation: bentoRise 340ms var(--spring-snappy);
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
-body[data-style="b"] .insights-strip {
+body[data-style="c"] .insights-strip {
   display: none;
 }
 
-@keyframes bentoRise {
-  from { opacity: 0; transform: translateY(10px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+/* Flipped Left Recessed Dark OLED AI Sequencer Screen */
+@media (min-width: 1060px) {
+  body[data-style="c"] .workspace-grid {
+    grid-template-columns: 355px minmax(0, 1fr);
+  }
+
+  body[data-style="c"] .ai-chat-panel {
+    order: -1;
+  }
 }
 
+body[data-style="c"] .ai-chat-panel {
+  background: #101214;
+  color: #e6f2ec;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.65), 0 2px 0 rgba(255, 255, 255, 0.35);
+  --surface: #171b20;
+  --surface-2: #1f242b;
+  --ink: #e6f2ec;
+  --muted: #8ea398;
+  --line: #2d343e;
+  --accent-soft: rgba(255, 85, 0, 0.22);
+  --accent-ink: #ff9c6b;
+}
+
+/* 3D Extruded Synth Keycap Event Blocks with Illuminated LED Pips */
+body[data-style="c"] .event {
+  border-radius: 7px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-left-width: 3px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 2px 5px rgba(0, 0, 0, 0.12);
+  transition: left 140ms cubic-bezier(0.2, 0, 0, 1), width 140ms cubic-bezier(0.2, 0, 0, 1), transform 100ms ease;
+}
+
+body[data-style="c"] .event::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+body[data-style="c"] .event:hover {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 767px) {
+  body[data-style="c"] .app-shell {
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+    padding: 16px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+    box-shadow: none;
+  }
+  body[data-style="c"] .hw-screw,
+  body[data-style="c"] .hw-grille {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   WORLD D — Biolume Dream (Solarpunk Conservatory · Bioluminescent Abyss)
+   ========================================================================== */
+
+body[data-style="d"] {
+  background: radial-gradient(circle at 18% 12%, #dff4e7 0%, #eef6f0 48%, #e4f2f4 100%) fixed;
+  --bg: #eef6f0;
+  --surface: rgba(255, 255, 252, 0.72);
+  --surface-2: rgba(227, 245, 234, 0.65);
+  --surface-glass: rgba(244, 251, 246, 0.85);
+  --ink: #112920;
+  --muted: #466b5c;
+  --line: rgba(20, 143, 104, 0.22);
+  --line-subtle: rgba(20, 143, 104, 0.12);
+  --accent: #148f68;
+  --accent-hover: #0f7353;
+  --accent-soft: rgba(20, 143, 104, 0.14);
+  --accent-ink: #0d6348;
+  --coral: #e05780;
+  --weekend-bg: rgba(20, 143, 104, 0.025);
+  --today-wash: rgba(20, 143, 104, 0.07);
+  --ev-mint-bg: rgba(196, 243, 222, 0.85); --ev-mint-ink: #0e4a37; --ev-mint-bar: #148f68;
+  --ev-peach-bg: rgba(254, 229, 209, 0.86); --ev-peach-ink: #723618; --ev-peach-bar: #e37c42;
+  --ev-lilac-bg: rgba(235, 226, 252, 0.86); --ev-lilac-ink: #462b73; --ev-lilac-bar: #8b5cf6;
+  --ev-blue-bg: rgba(209, 238, 250, 0.86); --ev-blue-ink: #134a63; --ev-blue-bar: #0ea5e9;
+  --ev-rose-bg: rgba(252, 222, 234, 0.86); --ev-rose-ink: #731d41; --ev-rose-bar: #e05780;
+  --ev-slate-bg: rgba(226, 239, 233, 0.86); --ev-slate-ink: #244036; --ev-slate-bar: #5b8273;
+  --shadow-sm: 0 8px 24px rgba(17, 41, 32, 0.06);
+  --shadow-md: 0 18px 42px rgba(17, 41, 32, 0.09);
+  --radius-sm: 14px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  font-family: "Outfit", system-ui, sans-serif;
+}
+
+body.dark[data-style="d"] {
+  background: radial-gradient(circle at 20% 10%, #062229 0%, #030f14 55%, #071422 100%) fixed;
+  --bg: #030f14;
+  --surface: rgba(7, 26, 34, 0.72);
+  --surface-2: rgba(11, 38, 49, 0.65);
+  --surface-glass: rgba(4, 18, 24, 0.86);
+  --ink: #e6fcf5;
+  --muted: #7ab8b0;
+  --line: rgba(0, 245, 212, 0.24);
+  --line-subtle: rgba(0, 245, 212, 0.11);
+  --accent: #00f5d4;
+  --accent-hover: #52ffe8;
+  --accent-soft: rgba(0, 245, 212, 0.16);
+  --accent-ink: #7bfce8;
+  --coral: #f15bb5;
+  --weekend-bg: rgba(0, 245, 212, 0.025);
+  --today-wash: rgba(0, 245, 212, 0.08);
+  --ev-mint-bg: rgba(0, 245, 212, 0.16); --ev-mint-ink: #99ffef; --ev-mint-bar: #00f5d4;
+  --ev-peach-bg: rgba(255, 173, 102, 0.18); --ev-peach-ink: #ffd7b3; --ev-peach-bar: #ffad66;
+  --ev-lilac-bg: rgba(155, 93, 229, 0.22); --ev-lilac-ink: #e7cfff; --ev-lilac-bar: #b380ff;
+  --ev-blue-bg: rgba(0, 187, 249, 0.2); --ev-blue-ink: #a8ecff; --ev-blue-bar: #00bbf9;
+  --ev-rose-bg: rgba(241, 91, 181, 0.2); --ev-rose-ink: #ffc2e6; --ev-rose-bar: #f15bb5;
+  --ev-slate-bg: rgba(122, 184, 176, 0.18); --ev-slate-ink: #d4f5ef; --ev-slate-bar: #7ab8b0;
+  --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 18px 46px rgba(0, 245, 212, 0.12);
+}
+
+body.dark[data-style="d"] .primary-btn,
+body.dark[data-style="d"] .avatar-btn,
+body.dark[data-style="d"] .chat-send-btn,
+body.dark[data-style="d"] .chat-user-bubble,
+body.dark[data-style="d"] .day-head.today .day-num,
+body.dark[data-style="d"] .filter-pill.active,
+body.dark[data-style="d"] .strip-day-btn.selected,
+body.dark[data-style="d"] .day-pill-btn.active,
+body.dark[data-style="d"] .style-original-btn.active,
+body.dark[data-style="d"] .seg-btn.active,
+body.dark[data-style="d"] .sparkle-badge,
+body.dark[data-style="d"] .nav-item-cta {
+  color: #03191c;
+}
+
+body[data-style="d"] .ambient-backdrop .orb {
+  opacity: 0.65;
+}
+
+body[data-style="d"] .ambient-backdrop .orb-1 {
+  width: 540px;
+  height: 540px;
+  left: -130px;
+  top: -110px;
+  background: radial-gradient(circle, var(--accent-soft), transparent 70%);
+  animation: orbFloatA 22s ease-in-out infinite alternate;
+}
+
+body[data-style="d"] .ambient-backdrop .orb-2 {
+  width: 480px;
+  height: 480px;
+  right: -110px;
+  bottom: -100px;
+  background: radial-gradient(circle, var(--coral-soft), transparent 70%);
+  animation: orbFloatB 26s ease-in-out infinite alternate;
+}
+
+@keyframes orbFloatA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(85px, 55px, 0) scale(1.12); }
+}
+
+@keyframes orbFloatB {
+  0% { transform: translate3d(0, 0, 0) scale(1.06); }
+  100% { transform: translate3d(-75px, -65px, 0) scale(0.95); }
+}
+
+/* Poetic Serif Headings + Organic Leaf Sea-Glass Surfaces */
+body[data-style="d"] h1,
+body[data-style="d"] h2,
+body[data-style="d"] .week-label strong,
+body[data-style="d"] .agenda-day-title h3,
+body[data-style="d"] .mini-month-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+body[data-style="d"] .topbar h1 {
+  font-size: 25px;
+}
+
+body[data-style="d"] .week-label strong {
+  font-size: 21px;
+}
+
+/* 3-Column Organic Sanctuary Workspace */
+@media (min-width: 1200px) {
+  body[data-style="d"] .workspace-grid {
+    grid-template-columns: 228px minmax(0, 1fr) 345px;
+    gap: 18px;
+  }
+
+  body[data-style="d"] .editorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 18px;
+  }
+
+  body[data-style="d"] .controls-bar .filter-pills {
+    display: none;
+  }
+}
+
+body[data-style="d"] .topbar,
+body[data-style="d"] .style-switcher-bar,
+body[data-style="d"] .schedule-card,
+body[data-style="d"] .ai-chat-panel,
+body[data-style="d"] .rail-card {
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-radius: 26px 12px 26px 12px;
+  box-shadow: var(--shadow-md), inset 0 0 22px var(--accent-soft);
+}
+
+body[data-style="d"] .topbar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 10px 20px;
+}
+
+/* Organic Sea-Glass Dewdrop Events */
+body[data-style="d"] .event {
+  border-radius: 18px 6px 18px 6px;
+  border: 1px solid var(--line);
+  border-left-width: 3.5px;
+  backdrop-filter: blur(10px);
+  transition: left 360ms var(--spring-smooth), width 360ms var(--spring-smooth), transform 300ms var(--spring-snappy), box-shadow 260ms ease;
+}
+
+body[data-style="d"] .event:hover {
+  transform: translateY(-3px) scale(1.022);
+  box-shadow: 0 12px 28px var(--accent-soft);
+}
+
+body[data-style="d"] .chat-ai-bubble {
+  border-radius: 6px 22px 22px 22px;
+}
+
+body[data-style="d"] .chat-user-bubble {
+  border-radius: 22px 6px 22px 22px;
+}
+
+/* Shared Auxiliary Rail & Bento Helpers */
 .bento-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   padding: 13px 15px;
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
-  transition: transform 240ms var(--spring-snappy), box-shadow 220ms ease;
-}
-
-.bento-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
 }
 
 .bento-top {
@@ -2584,9 +3158,9 @@ body[data-style="b"] .insights-strip {
 }
 
 .bento-value {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
@@ -2613,132 +3187,14 @@ body[data-style="b"] .insights-strip {
   text-align: left;
   width: 100%;
   padding: 6px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--line);
-  transition: transform 160ms var(--spring-snappy);
 }
 
-.bento-next-btn:hover {
-  transform: scale(1.015);
-}
-
-body[data-style="b"] .event {
-  border-radius: 14px;
-  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-body[data-style="b"] .event:hover {
-  transform: translateY(-2px) scale(1.018);
-}
-
-/* ==========================================================================
-   STYLE C — Swiss Editorial & Warm Paper (Park UI + Catalyst + assistant-ui + React DayPicker)
-   Architecture: 3-Column Broadsheet · Left Mini-Month Rail · Instrument Serif · Flat assistant-ui Turns
-   ========================================================================== */
-
-body[data-style="c"] {
-  --bg: #faf8f5;
-  --surface: #ffffff;
-  --surface-2: #f3efe8;
-  --surface-glass: rgba(250, 248, 245, 0.95);
-  --ink: #1c1917;
-  --muted: #78716c;
-  --line: #e4ddd2;
-  --line-subtle: rgba(228, 221, 210, 0.85);
-  --accent: #a64b2a;
-  --accent-hover: #8b3c20;
-  --accent-soft: rgba(166, 75, 42, 0.11);
-  --accent-ink: #8b3c20;
-  --coral: #a64b2a;
-  --weekend-bg: rgba(28, 25, 23, 0.02);
-  --today-wash: rgba(166, 75, 42, 0.05);
-  --ev-mint-bg: #eef4ef; --ev-mint-ink: #274536; --ev-mint-bar: #3d6148;
-  --ev-peach-bg: #faf0eb; --ev-peach-ink: #7a2e1c; --ev-peach-bar: #a64b2a;
-  --ev-lilac-bg: #f0f2f8; --ev-lilac-ink: #384978; --ev-lilac-bar: #4f649e;
-  --ev-blue-bg: #e9eff5; --ev-blue-ink: #243b55; --ev-blue-bar: #496e96;
-  --ev-rose-bg: #f7ecf0; --ev-rose-ink: #6e2636; --ev-rose-bar: #9e485c;
-  --ev-slate-bg: #f1eee9; --ev-slate-ink: #38332e; --ev-slate-bar: #78716c;
-  --shadow-sm: none;
-  --shadow-md: none;
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-lg: 6px;
-  --radius-xl: 7px;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-}
-
-body.dark[data-style="c"] {
-  --bg: #161514;
-  --surface: #1f1e1c;
-  --surface-2: #282623;
-  --surface-glass: rgba(31, 30, 28, 0.95);
-  --ink: #f2ede4;
-  --muted: #9a9186;
-  --line: #322f2a;
-  --line-subtle: rgba(50, 47, 42, 0.85);
-  --accent: #d97757;
-  --accent-hover: #e58b6e;
-  --accent-soft: rgba(217, 119, 87, 0.16);
-  --accent-ink: #f7b8a3;
-  --coral: #d97757;
-  --weekend-bg: rgba(255, 255, 255, 0.015);
-  --today-wash: rgba(217, 119, 87, 0.07);
-  --ev-mint-bg: rgba(61, 97, 72, 0.28); --ev-mint-ink: #b2dec7; --ev-mint-bar: #6ea881;
-  --ev-peach-bg: rgba(166, 75, 42, 0.28); --ev-peach-ink: #f9bfb0; --ev-peach-bar: #d97757;
-  --ev-lilac-bg: rgba(79, 100, 158, 0.28); --ev-lilac-ink: #c7d4f5; --ev-lilac-bar: #7f96d6;
-  --ev-blue-bg: rgba(73, 110, 150, 0.26); --ev-blue-ink: #bfd7f0; --ev-blue-bar: #6d98c7;
-  --ev-rose-bg: rgba(158, 72, 92, 0.28); --ev-rose-ink: #f5bfc9; --ev-rose-bar: #d47287;
-  --ev-slate-bg: rgba(120, 113, 108, 0.24); --ev-slate-ink: #e7e5e4; --ev-slate-bar: #a8a29e;
-}
-
-body[data-style="c"] .ambient-backdrop {
-  background-image: repeating-linear-gradient(0deg, transparent, transparent 27px, var(--line-subtle) 28px);
-  opacity: 0.22;
-}
-
-body[data-style="c"] .topbar {
-  padding-bottom: 14px;
-  border-bottom: 3px double var(--line);
-}
-
-body[data-style="c"] h1,
-body[data-style="c"] h2,
-body[data-style="c"] .week-label strong,
-body[data-style="c"] .day-head .day-num,
-body[data-style="c"] .agenda-day-title h3,
-body[data-style="c"] .mini-month-title {
-  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-}
-
-body[data-style="c"] .topbar h1 {
-  font-size: 24px;
-}
-
-body[data-style="c"] .week-label strong {
-  font-size: 20px;
-}
-
-/* True 3-Column Broadsheet Workspace in Style C */
-@media (min-width: 1200px) {
-  body[data-style="c"] .workspace-grid {
-    grid-template-columns: 224px minmax(0, 1fr) 330px;
-    gap: 16px;
-  }
-
-  body[data-style="c"] .editorial-rail {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    position: sticky;
-    top: 18px;
-  }
-
-  body[data-style="c"] .controls-bar .filter-pills {
-    display: none;
-  }
+@keyframes bentoRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .rail-card {
@@ -2756,7 +3212,8 @@ body[data-style="c"] .week-label strong {
 }
 
 .mini-month-title {
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .mini-nav-btns {
@@ -2767,7 +3224,7 @@ body[data-style="c"] .week-label strong {
 .mini-nav-btn {
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   font-size: 13px;
   display: inline-flex;
@@ -2797,12 +3254,11 @@ body[data-style="c"] .week-label strong {
 .mini-day-btn {
   position: relative;
   height: 26px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 11px;
   font-weight: 500;
   color: var(--ink);
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
 }
@@ -2839,11 +3295,10 @@ body[data-style="c"] .week-label strong {
   align-items: center;
   justify-content: space-between;
   padding: 6px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
-  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .rail-cat-btn:hover {
@@ -2863,210 +3318,6 @@ body[data-style="c"] .week-label strong {
   gap: 8px;
 }
 
-body[data-style="c"] .event {
-  border-radius: 3px;
-  box-shadow: none;
-  border: 1px solid var(--line);
-  border-left-width: 3px;
-  transition: left 340ms var(--spring-smooth), width 340ms var(--spring-smooth), opacity 220ms ease;
-}
-
-body[data-style="c"] .event:hover {
-  transform: none;
-  box-shadow: none;
-  border-color: var(--ink);
-}
-
-/* assistant-ui flat divider-separated chat turns */
-body[data-style="c"] .chat-ai-avatar {
-  border-radius: 3px;
-  border: 1px solid var(--line);
-}
-
-body[data-style="c"] .chat-ai-bubble {
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  padding: 2px 0 11px;
-}
-
-body[data-style="c"] .chat-user-bubble {
-  border-radius: 4px;
-  box-shadow: none;
-}
-
-body[data-style="c"] .chat-event-card {
-  border-radius: 5px;
-  box-shadow: none;
-}
-
-/* ==========================================================================
-   STYLE D — Expressive Tactile Studio (daisyUI v5 + Cult UI + Schedule-X)
-   Architecture: Flipped Left AI Coach · Diagonal Blueprint Backdrop · 2px Tactile Lip · Elastic Bounce
-   ========================================================================== */
-
-body[data-style="d"] {
-  --bg: #eef2f6;
-  --surface: #ffffff;
-  --surface-2: #e2e8f0;
-  --surface-glass: rgba(255, 255, 255, 0.94);
-  --ink: #0f172a;
-  --muted: #475569;
-  --line: #cbd5e1;
-  --line-subtle: rgba(203, 213, 225, 0.85);
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-soft: #d1fae5;
-  --accent-ink: #065f46;
-  --coral: #f97316;
-  --weekend-bg: rgba(15, 23, 42, 0.025);
-  --today-wash: rgba(5, 150, 105, 0.075);
-  --ev-mint-bg: #ccfbf1; --ev-mint-ink: #115e59; --ev-mint-bar: #0d9488;
-  --ev-peach-bg: #ffedd5; --ev-peach-ink: #9a3412; --ev-peach-bar: #ea580c;
-  --ev-lilac-bg: #f3e8ff; --ev-lilac-ink: #6b21a8; --ev-lilac-bar: #9333ea;
-  --ev-blue-bg: #dbeafe; --ev-blue-ink: #1e40af; --ev-blue-bar: #2563eb;
-  --ev-rose-bg: #ffe4e6; --ev-rose-ink: #9f1239; --ev-rose-bar: #e11d48;
-  --ev-slate-bg: #e2e8f0; --ev-slate-ink: #1e293b; --ev-slate-bar: #475569;
-  --shadow-sm: 0 3px 0 rgba(15, 23, 42, 0.09);
-  --shadow-md: 0 4px 0 rgba(15, 23, 42, 0.09);
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
-  font-family: "DM Sans", system-ui, sans-serif;
-}
-
-body.dark[data-style="d"] {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --surface-2: #273549;
-  --surface-glass: rgba(30, 41, 59, 0.94);
-  --ink: #f8fafc;
-  --muted: #94a3b8;
-  --line: #334155;
-  --line-subtle: rgba(51, 65, 85, 0.85);
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.2);
-  --accent-ink: #6ee7b7;
-  --coral: #fb923c;
-  --weekend-bg: rgba(255, 255, 255, 0.02);
-  --today-wash: rgba(16, 185, 129, 0.09);
-  --ev-mint-bg: rgba(20, 184, 166, 0.25); --ev-mint-ink: #99f6e4; --ev-mint-bar: #2dd4bf;
-  --ev-peach-bg: rgba(234, 88, 12, 0.25); --ev-peach-ink: #fed7aa; --ev-peach-bar: #fb923c;
-  --ev-lilac-bg: rgba(147, 51, 234, 0.26); --ev-lilac-ink: #e9d5ff; --ev-lilac-bar: #c084fc;
-  --ev-blue-bg: rgba(37, 99, 235, 0.26); --ev-blue-ink: #bfdbfe; --ev-blue-bar: #60a5fa;
-  --ev-rose-bg: rgba(225, 29, 72, 0.25); --ev-rose-ink: #fecdd3; --ev-rose-bar: #fb7185;
-  --ev-slate-bg: rgba(71, 85, 105, 0.34); --ev-slate-ink: #e2e8f0; --ev-slate-bar: #94a3b8;
-  --shadow-sm: 0 3px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 0 rgba(0, 0, 0, 0.42);
-}
-
-body[data-style="d"] .ambient-backdrop {
-  background-image: repeating-linear-gradient(-45deg, transparent, transparent 16px, var(--line-subtle) 16px, var(--line-subtle) 17px);
-  opacity: 0.24;
-}
-
-body[data-style="d"] h1,
-body[data-style="d"] h2,
-body[data-style="d"] .week-label strong,
-body[data-style="d"] .chat-title-wrap strong {
-  font-family: "Outfit", "DM Sans", sans-serif;
-  font-weight: 700;
-}
-
-/* Flipped Left AI Coach Layout on Desktop in Style D */
-@media (min-width: 1060px) {
-  body[data-style="d"] .workspace-grid {
-    grid-template-columns: 355px minmax(0, 1fr);
-  }
-
-  body[data-style="d"] .ai-chat-panel {
-    order: -1;
-  }
-}
-
-body[data-style="d"] .schedule-card,
-body[data-style="d"] .ai-chat-panel,
-body[data-style="d"] .style-switcher-bar {
-  border-width: 2px;
-}
-
-body[data-style="d"] .primary-btn,
-body[data-style="d"] .secondary-btn,
-body[data-style="d"] .btn-pill,
-body[data-style="d"] .week-nav-btn {
-  border: 2px solid var(--line);
-  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.14);
-  transition: transform 140ms var(--spring-bouncy), box-shadow 140ms ease;
-}
-
-body[data-style="d"] .primary-btn {
-  border-color: var(--accent-hover);
-}
-
-body[data-style="d"] .primary-btn:active:not(:disabled),
-body[data-style="d"] .secondary-btn:active,
-body[data-style="d"] .btn-pill:active,
-body[data-style="d"] .week-nav-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.14);
-}
-
-/* Playful Elastic Sticker Hover & daisyUI Speech Bubble Tails */
-body[data-style="d"] .event {
-  border-radius: 13px;
-  border: 1.5px solid rgba(15, 23, 42, 0.1);
-  border-left-width: 5px;
-  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.08);
-  transition: left 340ms var(--spring-bouncy), width 340ms var(--spring-bouncy), transform 260ms var(--spring-bouncy), box-shadow 200ms ease;
-}
-
-body[data-style="d"] .event:hover {
-  transform: translateY(-2px) scale(1.028) rotate(-0.45deg);
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
-}
-
-body[data-style="d"] .chat-msg {
-  animation: studioPop 280ms var(--spring-bouncy);
-}
-
-@keyframes studioPop {
-  from { opacity: 0; transform: translateY(8px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-body[data-style="d"] .chat-ai-bubble,
-body[data-style="d"] .chat-user-bubble {
-  position: relative;
-  border-radius: 16px;
-}
-
-body[data-style="d"] .chat-ai-bubble::after {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 10px;
-  width: 10px;
-  height: 10px;
-  background: var(--surface-2);
-  border-left: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  transform: rotate(45deg);
-}
-
-body[data-style="d"] .chat-user-bubble::after {
-  content: "";
-  position: absolute;
-  right: -5px;
-  bottom: 8px;
-  width: 10px;
-  height: 10px;
-  background: var(--accent);
-  transform: rotate(45deg);
-}
-
 @media (max-width: 767px) {
   .style-switcher-bar {
     padding: 10px 12px;
@@ -3077,13 +3328,16 @@ body[data-style="d"] .chat-user-bubble::after {
     min-width: 100%;
   }
 
-  body[data-style="b"] .bento-row {
+  body[data-style="a"] .bento-row,
+  body[data-style="c"] .bento-row {
     grid-template-columns: 1fr;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ambient-backdrop .orb,
+  .zine-marquee-track,
+  .hud-waveform span,
   .bento-row,
   .chat-msg,
   .event-ghost {

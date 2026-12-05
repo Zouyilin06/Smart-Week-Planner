@@ -1,0 +1,916 @@
+/* ==========================================================================
+   WORLD J — Vercel Geist (Monochrome Blueprint Grid · Surgical 4–8px · Geist + Mono)
+   ========================================================================== */
+
+body[data-style="j"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #fafafa;
+  --surface-glass: rgba(255, 255, 255, 0.94);
+  --ink: #000000;
+  --muted: #666666;
+  --line: #eaeaea;
+  --line-subtle: rgba(234, 234, 234, 0.85);
+
+  --accent: #000000;
+  --accent-hover: #222222;
+  --accent-soft: rgba(0, 112, 243, 0.1);
+  --accent-ink: #0070f3;
+  --coral: #0070f3;
+  --coral-soft: rgba(0, 112, 243, 0.12);
+
+  --warning-bg: #fff9e6;
+  --warning-ink: #7a4b00;
+  --warning-line: #f5d687;
+  --danger: #cb0000;
+  --danger-soft: rgba(224, 0, 0, 0.08);
+
+  --weekend-bg: rgba(0, 0, 0, 0.018);
+  --today-wash: rgba(0, 112, 243, 0.045);
+  --slot-hover: rgba(0, 112, 243, 0.04);
+
+  /* Geist Event Variants (Light) */
+  --ev-mint-bg: #eefbf6;
+  --ev-mint-ink: #064e3b;
+  --ev-mint-bar: #00a878;
+
+  --ev-peach-bg: #fff6eb;
+  --ev-peach-ink: #733900;
+  --ev-peach-bar: #f5a623;
+
+  --ev-lilac-bg: #f4f1ff;
+  --ev-lilac-ink: #3e1f7a;
+  --ev-lilac-bar: #7928ca;
+
+  --ev-blue-bg: #edf5ff;
+  --ev-blue-ink: #004394;
+  --ev-blue-bar: #0070f3;
+
+  --ev-rose-bg: #fff0f4;
+  --ev-rose-ink: #7a1033;
+  --ev-rose-bar: #ff0080;
+
+  --ev-slate-bg: #f5f5f5;
+  --ev-slate-ink: #171717;
+  --ev-slate-bar: #666666;
+
+  /* Shadow-as-Border Elevation */
+  --shadow-sm: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 0 0 1px var(--line), 0 5px 16px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 0 0 1px var(--line), 0 18px 44px rgba(0, 0, 0, 0.12);
+
+  /* Surgical Geist Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+
+  font-family: "Geist", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+body.dark[data-style="j"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #111111;
+  --surface-glass: rgba(10, 10, 10, 0.94);
+  --ink: #ededed;
+  --muted: #888888;
+  --line: #333333;
+  --line-subtle: rgba(51, 51, 51, 0.72);
+
+  --accent: #ffffff;
+  --accent-hover: #e2e2e2;
+  --accent-soft: rgba(50, 145, 255, 0.16);
+  --accent-ink: #3291ff;
+  --coral: #3291ff;
+  --coral-soft: rgba(50, 145, 255, 0.18);
+
+  --warning-bg: rgba(245, 166, 35, 0.14);
+  --warning-ink: #ffd080;
+  --warning-line: rgba(245, 166, 35, 0.36);
+  --danger: #ff6166;
+  --danger-soft: rgba(255, 97, 102, 0.16);
+
+  --weekend-bg: rgba(255, 255, 255, 0.02);
+  --today-wash: rgba(50, 145, 255, 0.075);
+  --slot-hover: rgba(50, 145, 255, 0.055);
+
+  /* Geist Event Variants (Dark) */
+  --ev-mint-bg: rgba(80, 227, 194, 0.13);
+  --ev-mint-ink: #88f5dc;
+  --ev-mint-bar: #50e3c2;
+
+  --ev-peach-bg: rgba(245, 166, 35, 0.14);
+  --ev-peach-ink: #ffd68f;
+  --ev-peach-bar: #f5a623;
+
+  --ev-lilac-bg: rgba(168, 85, 247, 0.17);
+  --ev-lilac-ink: #e4c7ff;
+  --ev-lilac-bar: #b377ff;
+
+  --ev-blue-bg: rgba(50, 145, 255, 0.16);
+  --ev-blue-ink: #99cbff;
+  --ev-blue-bar: #3291ff;
+
+  --ev-rose-bg: rgba(255, 0, 128, 0.16);
+  --ev-rose-ink: #ff9fd0;
+  --ev-rose-bar: #ff4da6;
+
+  --ev-slate-bg: rgba(255, 255, 255, 0.08);
+  --ev-slate-ink: #e5e5e5;
+  --ev-slate-bar: #888888;
+
+  /* Shadow-as-Border Elevation (Dark) */
+  --shadow-sm: 0 0 0 1px var(--line), 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 0 0 1px var(--line), 0 10px 28px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, 0.78);
+
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   High-Contrast Primary Controls (Light: #fff on #000 · Dark: #000 on #fff)
+   ========================================================================== */
+
+body[data-style="j"] .primary-btn,
+body[data-style="j"] .avatar-btn,
+body[data-style="j"] .chat-send-btn,
+body[data-style="j"] .chat-user-bubble,
+body[data-style="j"] .day-head.today .day-num,
+body[data-style="j"] .filter-pill.active,
+body[data-style="j"] .strip-day-btn.selected,
+body[data-style="j"] .day-pill-btn.active,
+body[data-style="j"] .style-original-btn.active,
+body[data-style="j"] .seg-btn.active,
+body[data-style="j"] .now-pill,
+body[data-style="j"] .sparkle-badge,
+body[data-style="j"] .nav-item-cta,
+body[data-style="j"] .drag-axis-pill,
+body[data-style="j"] .drag-time-badge,
+body[data-style="j"] .chat-toggle-btn,
+body[data-style="j"] .mini-day-btn.is-today {
+  background: #000000;
+  color: #ffffff;
+  border-color: #000000;
+  box-shadow: none;
+}
+
+body[data-style="j"] .primary-btn:hover:not(:disabled),
+body[data-style="j"] .avatar-btn:hover,
+body[data-style="j"] .chat-send-btn:hover:not(:disabled) {
+  background: #222222;
+}
+
+body[data-style="j"] .strip-day-btn.selected .s-name {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+body[data-style="j"] .strip-day-btn.selected.has-events .s-dot {
+  background: #ffffff;
+}
+
+body[data-style="j"] .filter-pill.active .cat-dot {
+  background: #ffffff !important;
+}
+
+body.dark[data-style="j"] .primary-btn,
+body.dark[data-style="j"] .avatar-btn,
+body.dark[data-style="j"] .chat-send-btn,
+body.dark[data-style="j"] .chat-user-bubble,
+body.dark[data-style="j"] .day-head.today .day-num,
+body.dark[data-style="j"] .filter-pill.active,
+body.dark[data-style="j"] .strip-day-btn.selected,
+body.dark[data-style="j"] .day-pill-btn.active,
+body.dark[data-style="j"] .style-original-btn.active,
+body.dark[data-style="j"] .seg-btn.active,
+body.dark[data-style="j"] .now-pill,
+body.dark[data-style="j"] .sparkle-badge,
+body.dark[data-style="j"] .nav-item-cta,
+body.dark[data-style="j"] .drag-axis-pill,
+body.dark[data-style="j"] .drag-time-badge,
+body.dark[data-style="j"] .chat-toggle-btn,
+body.dark[data-style="j"] .mini-day-btn.is-today {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+  box-shadow: none;
+}
+
+body.dark[data-style="j"] .primary-btn:hover:not(:disabled),
+body.dark[data-style="j"] .avatar-btn:hover,
+body.dark[data-style="j"] .chat-send-btn:hover:not(:disabled) {
+  background: #e2e2e2;
+}
+
+body.dark[data-style="j"] .strip-day-btn.selected .s-name {
+  color: rgba(0, 0, 0, 0.74);
+}
+
+body.dark[data-style="j"] .strip-day-btn.selected.has-events .s-dot {
+  background: #000000;
+}
+
+body.dark[data-style="j"] .filter-pill.active .cat-dot {
+  background: #000000 !important;
+}
+
+body[data-style="j"] .toast {
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #262626;
+  border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+}
+
+body[data-style="j"] .toast-undo {
+  color: #3291ff;
+  font-weight: 600;
+}
+
+body.dark[data-style="j"] .toast {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #d4d4d4;
+}
+
+body.dark[data-style="j"] .toast-undo {
+  color: #0070f3;
+  font-weight: 700;
+}
+
+body[data-style="j"] .chat-delete-confirm {
+  background: #cb0000;
+  color: #ffffff;
+  border: 1px solid #a00000;
+}
+
+body.dark[data-style="j"] .chat-delete-confirm {
+  background: #ff4d4d;
+  color: #000000;
+  border: 1px solid #ff8080;
+}
+
+/* ==========================================================================
+   Typography: Geist Tight Tracking Headings + Geist Mono Telemetry
+   ========================================================================== */
+
+body[data-style="j"] h1,
+body[data-style="j"] h2,
+body[data-style="j"] .week-label strong,
+body[data-style="j"] .bento-value,
+body[data-style="j"] .chat-title-wrap strong,
+body[data-style="j"] .agenda-day-title h3 {
+  font-family: "Geist", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.04em;
+  font-weight: 650;
+}
+
+body[data-style="j"] .topbar h1 {
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+body[data-style="j"] .eyebrow,
+body[data-style="j"] .day-head .day-num,
+body[data-style="j"] .strip-day-btn .s-num,
+body[data-style="j"] .style-stop,
+body[data-style="j"] .time-axis-label,
+body[data-style="j"] .event .ev-time,
+body[data-style="j"] .ios-drag-floating .drag-time-badge,
+body[data-style="j"] .now-pill,
+body[data-style="j"] .drag-axis-pill,
+body[data-style="j"] .kpi-pill strong,
+body[data-style="j"] .status-pill,
+body[data-style="j"] .field-label,
+body[data-style="j"] .agenda-event .ev-meta,
+body[data-style="j"] .agenda-repeat-tag,
+body[data-style="j"] .style-active-badge,
+body[data-style="j"] .kbd-hint,
+body[data-style="j"] .tz-corner,
+body[data-style="j"] .greeting-inline,
+body[data-style="j"] .bento-sub,
+body[data-style="j"] .world-j-deploy-pill {
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-style="j"] .eyebrow {
+  letter-spacing: 0.08em;
+}
+
+body[data-style="j"] .style-stop {
+  letter-spacing: -0.01em;
+}
+
+/* ==========================================================================
+   World Stage Canvas (Architectural Blueprint Crosshair Matrix)
+   ========================================================================== */
+
+body[data-style="j"] .world-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+body[data-style="j"] .world-j-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ==========================================================================
+   Topbar & Plugin-Owned Deployment Telemetry Pill
+   ========================================================================== */
+
+body[data-style="j"] .topbar {
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 0;
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-lg);
+  padding: 10px 16px;
+}
+
+body[data-style="j"] .topbar .brand-mark {
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+body[data-style="j"] .topbar .brand-mark span {
+  background: var(--ink);
+  border-radius: 1px;
+}
+
+body[data-style="j"] .topbar .brand-mark span:nth-child(2) {
+  background: var(--accent-ink);
+}
+
+body[data-style="j"] .topbar .btn-pill,
+body[data-style="j"] .topbar .icon-btn,
+body[data-style="j"] .week-nav-btn,
+body[data-style="j"] .secondary-btn,
+body[data-style="j"] .chat-clear-btn,
+body[data-style="j"] .style-original-btn,
+body[data-style="j"] .filter-pill,
+body[data-style="j"] .kpi-pill,
+body[data-style="j"] .starter-chip {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+body[data-style="j"] .topbar .icon-btn,
+body[data-style="j"] .topbar .avatar-btn {
+  border-radius: 9999px;
+}
+
+body[data-style="j"] .topbar .btn-pill:hover,
+body[data-style="j"] .topbar .icon-btn:hover,
+body[data-style="j"] .week-nav-btn:hover,
+body[data-style="j"] .secondary-btn:hover,
+body[data-style="j"] .starter-chip:hover {
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--muted);
+}
+
+body[data-style="j"] .topbar .view-toggle {
+  background: var(--surface-2);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+
+body[data-style="j"] .topbar .view-btn {
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+body[data-style="j"] .topbar .view-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+body[data-style="j"] .world-j-deploy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+body[data-style="j"] .world-j-triangle {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+body[data-style="j"] .world-j-deploy-sep {
+  color: var(--line);
+}
+
+body[data-style="j"] .world-j-deploy-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+body[data-style="j"] .world-j-deploy-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  animation: worldJ_syncPulse 2.4s ease-in-out infinite;
+}
+
+body[data-style="j"] .world-j-deploy-region {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+/* ==========================================================================
+   Style Switcher Bar & Controls
+   ========================================================================== */
+
+body[data-style="j"] .style-switcher-bar {
+  position: relative;
+  background: var(--surface);
+  border: 0;
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-lg);
+}
+
+body[data-style="j"] .style-active-badge {
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px rgba(0, 112, 243, 0.22);
+}
+
+body.dark[data-style="j"] .style-active-badge {
+  box-shadow: 0 0 0 1px rgba(50, 145, 255, 0.32);
+}
+
+body[data-style="j"] .style-stop {
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="j"] .style-stop.active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px rgba(0, 112, 243, 0.25);
+}
+
+body[data-style="j"] .filter-pill {
+  border-radius: 9999px;
+}
+
+body[data-style="j"] .filter-pill.active {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* ==========================================================================
+   3-Column Geist Telemetry Bento Row (.bento-row) with Blueprint Crosshairs
+   ========================================================================== */
+
+body[data-style="j"] .insights-strip {
+  display: none;
+}
+
+body[data-style="j"] .bento-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+  animation: worldJ_bentoIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-style="j"] .bento-card {
+  position: relative;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
+}
+
+/* Blueprint corner + crosshairs */
+body[data-style="j"] .bento-card::before,
+body[data-style="j"] .bento-card::after {
+  content: "+";
+  position: absolute;
+  font-family: "Geist Mono", "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+body[data-style="j"] .bento-card::before {
+  top: 5px;
+  left: 6px;
+}
+
+body[data-style="j"] .bento-card::after {
+  bottom: 5px;
+  right: 6px;
+}
+
+body[data-style="j"] .bento-value {
+  font-size: 20px;
+  color: var(--ink);
+}
+
+body[data-style="j"] .status-pill {
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
+body[data-style="j"] .bento-bar-track {
+  border-radius: var(--radius-sm);
+  height: 6px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+body[data-style="j"] .bento-bar-seg {
+  border-radius: 2px;
+}
+
+body[data-style="j"] .bento-next-btn {
+  border-radius: var(--radius-md);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--surface-2);
+  transition: box-shadow 140ms ease, background-color 140ms ease;
+}
+
+body[data-style="j"] .bento-next-btn:hover {
+  box-shadow: 0 0 0 1px var(--accent-ink);
+  background: var(--surface);
+}
+
+/* ==========================================================================
+   Architectural Blueprint Schedule Grid
+   ========================================================================== */
+
+body[data-style="j"] .schedule-card {
+  position: relative;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+body[data-style="j"] .cal-header-row {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="j"] .tz-corner,
+body[data-style="j"] .day-head,
+body[data-style="j"] .time-axis,
+body[data-style="j"] .day-column {
+  border-right-color: var(--line);
+}
+
+body[data-style="j"] .day-head.today .day-name {
+  color: var(--accent-ink);
+}
+
+body[data-style="j"] .day-head .day-num {
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  width: 28px;
+  height: 28px;
+}
+
+body[data-style="j"] .hour-slot {
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="j"] .hour-slot::after {
+  border-bottom: 1px dashed var(--line-subtle);
+  opacity: 0.7;
+}
+
+body[data-style="j"] .current-line {
+  background: var(--coral);
+  height: 1.5px;
+}
+
+body[data-style="j"] .current-line::before {
+  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  top: -3.25px;
+  left: -4px;
+}
+
+body[data-style="j"] .now-pill {
+  border-radius: var(--radius-sm);
+  font-size: 9.5px;
+  padding: 2px 6px;
+}
+
+/* ==========================================================================
+   Event Cards, Drag/Resize States & Agenda Preservation
+   ========================================================================== */
+
+body[data-style="j"] #scheduleView .event,
+body[data-style="j"] .day-column .event {
+  border-radius: var(--radius-md);
+  border: 0;
+  border-left: 3px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+  padding: 5px 8px 8px;
+  transition:
+    left 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms ease;
+}
+
+body[data-style="j"] #scheduleView .event.mint,
+body[data-style="j"] .ios-drag-floating.mint { border-left-color: var(--ev-mint-bar); }
+body[data-style="j"] #scheduleView .event.peach,
+body[data-style="j"] .ios-drag-floating.peach { border-left-color: var(--ev-peach-bar); }
+body[data-style="j"] #scheduleView .event.lilac,
+body[data-style="j"] .ios-drag-floating.lilac { border-left-color: var(--ev-lilac-bar); }
+body[data-style="j"] #scheduleView .event.blue,
+body[data-style="j"] .ios-drag-floating.blue { border-left-color: var(--ev-blue-bar); }
+body[data-style="j"] #scheduleView .event.rose,
+body[data-style="j"] .ios-drag-floating.rose { border-left-color: var(--ev-rose-bar); }
+body[data-style="j"] #scheduleView .event.slate,
+body[data-style="j"] .ios-drag-floating.slate { border-left-color: var(--ev-slate-bar); }
+
+body[data-style="j"] #scheduleView .event:not(.is-resizing):not(.drag-origin):hover,
+body[data-style="j"] .day-column .event:not(.is-resizing):not(.drag-origin):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px var(--accent-ink), 0 6px 18px rgba(0, 112, 243, 0.14);
+  z-index: 15;
+}
+
+body[data-style="j"] #scheduleView .event.is-resizing,
+body[data-style="j"] .day-column .event.is-resizing {
+  transition: none;
+  z-index: 24;
+  box-shadow: 0 0 0 1.5px var(--accent-ink), 0 14px 30px rgba(0, 0, 0, 0.18);
+}
+
+body[data-style="j"] #scheduleView .event.is-resizing-settling,
+body[data-style="j"] .day-column .event.is-resizing-settling {
+  transition: height 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+body[data-style="j"] #scheduleView .event.just-dropped,
+body[data-style="j"] .day-column .event.just-dropped {
+  animation: worldJ_surgicalSettle 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body[data-style="j"] .event-resize-handle {
+  bottom: 0;
+  height: 8px;
+  z-index: 6;
+}
+
+body[data-style="j"] #scheduleView .event.drag-origin,
+body[data-style="j"] .day-column .event.drag-origin,
+body.dark[data-style="j"] #scheduleView .event.drag-origin,
+body.dark[data-style="j"] .day-column .event.drag-origin {
+  opacity: 0.28;
+  border: 1px dashed var(--accent-ink);
+  background: var(--accent-soft) !important;
+  color: transparent !important;
+  box-shadow: none;
+  transform: none;
+  pointer-events: none;
+}
+
+body[data-style="j"] .ios-drag-floating {
+  border-radius: var(--radius-md);
+  border: 0;
+  border-left: 3px solid var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--accent-ink), 0 18px 36px rgba(0, 0, 0, 0.22);
+}
+
+body[data-style="j"] .ios-drag-floating .drag-time-badge,
+body[data-style="j"] .drag-axis-pill {
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="j"] .ios-snap-target {
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+body[data-style="j"] .event-ghost {
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--accent-ink);
+  border-left: 3px solid var(--accent-ink);
+  animation: worldJ_ghostPulse 1.6s ease-in-out infinite;
+}
+
+/* Agenda Preservation */
+body[data-style="j"] .agenda-day {
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="j"] .agenda-event {
+  border-radius: var(--radius-md);
+  border: 0;
+  border-left: 3px solid var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+body[data-style="j"] .agenda-repeat-tag {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* ==========================================================================
+   AI Chat Terminal (#aiChatPanel), Modals, Drawers & Day Strip
+   ========================================================================== */
+
+body[data-style="j"] .ai-chat-panel {
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  background: var(--surface);
+}
+
+body[data-style="j"] .chat-header {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="j"] .sparkle-badge {
+  border-radius: var(--radius-md);
+}
+
+body[data-style="j"] .chat-online-dot {
+  background: var(--accent-ink);
+}
+
+body[data-style="j"] .chat-ai-avatar {
+  border-radius: var(--radius-md);
+}
+
+body[data-style="j"] .chat-ai-bubble {
+  border-radius: var(--radius-md);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--surface-2);
+}
+
+body[data-style="j"] .chat-user-bubble {
+  border-radius: var(--radius-md);
+}
+
+body[data-style="j"] .chat-event-card {
+  border-radius: var(--radius-lg);
+  border: 0;
+  box-shadow: 0 0 0 1px var(--accent-ink), var(--shadow-sm);
+}
+
+body[data-style="j"] .chat-event-card.settled {
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--surface-2);
+}
+
+body[data-style="j"] .chat-settled-bar {
+  color: var(--ink);
+}
+
+body[data-style="j"] .field-control {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+body[data-style="j"] .day-pill-btn {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+}
+
+body[data-style="j"] .composer-box {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+body[data-style="j"] .composer-box:focus-within {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body[data-style="j"] .chat-send-btn {
+  border-radius: var(--radius-md);
+}
+
+body[data-style="j"] .kbd-hint {
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="j"] .cot-trace-body {
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="j"] .day-strip,
+body[data-style="j"] .modal,
+body[data-style="j"] .drawer,
+body[data-style="j"] .settings-section,
+body[data-style="j"] .segmented-2,
+body[data-style="j"] .segmented-3 {
+  border: 0;
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
+}
+
+body[data-style="j"] .strip-day-btn,
+body[data-style="j"] .seg-btn {
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="j"] .primary-btn {
+  border-radius: var(--radius-md);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 1059px) {
+  body[data-style="j"] .world-j-deploy-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  body[data-style="j"] .bento-row {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-style="j"] .nav-item.active {
+    color: var(--accent-ink);
+  }
+}
+
+@keyframes worldJ_syncPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.86); }
+}
+
+@keyframes worldJ_bentoIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes worldJ_surgicalSettle {
+  0% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+
+@keyframes worldJ_ghostPulse {
+  0%, 100% { opacity: 0.96; }
+  50% { opacity: 0.68; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="j"] .world-j-deploy-dot,
+  body[data-style="j"] .bento-row,
+  body[data-style="j"] .event-ghost,
+  body[data-style="j"] #scheduleView .event.just-dropped {
+    animation: none !important;
+  }
+}

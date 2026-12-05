@@ -15,7 +15,7 @@ body[data-style="j"] {
   --accent: #000000;
   --accent-hover: #222222;
   --accent-soft: rgba(0, 112, 243, 0.1);
-  --accent-ink: #0070f3;
+  --accent-ink: #0055c4;
   --coral: #0070f3;
   --coral-soft: rgba(0, 112, 243, 0.12);
 
@@ -82,7 +82,7 @@ body.dark[data-style="j"] {
   --accent: #ffffff;
   --accent-hover: #e2e2e2;
   --accent-soft: rgba(50, 145, 255, 0.16);
-  --accent-ink: #3291ff;
+  --accent-ink: #52a8ff;
   --coral: #3291ff;
   --coral-soft: rgba(50, 145, 255, 0.18);
 
@@ -235,7 +235,7 @@ body.dark[data-style="j"] .toast {
 }
 
 body.dark[data-style="j"] .toast-undo {
-  color: #0070f3;
+  color: #0055c4;
   font-weight: 700;
 }
 

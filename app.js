@@ -368,15 +368,64 @@ const state = {
 const systemDarkMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 let activePluginKey = null;
 let lastThemeDark = null;
-const worldPointerState = { x: 0.5, y: 0.35, smoothX: 0.5, smoothY: 0.35 };
+const WORLD_POINTER_DEFAULT = { x: 0.5, y: 0.35 };
+const worldPointerState = {
+  x: WORLD_POINTER_DEFAULT.x,
+  y: WORLD_POINTER_DEFAULT.y,
+  smoothX: WORLD_POINTER_DEFAULT.x,
+  smoothY: WORLD_POINTER_DEFAULT.y,
+  lastSmoothAt: 0
+};
+
+function isReducedMotionActive() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function stepWorldPointerSmoothing() {
+  const nowMs = typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+
+  if (isReducedMotionActive()) {
+    worldPointerState.smoothX = worldPointerState.x;
+    worldPointerState.smoothY = worldPointerState.y;
+    worldPointerState.lastSmoothAt = nowMs;
+    return;
+  }
+
+  if (!worldPointerState.lastSmoothAt) {
+    worldPointerState.lastSmoothAt = nowMs;
+    return;
+  }
+
+  const dtMs = nowMs - worldPointerState.lastSmoothAt;
+  if (dtMs < 4) {
+    if (dtMs < 0) worldPointerState.lastSmoothAt = nowMs;
+    return;
+  }
+
+  const clampedDt = Math.min(100, dtMs);
+  const alpha = 1 - Math.pow(1 - 0.07, clampedDt / 16.6667);
+  worldPointerState.smoothX += (worldPointerState.x - worldPointerState.smoothX) * alpha;
+  worldPointerState.smoothY += (worldPointerState.y - worldPointerState.smoothY) * alpha;
+  worldPointerState.lastSmoothAt = nowMs;
+}
 
 function getWorldContext() {
   return {
     worldStage: document.getElementById('worldStage'),
     worldCanvas: document.getElementById('worldCanvas'),
     isDark: isDarkActive,
-    isReducedMotion: () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
-    getPointer: () => ({ ...worldPointerState })
+    isReducedMotion: isReducedMotionActive,
+    getPointer: () => {
+      stepWorldPointerSmoothing();
+      return {
+        x: worldPointerState.x,
+        y: worldPointerState.y,
+        smoothX: worldPointerState.smoothX,
+        smoothY: worldPointerState.smoothY
+      };
+    }
   };
 }
 
@@ -2640,6 +2689,26 @@ function bindEvents() {
       }
     }
   });
+
+  window.addEventListener('pointermove', (e) => {
+    const vw = window.innerWidth || 1;
+    const vh = window.innerHeight || 1;
+    worldPointerState.x = Math.max(0, Math.min(1, e.clientX / vw));
+    worldPointerState.y = Math.max(0, Math.min(1, e.clientY / vh));
+    if (isReducedMotionActive()) {
+      worldPointerState.smoothX = worldPointerState.x;
+      worldPointerState.smoothY = worldPointerState.y;
+    }
+  }, { passive: true });
+
+  document.documentElement?.addEventListener('pointerleave', () => {
+    worldPointerState.x = WORLD_POINTER_DEFAULT.x;
+    worldPointerState.y = WORLD_POINTER_DEFAULT.y;
+    if (isReducedMotionActive()) {
+      worldPointerState.smoothX = WORLD_POINTER_DEFAULT.x;
+      worldPointerState.smoothY = WORLD_POINTER_DEFAULT.y;
+    }
+  }, { passive: true });
 }
 
 /* ==========================================================================
@@ -2657,10 +2726,8 @@ function initWorldCanvas() {
   const reducedMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let width = 0;
   let height = 0;
-  let pointerX = 0.5;
-  let pointerY = 0.35;
-  let smoothX = 0.5;
-  let smoothY = 0.35;
+  let smoothX = worldPointerState.smoothX;
+  let smoothY = worldPointerState.smoothY;
   let rafId = null;
 
   const stars = Array.from({ length: 78 }, (_, i) => ({
@@ -2877,12 +2944,9 @@ function initWorldCanvas() {
 
   const renderFrame = (ts) => {
     const t = ts * 0.001;
-    smoothX += (pointerX - smoothX) * 0.07;
-    smoothY += (pointerY - smoothY) * 0.07;
-    worldPointerState.x = pointerX;
-    worldPointerState.y = pointerY;
-    worldPointerState.smoothX = smoothX;
-    worldPointerState.smoothY = smoothY;
+    stepWorldPointerSmoothing();
+    smoothX = worldPointerState.smoothX;
+    smoothY = worldPointerState.smoothY;
 
     ctx.clearRect(0, 0, width, height);
     const styleKey = state.settings.uiStyle;
@@ -2934,13 +2998,6 @@ function initWorldCanvas() {
     resize();
     requestWorldCanvasRedraw();
   });
-  window.addEventListener('pointermove', (e) => {
-    if (!width || !height) return;
-    pointerX = e.clientX / width;
-    pointerY = e.clientY / height;
-    worldPointerState.x = pointerX;
-    worldPointerState.y = pointerY;
-  }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) requestWorldCanvasRedraw();
   });
@@ -2956,7 +3013,8 @@ if (typeof window !== 'undefined') {
       getDragSpringProfile: () => getDragSpringProfile(),
       getUiStyles: () => UI_STYLES.map((s) => ({ ...s })),
       getEventCount: () => state.events.length,
-      getView: () => state.view
+      getView: () => state.view,
+      getPointer: () => getWorldContext().getPointer()
     }),
     enumerable: false,
     configurable: true

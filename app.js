@@ -14,6 +14,7 @@ import {
   snap15,
   toIsoDate
 } from './calendar-engine.mjs';
+import { parsePlannerCommand } from './parser.mjs';
 
 /* ==========================================================================
    Smart Week Planner — 15-Min Drag/Resize & AI Chat Terminal
@@ -378,6 +379,7 @@ const state = {
   selectedDay: getMondayIndex(nowInit),
   activeCategory: 'all',
   aiDraft: null, // Active ghost preview shown on calendar
+  aiBatchDrafts: [], // Multi-event ghost previews
   pendingClarification: null, // Incomplete draft waiting on user follow-up
   chatMessages: [createWelcomeMessage()],
   isSendingChat: false,
@@ -761,6 +763,13 @@ function getGridBounds(eventsList) {
     minHour = Math.min(minHour, Math.floor(state.aiDraft.start));
     maxHour = Math.max(maxHour, Math.ceil(state.aiDraft.start + durHours));
   }
+  for (const bd of state.aiBatchDrafts || []) {
+    if (bd.included && bd.start !== null) {
+      const durHours = (bd.durationMinutes || 60) / 60;
+      minHour = Math.min(minHour, Math.floor(bd.start));
+      maxHour = Math.max(maxHour, Math.ceil(bd.start + durHours));
+    }
+  }
 
   return {
     gridStart: Math.max(0, minHour),
@@ -851,19 +860,30 @@ function renderCalendar() {
     }).join('');
 
     let ghostHtml = '';
+    const ghostItems = [];
     if (state.aiDraft && state.aiDraft.start !== null && state.aiDraft.days.includes(dayIndex)) {
-      const durHours = (state.aiDraft.durationMinutes || 60) / 60;
-      const top = (state.aiDraft.start - gridStart) * HOUR_HEIGHT + 2;
-      const height = Math.max(26, durHours * HOUR_HEIGHT - 4);
-      const ghostColor = CATEGORY_TO_COLOR[state.aiDraft.category] || 'mint';
-      ghostHtml = `
-        <div class="event event-ghost ${ghostColor}" style="top:${top}px;height:${height}px;left:3px;right:3px;">
-          <div class="event-top">
-            <strong>✦ ${escapeHtml(state.aiDraft.title || 'New event')}</strong>
+      ghostItems.push(state.aiDraft);
+    }
+    for (const bd of state.aiBatchDrafts || []) {
+      if (bd.included && bd.start !== null && bd.days.includes(dayIndex)) {
+        ghostItems.push(bd);
+      }
+    }
+    if (ghostItems.length) {
+      ghostHtml = ghostItems.map((g) => {
+        const durHours = (g.durationMinutes || 60) / 60;
+        const top = (g.start - gridStart) * HOUR_HEIGHT + 2;
+        const height = Math.max(26, durHours * HOUR_HEIGHT - 4);
+        const ghostColor = CATEGORY_TO_COLOR[g.category] || 'mint';
+        return `
+          <div class="event event-ghost ${ghostColor}" style="top:${top}px;height:${height}px;left:3px;right:3px;">
+            <div class="event-top">
+              <strong>✦ ${escapeHtml(g.title || 'New event')}</strong>
+            </div>
+            <span class="ev-time">${fmtRange(g.start, durHours)} · Preview</span>
           </div>
-          <span class="ev-time">${fmtRange(state.aiDraft.start, durHours)} · Preview</span>
-        </div>
-      `;
+        `;
+      }).join('');
     }
 
     const nowLineHtml = isToday && showNowLine
@@ -1629,114 +1649,35 @@ function renderAll() {
    Natural-Language Parser & Multi-Turn Conversational AI Chatbox
    ========================================================================== */
 
-function localParse(prompt) {
-  const lower = prompt.toLowerCase();
-  const names = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  const shortNames = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-
-  const matchedDays = [];
-  names.forEach((full, idx) => {
-    if (lower.includes(full) || new RegExp(`\\b${shortNames[idx]}\\b`).test(lower)) {
-      matchedDays.push(idx);
-    }
-  });
-  if (/\bweekdays\b/.test(lower)) matchedDays.push(0, 1, 2, 3, 4);
-  if (/\btoday\b/.test(lower)) matchedDays.push(getMondayIndex(new Date()));
-  if (/\btomorrow\b/.test(lower)) matchedDays.push((getMondayIndex(new Date()) + 1) % 7);
-  const recurrenceDays = [...new Set(matchedDays)];
-  const dayOfWeek = recurrenceDays.length === 1 ? recurrenceDays[0] : null;
-
-  const rangeMatch = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|to|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i);
-  let startMin = null;
-  let durationMinutes = null;
-
-  const toMinutes = (hStr, mStr, mer) => {
-    let h = Number(hStr);
-    const m = mStr ? Number(mStr) : 0;
-    if (mer === 'pm' && h < 12) h += 12;
-    if (mer === 'am' && h === 12) h = 0;
-    if (!mer && h >= 1 && h <= 7) h += 12;
-    return h * 60 + m;
-  };
-
-  if (rangeMatch) {
-    const startMer = rangeMatch[3] || rangeMatch[6] || '';
-    const endMer = rangeMatch[6] || rangeMatch[3] || '';
-    startMin = toMinutes(rangeMatch[1], rangeMatch[2], startMer);
-    const endMin = toMinutes(rangeMatch[4], rangeMatch[5], endMer);
-    durationMinutes = (endMin - startMin + 1440) % 1440 || 60;
-  } else {
-    const single = lower.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)
-      || lower.match(/(?:at|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i)
-      || lower.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-    if (single) startMin = toMinutes(single[1], single[2], single[3]?.toLowerCase() || '');
-  }
-
-  if (durationMinutes === null) {
-    const dm = lower.match(/(\d+(?:\.\d+)?)\s*(hour|hours|hr|hrs|h|minute|minutes|min|mins|m)\b/i);
-    durationMinutes = dm ? Math.round(Number(dm[1]) * (/hour|hr|^h$/i.test(dm[2]) ? 60 : 1)) : 60;
-  }
-
-  const recurrence = /every\s+other\s+week|biweekly/i.test(lower)
-    ? 'biweekly'
-    : /weekdays/i.test(lower)
-      ? 'weekdays'
-      : /every\s+day|daily/i.test(lower)
-        ? 'daily'
-        : /every|weekly|each\s+week/i.test(lower)
-          ? 'weekly'
-          : 'once';
-
-  const category = /gym|run|workout|basketball|sport/i.test(lower)
-    ? 'exercise'
-    : /class|lecture|lab|lesson/i.test(lower)
-      ? 'classes'
-      : /study|homework|revision|exam|focus/i.test(lower)
-        ? 'study'
-        : /work|meeting|project|shift/i.test(lower)
-          ? 'work'
-          : /doctor|dentist|appointment/i.test(lower)
-            ? 'appointments'
-            : 'personal';
-
-  const title = prompt
-    .replace(/\b(?:every|each|on|at|from|to|until|for|tomorrow|today|this|next|week|weekly|other|and)\b/gi, '')
-    .replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:-|–)?\s*(?:\d{1,2}(?::\d{2})?\s*(?:am|pm))?\b/gi, '')
-    .replace(/\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|h|minutes?|mins?|m)\b/gi, '')
-    .replace(new RegExp(`\\b(${names.join('|')}|${shortNames.join('|')})\\b`, 'gi'), '')
-    .replace(/[^a-zA-Z0-9\s]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const startTime = startMin === null
-    ? null
-    : `${String(Math.floor(startMin / 60) % 24).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
-
-  return {
-    title: title || 'New event',
-    rawTitleFound: Boolean(title),
-    dayOfWeek,
-    recurrenceDays,
-    startTime,
-    durationMinutes,
-    recurrence,
-    category,
-    location: null,
-    clarificationNeeded: startMin === null || recurrenceDays.length === 0,
-    clarificationQuestion: startMin === null
-      ? 'What time should this start?'
-      : recurrenceDays.length === 0
-        ? 'Which day(s) should this happen?'
-        : null
-  };
+function buildScheduleContext() {
+  return getWeekOccurrences(false).map((o) => ({
+    id: o.eventId || o.id,
+    title: o.title,
+    day: o.day,
+    start: o.start,
+    duration: o.duration,
+    repeat: o.repeat,
+    category: o.category,
+    dateIso: o.dateIso
+  }));
 }
 
 async function parseEventPrompt(prompt) {
+  const payload = {
+    prompt,
+    currentDate: toIsoDate(new Date()),
+    weekStart: toIsoDate(state.weekStart),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    startHour: state.settings.startHour,
+    endHour: state.settings.endHour,
+    scheduleContext: buildScheduleContext()
+  };
+
   try {
     const response = await fetch('/api/parse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt })
+      body: JSON.stringify(payload)
     });
     if (!response.ok) throw new Error('Parser unavailable');
     const data = await response.json();
@@ -1744,11 +1685,27 @@ async function parseEventPrompt(prompt) {
     if (badge) {
       badge.textContent = data.source?.startsWith('openrouter') ? 'OpenRouter + Rules' : data.source?.startsWith('gemini') ? 'Gemini + Rules' : 'Local rules';
     }
-    return { ...data.event, source: data.source || 'AI' };
+    const event = data.event ? { ...data.event, source: data.source || 'AI' } : null;
+    const events = Array.isArray(data.events) ? data.events.map((ev) => ({ ...ev, source: data.source || 'AI' })) : (event ? [event] : []);
+    return {
+      ...data,
+      intent: data.intent || 'create',
+      event,
+      events,
+      source: data.source || 'AI'
+    };
   } catch {
     const badge = document.getElementById('chatEngineBadge');
     if (badge) badge.textContent = 'Local parser';
-    return { ...localParse(prompt), source: 'local-fallback' };
+    const localRes = parsePlannerCommand(prompt, payload);
+    const event = localRes.event ? { ...localRes.event, source: 'local-fallback' } : null;
+    const events = Array.isArray(localRes.events) ? localRes.events.map((ev) => ({ ...ev, source: 'local-fallback' })) : (event ? [event] : []);
+    return {
+      ...localRes,
+      event,
+      events,
+      source: 'local-fallback'
+    };
   }
 }
 
@@ -1775,6 +1732,8 @@ function parsedToDraft(parsed) {
     category: CATEGORY_TO_COLOR[parsed.category] ? parsed.category : 'personal',
     repeat: normalizeRepeatLabel(parsed.recurrence),
     location: parsed.location || '',
+    startDate: parsed.startDate || null,
+    reminderMinutes: parsed.reminderMinutes ?? null,
     source: parsed.source || 'local',
     status: 'draft' // 'draft' | 'added' | 'dismissed'
   };
@@ -1795,6 +1754,7 @@ function mergeFollowUpDraft(pending, parsed) {
     repeat: parsed.recurrence && parsed.recurrence !== 'once' ? next.repeat : pending.repeat,
     category: parsed.category && parsed.category !== 'personal' ? next.category : pending.category,
     location: next.location || pending.location,
+    reminderMinutes: next.reminderMinutes ?? pending.reminderMinutes ?? null,
     source: next.source,
     status: 'draft'
   };
@@ -1964,9 +1924,158 @@ function commitChatDeletion(deletion) {
   });
 }
 
+function renderUpdateCard(msg) {
+  const u = msg.updateCard;
+  if (u.status !== 'draft') {
+    const label = u.status === 'applied' ? `✓ Updated "${escapeHtml(u.afterTitle)}"` : 'Update dismissed';
+    return `<div class="chat-event-card settled"><div class="chat-settled-bar">${label}</div></div>`;
+  }
+  const beforeDay = DAYS[u.before.day]?.short || '';
+  const afterDay = DAYS[u.after.day]?.short || '';
+  const beforeRange = fmtRange(u.before.start, u.before.duration);
+  const afterRange = fmtRange(u.after.start, u.after.duration);
+  return `
+    <div class="chat-event-card" data-update-msg="${escapeHtml(msg.id)}">
+      <div class="chat-card-head">
+        <span class="field-label">Review schedule update</span>
+        <span class="status-pill">${escapeHtml(u.source?.startsWith('openrouter') ? 'OpenRouter' : 'Smart AI')}</span>
+      </div>
+      <div class="chat-update-diff">
+        <strong>${escapeHtml(u.targetTitle)}</strong>
+        <div class="diff-row">
+          <span class="muted">Before: ${escapeHtml(beforeDay)} · ${beforeRange}</span>
+          <span>→</span>
+          <strong>After: ${escapeHtml(afterDay)} · ${afterRange}</strong>
+        </div>
+      </div>
+      <div class="chat-card-actions">
+        <button type="button" class="secondary-btn chat-update-dismiss">Dismiss</button>
+        <button type="button" class="primary-btn chat-update-confirm">Confirm update</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderBatchCard(msg) {
+  const b = msg.batchDraft;
+  if (b.status !== 'draft') {
+    const label = b.status === 'added' ? `✓ Added ${b.addedCount} events` : 'Batch draft dismissed';
+    return `<div class="chat-event-card settled"><div class="chat-settled-bar">${label}</div></div>`;
+  }
+  const checkedCount = b.items.filter((it) => it.included && draftIsReady(it)).length;
+  return `
+    <div class="chat-event-card" data-batch-msg="${escapeHtml(msg.id)}">
+      <div class="chat-card-head">
+        <span class="field-label">Batch schedule preview (${b.items.length})</span>
+        <span class="status-pill">${escapeHtml(b.source?.startsWith('openrouter') ? 'OpenRouter' : 'Smart AI')}</span>
+      </div>
+      <ul class="chat-batch-list">
+        ${b.items.map((it, idx) => {
+          const dayLbl = it.days.map((d) => DAYS[d]?.short).join(', ') || 'No day';
+          const timeLbl = it.start !== null ? fmtRange(it.start, it.durationMinutes / 60) : 'Time missing';
+          return `
+            <li>
+              <label>
+                <input type="checkbox" data-batch-idx="${idx}" ${it.included ? 'checked' : ''} ${draftIsReady(it) ? '' : 'disabled'} />
+                <span><strong>${escapeHtml(it.title)}</strong> <small class="muted">${escapeHtml(dayLbl)} · ${escapeHtml(timeLbl)}</small></span>
+              </label>
+            </li>
+          `;
+        }).join('')}
+      </ul>
+      <div class="chat-card-actions">
+        <button type="button" class="secondary-btn chat-batch-dismiss">Dismiss</button>
+        <button type="button" class="primary-btn chat-batch-confirm" ${checkedCount ? '' : 'disabled'}>Add ${checkedCount} events</button>
+      </div>
+    </div>
+  `;
+}
+
+function commitChatUpdate(msg) {
+  const u = msg.updateCard;
+  if (!u || u.status !== 'draft') return;
+  const ev = state.events.find((x) => x.id === u.targetId);
+  if (!ev) {
+    u.status = 'dismissed';
+    renderChatMessages();
+    return;
+  }
+
+  const prev = { day: ev.day, start: ev.start, duration: ev.duration, title: ev.title, startDate: ev.startDate };
+  pushUndoState(`update "${ev.title}"`);
+  ev.day = u.after.day;
+  ev.start = u.after.start;
+  ev.duration = u.after.duration;
+  ev.title = u.afterTitle;
+  if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
+    ev.startDate = toIsoDate(getDateForDayIndex(ev.day));
+  }
+
+  u.status = 'applied';
+  state.aiDraft = null;
+  saveEvents();
+  renderChatMessages();
+  renderAll();
+
+  showToast(`Updated "${ev.title}" to ${DAYS[ev.day].short} · ${fmtHourFloat(ev.start, false)}`, () => {
+    Object.assign(ev, prev);
+    saveEvents();
+    renderAll();
+  });
+}
+
+function commitChatBatch(msg) {
+  const b = msg.batchDraft;
+  if (!b || b.status !== 'draft') return;
+  const readyItems = b.items.filter((it) => it.included && draftIsReady(it));
+  if (!readyItems.length) return;
+
+  pushUndoState(`batch add ${readyItems.length} events`);
+  const addedIds = [];
+  for (const d of readyItems) {
+    const color = CATEGORY_TO_COLOR[d.category] || 'mint';
+    const duration = Math.max(0.25, d.durationMinutes / 60);
+    for (const dayIdx of d.days) {
+      const dateIso = d.startDate || toIsoDate(getDateForDayIndex(dayIdx));
+      const newEv = normalizeEventRecord({
+        id: makeId(),
+        title: d.title.trim(),
+        day: dayIdx,
+        start: d.start,
+        duration,
+        color,
+        category: d.category,
+        repeat: d.repeat,
+        startDate: dateIso,
+        boundedStart: d.repeat === 'Once' || d.repeat === 'Biweekly',
+        location: (d.location || '').trim(),
+        notes: '',
+        reminderMinutes: d.reminderMinutes ?? null
+      }, state.events.length, state.weekStart, state.settings.weekStart);
+      state.events.push(newEv);
+      addedIds.push(newEv.id);
+    }
+  }
+
+  b.addedCount = addedIds.length;
+  b.status = 'added';
+  state.aiBatchDrafts = [];
+  saveEvents();
+  renderChatMessages();
+  renderAll();
+
+  showToast(`Added ${addedIds.length} events`, () => {
+    state.events = state.events.filter((e) => !addedIds.includes(e.id));
+    saveEvents();
+    renderAll();
+  });
+}
+
 function renderChatMessages() {
   const list = document.getElementById('chatMessages');
   if (!list) return;
+
+  const weekOccs = getWeekOccurrences(false);
 
   list.innerHTML = state.chatMessages.map((msg) => {
     if (msg.role === 'user') {
@@ -1996,6 +2105,16 @@ function renderChatMessages() {
       </div>
     ` : '';
 
+    const querySlotsHtml = Array.isArray(msg.querySlots) && msg.querySlots.length ? `
+      <div class="chat-slot-chips" data-query-msg="${escapeHtml(msg.id)}">
+        ${msg.querySlots.map((slot, sIdx) => `
+          <button type="button" class="chat-slot-chip" data-pick-query-slot="${sIdx}">
+            + ${DAYS[slot.day].short} ${fmtRange(slot.start, slot.duration)}
+          </button>
+        `).join('')}
+      </div>
+    ` : '';
+
     const traceHtml = msg.trace ? `
       <details class="cot-trace">
         <summary>${escapeHtml(msg.trace.summary)}</summary>
@@ -2004,6 +2123,8 @@ function renderChatMessages() {
     ` : '';
 
     let cardHtml = msg.deletion ? renderDeleteCard(msg) : '';
+    if (msg.updateCard) cardHtml = renderUpdateCard(msg);
+    if (msg.batchDraft) cardHtml = renderBatchCard(msg);
     if (msg.draft) {
       const d = msg.draft;
       if (d.status === 'added') {
@@ -2030,12 +2151,34 @@ function renderChatMessages() {
         if (!durOptions.includes(d.durationMinutes)) durOptions.push(d.durationMinutes);
         durOptions.sort((a, b) => a - b);
 
+        const conflicts = ready
+          ? detectConflicts(weekOccs, { days: d.days, start: d.start, duration: d.durationMinutes / 60 })
+          : [];
+        const conflictHtml = conflicts.length ? `
+          <div class="chat-conflict-banner">
+            <span>⚠ Overlaps with "${escapeHtml(conflicts[0].title)}"</span>
+            <button type="button" class="secondary-btn chat-shift-free-btn">Shift to next open slot</button>
+          </div>
+        ` : '';
+
+        const slotChipsHtml = Array.isArray(msg.autofindSlots) && msg.autofindSlots.length ? `
+          <div class="chat-slot-chips">
+            ${msg.autofindSlots.map((s, sIdx) => {
+              const isCur = d.days.includes(s.day) && Math.abs((d.start ?? -1) - s.start) < 0.01;
+              return `<button type="button" class="chat-slot-chip ${isCur ? 'active' : ''}" data-autofind-idx="${sIdx}">${DAYS[s.day].short} ${fmtHourFloat(s.start, false)}</button>`;
+            }).join('')}
+          </div>
+        ` : '';
+
         cardHtml = `
           <div class="chat-event-card" data-msg-id="${escapeHtml(msg.id)}">
             <div class="chat-card-head">
               <span class="field-label">${ready ? 'Live preview on grid' : 'Needs details'}</span>
               <span class="status-pill">${escapeHtml(d.source?.startsWith('openrouter') ? 'OpenRouter' : d.source?.startsWith('gemini') ? 'Gemini' : 'Smart AI')}</span>
             </div>
+
+            ${slotChipsHtml}
+            ${conflictHtml}
 
             <div class="chat-card-grid">
               <div class="field-group span-2">
@@ -2100,6 +2243,7 @@ function renderChatMessages() {
         <div class="chat-ai-content">
           <div class="chat-ai-bubble">
             ${msg.html}
+            ${querySlotsHtml}
             ${traceHtml}
             ${startersHtml}
           </div>
@@ -2112,6 +2256,76 @@ function renderChatMessages() {
   // Wire starter chips
   list.querySelectorAll('.starter-chip').forEach((chip) => {
     chip.onclick = () => sendChatMessage(chip.dataset.starter);
+  });
+
+  // Wire query open-slot quick-pick chips
+  list.querySelectorAll('[data-query-msg]').forEach((wrap) => {
+    const qMsg = state.chatMessages.find((m) => m.id === wrap.dataset.queryMsg);
+    if (!qMsg?.querySlots) return;
+    wrap.querySelectorAll('[data-pick-query-slot]').forEach((btn) => {
+      btn.onclick = () => {
+        const slot = qMsg.querySlots[Number(btn.dataset.pickQuerySlot)];
+        if (!slot) return;
+        const draft = {
+          title: 'Focus session',
+          days: [slot.day],
+          start: slot.start,
+          durationMinutes: Math.round(slot.duration * 60),
+          category: 'study',
+          repeat: 'Once',
+          location: '',
+          startDate: slot.dateIso || toIsoDate(getDateForDayIndex(slot.day)),
+          reminderMinutes: 15,
+          source: 'local',
+          status: 'draft'
+        };
+        state.aiDraft = draft;
+        state.chatMessages.push({
+          id: makeId(),
+          role: 'assistant',
+          html: buildAssistantSummaryHtml(draft),
+          draft
+        });
+        renderChatMessages();
+        renderCalendar();
+      };
+    });
+  });
+
+  // Wire update cards
+  list.querySelectorAll('[data-update-msg]').forEach((cardEl) => {
+    const msg = state.chatMessages.find((m) => m.id === cardEl.dataset.updateMsg);
+    if (!msg?.updateCard) return;
+    cardEl.querySelector('.chat-update-dismiss').onclick = () => {
+      msg.updateCard.status = 'dismissed';
+      state.aiDraft = null;
+      renderChatMessages();
+      renderCalendar();
+    };
+    cardEl.querySelector('.chat-update-confirm').onclick = () => commitChatUpdate(msg);
+  });
+
+  // Wire batch cards
+  list.querySelectorAll('[data-batch-msg]').forEach((cardEl) => {
+    const msg = state.chatMessages.find((m) => m.id === cardEl.dataset.batchMsg);
+    if (!msg?.batchDraft) return;
+    const b = msg.batchDraft;
+    cardEl.querySelectorAll('[data-batch-idx]').forEach((cb) => {
+      cb.onchange = () => {
+        const item = b.items[Number(cb.dataset.batchIdx)];
+        if (item) item.included = cb.checked;
+        state.aiBatchDrafts = b.items.filter((x) => x.included);
+        renderChatMessages();
+        renderCalendar();
+      };
+    });
+    cardEl.querySelector('.chat-batch-dismiss').onclick = () => {
+      b.status = 'dismissed';
+      state.aiBatchDrafts = [];
+      renderChatMessages();
+      renderCalendar();
+    };
+    cardEl.querySelector('.chat-batch-confirm').onclick = () => commitChatBatch(msg);
   });
 
   list.querySelectorAll('[data-delete-msg]').forEach((card) => {
@@ -2151,6 +2365,44 @@ function renderChatMessages() {
       renderCalendar();
     };
 
+    cardEl.querySelectorAll('[data-autofind-idx]').forEach((slotBtn) => {
+      slotBtn.onclick = () => {
+        const s = msg.autofindSlots?.[Number(slotBtn.dataset.autofindIdx)];
+        if (!s) return;
+        d.days = [s.day];
+        d.start = s.start;
+        syncDraftUi(true);
+      };
+    });
+
+    cardEl.querySelector('.chat-shift-free-btn')?.addEventListener('click', () => {
+      const nextSlots = findOpenSlots(getWeekOccurrences(false), {
+        weekStartPref: state.settings.weekStart,
+        weekStartDate: state.weekStart,
+        preferredDays: d.days.length ? d.days : null,
+        startHour: state.settings.startHour,
+        endHour: state.settings.endHour,
+        durationHours: (d.durationMinutes || 60) / 60,
+        maxResults: 1,
+        excludeSlot: d.days.length && d.start !== null ? { day: d.days[0], start: d.start } : null
+      });
+      const fallbackAnyDay = nextSlots.length ? nextSlots : findOpenSlots(getWeekOccurrences(false), {
+        weekStartPref: state.settings.weekStart,
+        weekStartDate: state.weekStart,
+        startHour: state.settings.startHour,
+        endHour: state.settings.endHour,
+        durationHours: (d.durationMinutes || 60) / 60,
+        maxResults: 1
+      });
+      if (fallbackAnyDay[0]) {
+        d.days = [fallbackAnyDay[0].day];
+        d.start = fallbackAnyDay[0].start;
+        syncDraftUi(true);
+      } else {
+        showToast('No open window found in your day bounds.');
+      }
+    });
+
     cardEl.querySelector('.chat-field-title').oninput = (e) => {
       d.title = e.target.value;
       syncDraftUi(false);
@@ -2169,11 +2421,11 @@ function renderChatMessages() {
       const val = timeInputToFloat(e.target.value);
       d.start = val !== null ? snap15(val) : null;
       e.target.classList.toggle('needs-attention', d.start === null);
-      syncDraftUi(false);
+      syncDraftUi(true);
     };
     cardEl.querySelector('.chat-field-dur').onchange = (e) => {
       d.durationMinutes = Number(e.target.value) || 60;
-      syncDraftUi(false);
+      syncDraftUi(true);
     };
     cardEl.querySelector('.chat-field-cat').onchange = (e) => {
       d.category = e.target.value;
@@ -2211,13 +2463,16 @@ async function sendChatMessage(overrideText) {
 
   const deleteCommand = parseDeleteCommand(text);
 
-  // Mark any previous open draft as dismissed so only the newest proposal stays live
+  // Mark any previous open proposals as dismissed so only the newest proposal stays live
   for (const m of state.chatMessages) {
     if (m.draft?.status === 'draft' && (deleteCommand || m.draft !== state.pendingClarification)) {
       m.draft.status = 'dismissed';
     }
     if (m.deletion?.status === 'draft') m.deletion.status = 'dismissed';
+    if (m.updateCard?.status === 'draft') m.updateCard.status = 'dismissed';
+    if (m.batchDraft?.status === 'draft') m.batchDraft.status = 'dismissed';
   }
+  state.aiBatchDrafts = [];
 
   state.chatMessages.push({ id: makeId(), role: 'user', text });
   if (deleteCommand) {
@@ -2236,48 +2491,128 @@ async function sendChatMessage(overrideText) {
   state.chatMessages.push({ id: typingId, role: 'assistant', typing: true });
   renderChatMessages();
 
-  const parsed = await parseEventPrompt(text);
-
-  let draft;
-  if (state.pendingClarification) {
-    // Dismiss previous incomplete card visually and merge into new reply
-    for (const m of state.chatMessages) {
-      if (m.draft === state.pendingClarification) m.draft.status = 'dismissed';
-    }
-    draft = mergeFollowUpDraft(state.pendingClarification, parsed);
-  } else {
-    draft = parsedToDraft(parsed);
-  }
-
-  // Build Vercel AI Elements-style Chain-of-Thought trace
-  const conflicts = draftIsReady(draft)
-    ? state.events.filter((e) => draft.days.includes(e.day) && e.start < draft.start + draft.durationMinutes / 60 && e.start + e.duration > draft.start).length
-    : 0;
-  const trace = {
-    summary: draftIsReady(draft)
-      ? `Parse trace · ${conflicts ? `${conflicts} overlap${conflicts > 1 ? 's' : ''}` : 'No conflicts'}`
-      : 'Parse trace · Needs missing slot',
-    detail: `engine=${draft.source} | days=[${draft.days.map((d) => DAYS[d].short).join(',') || 'none'}] | start=${draft.start !== null ? fmtHourFloat(draft.start, false) : 'missing'} | dur=${draft.durationMinutes}m | cat=${draft.category}`
-  };
-
-  // Replace typing indicator with real assistant reply
+  const res = await parseEventPrompt(text);
   const typingIdx = state.chatMessages.findIndex((m) => m.id === typingId);
-  const replyMsg = {
-    id: `a-${Date.now()}`,
-    role: 'assistant',
-    html: buildAssistantSummaryHtml(draft),
-    trace,
-    draft
+  const replaceTyping = (replyMsg) => {
+    if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
+    else state.chatMessages.push(replyMsg);
   };
-  if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
-  else state.chatMessages.push(replyMsg);
 
-  if (draftIsReady(draft)) {
-    state.aiDraft = draft;
-    state.pendingClarification = null;
-  } else {
+  if (res.intent === 'query') {
     state.aiDraft = null;
-    state.pendingClarification = draft;
+    state.pendingClarification = null;
+    replaceTyping({
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      html: `<p>${escapeHtml(res.answer || 'Here is what I found on your schedule.')}</p>`,
+      querySlots: Array.isArray(res.suggestedSlots) ? res.suggestedSlots : [],
+      trace: {
+        summary: 'Parse trace · Schedule query',
+        detail: `engine=${res.source} | queryType=${res.queryType || 'agenda'} | hits=${res.suggestedSlots?.length || res.matchedEvents?.length || 0}`
+      }
+    });
+  } else if (res.intent === 'update') {
+    state.pendingClarification = null;
+    if (res.clarificationNeeded || !res.update) {
+      state.aiDraft = null;
+      replaceTyping({
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        html: `<p>${escapeHtml(res.clarificationQuestion || 'Tell me which event to update and the new time or day.')}</p>`
+      });
+    } else {
+      const { before, changes, targetId, targetTitle } = res.update;
+      const after = {
+        day: changes.day ?? before.day,
+        start: changes.start ?? before.start,
+        duration: changes.duration ?? before.duration
+      };
+      const afterTitle = changes.title || targetTitle;
+      const previewDraft = {
+        title: afterTitle,
+        days: [after.day],
+        start: after.start,
+        durationMinutes: Math.round(after.duration * 60),
+        category: state.events.find((e) => e.id === targetId)?.category || 'personal'
+      };
+      state.aiDraft = previewDraft;
+      replaceTyping({
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        html: `<p>Ready to update <strong>${escapeHtml(targetTitle)}</strong> to <strong>${DAYS[after.day].short} · ${fmtRange(after.start, after.duration)}</strong>.</p>`,
+        updateCard: {
+          status: 'draft',
+          targetId,
+          targetTitle,
+          afterTitle,
+          before,
+          after,
+          source: res.source
+        }
+      });
+    }
+  } else if (res.intent === 'create' && Array.isArray(res.events) && res.events.length > 1) {
+    state.aiDraft = null;
+    state.pendingClarification = null;
+    const batchItems = res.events.map((ev) => ({ ...parsedToDraft(ev), included: true }));
+    state.aiBatchDrafts = batchItems.filter((x) => draftIsReady(x));
+    replaceTyping({
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      html: `<p>Prepared <strong>${batchItems.length} events</strong> for batch scheduling. Previewing on your calendar:</p>`,
+      batchDraft: {
+        status: 'draft',
+        items: batchItems,
+        addedCount: 0,
+        source: res.source
+      },
+      trace: {
+        summary: `Parse trace · Batch (${batchItems.length} items)`,
+        detail: `engine=${res.source} | count=${batchItems.length}`
+      }
+    });
+  } else {
+    const parsed = res.event || res;
+    let draft;
+    if (state.pendingClarification && res.intent !== 'autofind') {
+      for (const m of state.chatMessages) {
+        if (m.draft === state.pendingClarification) m.draft.status = 'dismissed';
+      }
+      draft = mergeFollowUpDraft(state.pendingClarification, parsed);
+    } else {
+      draft = parsedToDraft(parsed);
+    }
+
+    const weekOccs = getWeekOccurrences(false);
+    const conflicts = draftIsReady(draft)
+      ? detectConflicts(weekOccs, { days: draft.days, start: draft.start, duration: draft.durationMinutes / 60 }).length
+      : 0;
+    const trace = {
+      summary: draftIsReady(draft)
+        ? `Parse trace · ${conflicts ? `${conflicts} overlap${conflicts > 1 ? 's' : ''}` : 'No conflicts'}`
+        : 'Parse trace · Needs missing slot',
+      detail: `engine=${draft.source} | intent=${res.intent || 'create'} | days=[${draft.days.map((d) => DAYS[d].short).join(',') || 'none'}] | start=${draft.start !== null ? fmtHourFloat(draft.start, false) : 'missing'} | dur=${draft.durationMinutes}m | cat=${draft.category}`
+    };
+
+    const replyMsg = {
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      html: res.intent === 'autofind' && res.autofind?.suggestedSlots?.length
+        ? `<p>Found ${res.autofind.suggestedSlots.length} open ${draft.durationMinutes}-minute window${res.autofind.suggestedSlots.length > 1 ? 's' : ''} for <strong>${escapeHtml(draft.title)}</strong>. Pick a slot below or click <strong>Add to schedule</strong>.</p>`
+        : buildAssistantSummaryHtml(draft),
+      trace,
+      autofindSlots: res.intent === 'autofind' ? (res.autofind?.suggestedSlots || []) : null,
+      draft
+    };
+    replaceTyping(replyMsg);
+
+    if (draftIsReady(draft)) {
+      state.aiDraft = draft;
+      state.pendingClarification = null;
+    } else {
+      state.aiDraft = null;
+      state.pendingClarification = draft;
+    }
   }
 
   state.isSendingChat = false;
@@ -2675,6 +3010,7 @@ function bindEvents() {
   document.getElementById('chatSendBtn').onclick = () => sendChatMessage();
   document.getElementById('chatClearBtn').onclick = () => {
     state.aiDraft = null;
+    state.aiBatchDrafts = [];
     state.pendingClarification = null;
     state.chatMessages = [createWelcomeMessage()];
     renderChatMessages();

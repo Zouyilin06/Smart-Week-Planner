@@ -288,15 +288,29 @@ function handleUpdateIntent(text, now, context) {
   const schedule = Array.isArray(context.scheduleContext) ? context.scheduleContext : [];
   const lower = text.toLowerCase();
 
-  // Split around " to " if present, e.g. "Move Gym on Thursday to Friday at 6pm"
+  // Split around " to " or relative shift phrases
   const toMatch = text.match(/^(.*?)\s+\bto\b\s+(.+)$/i);
-  const shiftMatch = text.match(/^(.*?)\s+\b(?:by\s+)?(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\s+(later|earlier|back|forward)\b/i);
+  const shiftMatch =
+    text.match(/^(.*?)\s+\b(?:by\s+)?(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\s+(later|earlier|back|forward)\b/i)
+    || text.match(/^(.*?)\s+\b(back|forward|later|earlier)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i);
 
   let targetPart = text.replace(/^(?:(?:please|can you|could you)\s+)*(?:move|reschedule|shift|push|delay|pull|bring|change|extend|shorten|rename)\s+/i, '');
   let destPart = '';
+  let shiftDirWord = '';
+  let shiftAmountStr = '';
+  let shiftUnitStr = '';
 
   if (shiftMatch) {
     targetPart = shiftMatch[1].replace(/^(?:(?:please|can you|could you)\s+)*(?:move|reschedule|shift|push|delay|pull|bring|change|extend|shorten)\s+/i, '');
+    if (/^(?:back|forward|later|earlier)$/i.test(shiftMatch[2])) {
+      shiftDirWord = shiftMatch[2];
+      shiftAmountStr = shiftMatch[3];
+      shiftUnitStr = shiftMatch[4];
+    } else {
+      shiftAmountStr = shiftMatch[2];
+      shiftUnitStr = shiftMatch[3];
+      shiftDirWord = shiftMatch[4];
+    }
     destPart = '';
   } else if (toMatch) {
     targetPart = toMatch[1].replace(/^(?:(?:please|can you|could you)\s+)*(?:move|reschedule|shift|push|delay|pull|bring|change|extend|shorten|rename)\s+/i, '');
@@ -326,8 +340,8 @@ function handleUpdateIntent(text, now, context) {
 
   const changes = {};
   if (shiftMatch) {
-    const rawAmt = Number(shiftMatch[2]) * (/hour|hr|^h$/i.test(shiftMatch[3]) ? 1 : 1 / 60);
-    const dir = /earlier/i.test(shiftMatch[4]) ? -1 : 1;
+    const rawAmt = Number(shiftAmountStr) * (/hour|hr|^h$/i.test(shiftUnitStr) ? 1 : 1 / 60);
+    const dir = /earlier|forward/i.test(shiftDirWord) ? -1 : 1;
     changes.start = Math.max(0, Math.min(23.5, snap15(target.start + dir * rawAmt)));
   }
 

@@ -2079,7 +2079,7 @@ body.dark .agenda-repeat-tag {
 }
 
 /* ==========================================================================
-   Live A / B / C / D Style Switcher Slider Bar
+   Live A – L Style Switcher Slider Bar
    ========================================================================== */
 
 .style-switcher-bar {
@@ -2126,9 +2126,9 @@ body.dark .agenda-repeat-tag {
 }
 
 .style-slider-wrap {
-  flex: 1 1 360px;
+  flex: 1 1 460px;
   min-width: 240px;
-  max-width: 640px;
+  max-width: 720px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2186,7 +2186,7 @@ body.dark .agenda-repeat-tag {
 
 .style-stops {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
 }
 

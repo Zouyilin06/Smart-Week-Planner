@@ -50,7 +50,43 @@ const BASE_WORLD_META = {
   e: { key: 'e', label: 'E · Solari Terminal', dna: 'Split-Flap Departure Board · Swiss Clockwork · Bricolage · Mechanical Detent', lightBg: '#efeae0', darkBg: '#111214' },
   f: { key: 'f', label: 'F · Liquid Chrome', dna: 'Iridescent Mercury Shader · Titanium Capsule · Bungee Shade · Surface Tension', lightBg: '#e8ecf2', darkBg: '#090a0f' },
   g: { key: 'g', label: 'G · Kintsugi Ink', dna: 'Sumi-e Wash & Gold Veins · Asymmetric Folio · Shippori Mincho · Calligraphy Silk', lightBg: '#f7f3eb', darkBg: '#121110' },
-  h: { key: 'h', label: 'H · Vector CRT', dna: 'Zdog Gyroscope & Oscilloscope · Tektronix Bezel · Silkscreen · Beam Lock', lightBg: '#f5f0dc', darkBg: '#040b06' }
+  h: { key: 'h', label: 'H · Vector CRT', dna: 'Zdog Gyroscope & Oscilloscope · Tektronix Bezel · Silkscreen · Beam Lock', lightBg: '#f5f0dc', darkBg: '#040b06' },
+  i: {
+    key: 'i',
+    label: 'I · Claude Editorial',
+    shortLabel: 'I · Claude',
+    dna: 'Warm Parchment & Terracotta · Newsreader Serif · Starburst Ink-Wash · Literary Poise',
+    lightBg: '#faf9f5',
+    darkBg: '#141413',
+    dragSpring: { stiffness: 420, damping: 30, liftScale: 1.03, maxTilt: 1.2, tiltFactor: 0.002, settleMs: 280 }
+  },
+  j: {
+    key: 'j',
+    label: 'J · Vercel Geist',
+    shortLabel: 'J · Vercel',
+    dna: 'Monochrome Blueprint Grid · Geist + Mono · Crosshair Packet Beams · Surgical Snap',
+    lightBg: '#ffffff',
+    darkBg: '#000000',
+    dragSpring: { stiffness: 980, damping: 58, liftScale: 1.02, maxTilt: 0, tiltFactor: 0, settleMs: 150 }
+  },
+  k: {
+    key: 'k',
+    label: 'K · Figma Canvas',
+    shortLabel: 'K · Figma',
+    dna: 'Pastel Story Blocks · Multiplayer Bezier Cursors · Magenta Smart Guides · Elastic Vector',
+    lightBg: '#ffffff',
+    darkBg: '#1e1e1e',
+    dragSpring: { stiffness: 480, damping: 24, liftScale: 1.05, maxTilt: 2.2, tiltFactor: 0.0024, settleMs: 310 }
+  },
+  l: {
+    key: 'l',
+    label: 'L · Stripe Mesh',
+    shortLabel: 'L · Stripe',
+    dna: 'Diagonal Blurple Mesh Shader · Financial Telemetry · Plus Jakarta Light · Fluid Lift',
+    lightBg: '#f6f9fc',
+    darkBg: '#071426',
+    dragSpring: { stiffness: 540, damping: 34, liftScale: 1.035, maxTilt: 1.5, tiltFactor: 0.0022, settleMs: 260 }
+  }
 };
 
 function resolveWorldStyleMeta(key) {
@@ -59,6 +95,7 @@ function resolveWorldStyleMeta(key) {
   return {
     key,
     label: plugin?.label || base.label,
+    ...(plugin?.shortLabel || base.shortLabel ? { shortLabel: plugin?.shortLabel || base.shortLabel } : {}),
     dna: plugin?.dna || base.dna,
     lightBg: plugin?.lightBg || base.lightBg,
     darkBg: plugin?.darkBg || base.darkBg
@@ -73,16 +110,24 @@ const UI_STYLES = [
   resolveWorldStyleMeta('e'),
   resolveWorldStyleMeta('f'),
   resolveWorldStyleMeta('g'),
-  resolveWorldStyleMeta('h')
+  resolveWorldStyleMeta('h'),
+  resolveWorldStyleMeta('i'),
+  resolveWorldStyleMeta('j'),
+  resolveWorldStyleMeta('k'),
+  resolveWorldStyleMeta('l')
 ];
 
-const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']);
 
 function getDragSpringProfile() {
   const styleKey = state.settings.uiStyle;
   const pluginSpring = typeof window !== 'undefined' ? window.WORLD_PLUGINS?.[styleKey]?.dragSpring : null;
   if (pluginSpring && typeof pluginSpring === 'object') {
     return pluginSpring;
+  }
+  const baseSpring = BASE_WORLD_META[styleKey]?.dragSpring;
+  if (baseSpring && typeof baseSpring === 'object') {
+    return baseSpring;
   }
   switch (styleKey) {
     case 'a':
@@ -102,7 +147,7 @@ const DEFAULT_SETTINGS = {
   name: 'Alex',
   initials: 'AM',
   theme: 'system', // 'system' | 'light' | 'dark'
-  uiStyle: 'a', // 'a'..'h' | 'organic'
+  uiStyle: 'a', // 'a'..'l' | 'organic'
   styleBarCollapsed: false,
   timeFormat: '12h', // '12h' | '24h'
   weekStart: 'mon', // 'mon' | 'sun'
@@ -1412,6 +1457,14 @@ function renderAll() {
   syncViewVisibility();
   renderCalendar();
   renderAgenda();
+  const activePlugin = activePluginKey ? window.WORLD_PLUGINS?.[activePluginKey] : null;
+  if (activePlugin && typeof activePlugin.onRender === 'function') {
+    try {
+      activePlugin.onRender(getWorldContext());
+    } catch (err) {
+      console.error('[world-plugin] onRender failed:', err);
+    }
+  }
 }
 
 /* ==========================================================================
@@ -2332,7 +2385,7 @@ function bindEvents() {
     applyTheme();
   };
 
-  // Live A – H Style Switcher Slider
+  // Live A – L Style Switcher Slider
   const setStyle = (styleKey) => {
     state.settings.uiStyle = styleKey;
     saveSettings();

@@ -3361,3 +3361,59 @@ body[data-style="d"] .chat-user-bubble {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Core Functionality Controls (Quick Actions, Grid Create, Mini Dots, Search)
+   ========================================================================== */
+
+.quick-actions-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-actions-group .btn-pill {
+  padding: 6px 11px;
+  font-size: 11.5px;
+}
+
+.quick-actions-group .btn-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.mini-day-btn {
+  position: relative;
+}
+
+.mini-day-btn.has-dot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.72;
+}
+
+.create-slot-ghost {
+  pointer-events: none;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
+.ev-alert-icon {
+  font-size: 9.5px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}

@@ -1,3 +1,20 @@
+import {
+  CATEGORY_TO_COLOR,
+  COLOR_TO_CATEGORY,
+  VALID_COLORS as SWATCH_COLORS,
+  detectConflicts,
+  doesEventOccurOnDate,
+  expandEventsForWeek,
+  findOpenSlots,
+  getDateForDayInWeek,
+  getDisplayDayOrder as engineDisplayDayOrder,
+  getMondayIndex,
+  getStartOfWeek,
+  normalizeEventRecord,
+  snap15,
+  toIsoDate
+} from './calendar-engine.mjs';
+
 /* ==========================================================================
    Smart Week Planner — 15-Min Drag/Resize & AI Chat Terminal
    ========================================================================== */
@@ -25,26 +42,6 @@ const CATEGORIES = [
   { id: 'appointments', label: 'Appointments', color: 'rose', dot: '#c9627e' },
   { id: 'personal', label: 'Personal', color: 'slate', dot: '#6c837c' }
 ];
-
-const SWATCH_COLORS = ['mint', 'peach', 'lilac', 'blue', 'rose', 'slate'];
-
-const COLOR_TO_CATEGORY = {
-  mint: 'study',
-  peach: 'work',
-  lilac: 'classes',
-  blue: 'exercise',
-  rose: 'appointments',
-  slate: 'personal'
-};
-
-const CATEGORY_TO_COLOR = {
-  classes: 'lilac',
-  study: 'mint',
-  work: 'peach',
-  exercise: 'blue',
-  appointments: 'rose',
-  personal: 'slate'
-};
 
 const BASE_WORLD_META = {
   e: { key: 'e', label: 'E · Solari Terminal', dna: 'Split-Flap Departure Board · Swiss Clockwork · Bricolage · Mechanical Detent', lightBg: '#efeae0', darkBg: '#111214' },
@@ -155,14 +152,15 @@ const DEFAULT_SETTINGS = {
   endHour: 20
 };
 
-function createSampleEvents() {
-  return [
+function createSampleEvents(refDate = new Date(), weekStartPref = DEFAULT_SETTINGS.weekStart) {
+  const baseSamples = [
     { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, color: 'lilac', category: 'classes', repeat: 'Weekly', location: 'Hall B · Room 204', notes: '' },
     { id: 'ev-2', title: 'Team project', day: 1, start: 13.5, duration: 1.5, color: 'peach', category: 'work', repeat: 'Weekly', location: 'Library Pod 3', notes: '' },
     { id: 'ev-3', title: 'Chemistry lab', day: 2, start: 14, duration: 2, color: 'lilac', category: 'classes', repeat: 'Weekly', location: 'Science Wing 110', notes: '' },
     { id: 'ev-4', title: 'Gym', day: 3, start: 17.5, duration: 1, color: 'blue', category: 'exercise', repeat: 'Weekly', location: 'Campus Rec', notes: '' },
     { id: 'ev-5', title: 'Study session', day: 4, start: 16, duration: 1.5, color: 'mint', category: 'study', repeat: 'Once', location: 'Quiet Desk', notes: '' }
   ];
+  return baseSamples.map((ev, i) => normalizeEventRecord(ev, i, refDate, weekStartPref));
 }
 
 /* ==========================================================================
@@ -193,24 +191,14 @@ function makeId() {
   return `ev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function loadEvents() {
+function loadEvents(settingsObj = DEFAULT_SETTINGS) {
+  const refWeek = getStartOfWeek(new Date(), settingsObj.weekStart);
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_EVENTS) || 'null');
-    if (!Array.isArray(raw)) return createSampleEvents();
-    return raw.map((ev, i) => ({
-      id: ev.id || `ev-migrated-${i}-${Date.now()}`,
-      title: String(ev.title || 'Untitled event'),
-      day: Number.isInteger(ev.day) ? Math.max(0, Math.min(6, ev.day)) : 0,
-      start: Number.isFinite(Number(ev.start)) ? Number(ev.start) : 9,
-      duration: Number.isFinite(Number(ev.duration)) && Number(ev.duration) > 0 ? Number(ev.duration) : 1,
-      color: SWATCH_COLORS.includes(ev.color) ? ev.color : 'mint',
-      category: ev.category || COLOR_TO_CATEGORY[ev.color] || 'personal',
-      repeat: ev.repeat || 'Once',
-      location: ev.location || '',
-      notes: ev.notes || ''
-    }));
+    if (!Array.isArray(raw)) return createSampleEvents(refWeek, settingsObj.weekStart);
+    return raw.map((ev, i) => normalizeEventRecord(ev, i, refWeek, settingsObj.weekStart));
   } catch {
-    return createSampleEvents();
+    return createSampleEvents(refWeek, settingsObj.weekStart);
   }
 }
 
@@ -218,13 +206,75 @@ function saveEvents(events = state.events) {
   localStorage.setItem(STORAGE_EVENTS, JSON.stringify(events));
 }
 
+function cloneEventsList(list = state.events) {
+  return list.map((ev) => ({
+    ...ev,
+    exdates: Array.isArray(ev.exdates) ? [...ev.exdates] : []
+  }));
+}
+
+function syncUndoButtons() {
+  const undoBtn = document.getElementById('undoBtn');
+  const redoBtn = document.getElementById('redoBtn');
+  if (undoBtn) {
+    undoBtn.disabled = state.undoStack.length === 0;
+    undoBtn.title = state.undoStack.length
+      ? `Undo: ${state.undoStack[state.undoStack.length - 1].label} (Ctrl+Z)`
+      : 'Nothing to undo (Ctrl+Z)';
+  }
+  if (redoBtn) {
+    redoBtn.disabled = state.redoStack.length === 0;
+    redoBtn.title = state.redoStack.length
+      ? `Redo: ${state.redoStack[state.redoStack.length - 1].label} (Ctrl+Shift+Z)`
+      : 'Nothing to redo (Ctrl+Shift+Z)';
+  }
+}
+
+function pushUndoState(label = 'change') {
+  state.undoStack.push({
+    label,
+    events: cloneEventsList(state.events)
+  });
+  if (state.undoStack.length > 30) {
+    state.undoStack.shift();
+  }
+  state.redoStack.length = 0;
+  syncUndoButtons();
+}
+
+function performUndo() {
+  if (!state.undoStack.length) return false;
+  const entry = state.undoStack.pop();
+  state.redoStack.push({
+    label: entry.label,
+    events: cloneEventsList(state.events)
+  });
+  state.events = cloneEventsList(entry.events);
+  saveEvents();
+  syncUndoButtons();
+  renderAll();
+  showToast(`Undid ${entry.label}`);
+  return true;
+}
+
+function performRedo() {
+  if (!state.redoStack.length) return false;
+  const entry = state.redoStack.pop();
+  state.undoStack.push({
+    label: entry.label,
+    events: cloneEventsList(state.events)
+  });
+  state.events = cloneEventsList(entry.events);
+  saveEvents();
+  syncUndoButtons();
+  renderAll();
+  showToast(`Redid ${entry.label}`);
+  return true;
+}
+
 /* ==========================================================================
    Date, Time & 15-Minute Snap Utilities
    ========================================================================== */
-
-function snap15(hoursFloat) {
-  return Math.round(hoursFloat * 4) / 4;
-}
 
 function stepSpring(cur, target, vel, stiffness, damping, dt) {
   const clamped = Math.min(0.032, Math.max(0.001, dt));
@@ -240,37 +290,12 @@ function stepSpring(cur, target, vel, stiffness, damping, dt) {
   return [x, v];
 }
 
-function toIsoDate(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getMondayIndex(date) {
-  return (date.getDay() + 6) % 7; // Mon=0 .. Sun=6
-}
-
-function getStartOfWeek(date, weekStartPref) {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  if (weekStartPref === 'sun') {
-    d.setDate(d.getDate() - d.getDay());
-  } else {
-    d.setDate(d.getDate() - getMondayIndex(d));
-  }
-  return d;
-}
-
 function getDisplayDayOrder() {
-  return state.settings.weekStart === 'sun' ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
+  return engineDisplayDayOrder(state.settings.weekStart);
 }
 
 function getDateForDayIndex(dayIndex) {
-  const order = getDisplayDayOrder();
-  const offset = order.indexOf(dayIndex);
-  const d = new Date(state.weekStart.getFullYear(), state.weekStart.getMonth(), state.weekStart.getDate());
-  d.setDate(d.getDate() + (offset >= 0 ? offset : dayIndex));
-  return d;
+  return getDateForDayInWeek(state.weekStart, dayIndex, state.settings.weekStart);
 }
 
 function getIsoWeekNumber(date) {
@@ -346,7 +371,7 @@ function createWelcomeMessage() {
 
 const state = {
   settings: initialSettings,
-  events: loadEvents(),
+  events: loadEvents(initialSettings),
   weekStart: getStartOfWeek(nowInit, initialSettings.weekStart),
   miniMonthDate: new Date(nowInit.getFullYear(), nowInit.getMonth(), 1),
   view: isMobileInit ? 'day' : 'week',
@@ -356,8 +381,13 @@ const state = {
   pendingClarification: null, // Incomplete draft waiting on user follow-up
   chatMessages: [createWelcomeMessage()],
   isSendingChat: false,
+  inspectorMode: 'edit', // 'edit' | 'create'
   inspectorEventId: null,
+  inspectorOccurrenceDate: null,
+  inspectorScope: 'series', // 'series' | 'single'
   inspectorColor: 'mint',
+  undoStack: [],
+  redoStack: [],
   toastTimer: null
 };
 
@@ -629,13 +659,14 @@ function renderCategoryFilters() {
   });
 }
 
-function getFilteredEvents() {
-  if (state.activeCategory === 'all') return state.events;
-  return state.events.filter((e) => e.category === state.activeCategory);
+function getWeekOccurrences(filterCategory = true) {
+  const expanded = expandEventsForWeek(state.events, state.weekStart, state.settings.weekStart);
+  if (!filterCategory || state.activeCategory === 'all') return expanded;
+  return expanded.filter((occ) => occ.category === state.activeCategory);
 }
 
 function renderInsights() {
-  const visible = getFilteredEvents();
+  const visible = getWeekOccurrences(true);
   const totalHours = visible.reduce((sum, ev) => sum + ev.duration, 0);
   const roundedHours = Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
   const summaryEl = document.getElementById('kpiSummary');
@@ -651,8 +682,9 @@ function renderInsights() {
   const nowHour = now.getHours() + now.getMinutes() / 60;
   const order = getDisplayDayOrder();
   const todayPos = order.indexOf(todayIdx);
+  const allWeekOccs = getWeekOccurrences(false);
 
-  const upcoming = [...state.events]
+  const upcoming = [...allWeekOccs]
     .map((ev) => {
       const evPos = order.indexOf(ev.day);
       let deltaDays = evPos - todayPos;
@@ -686,7 +718,7 @@ function renderDayStrip() {
 
   const todayIso = toIsoDate(new Date());
   const order = getDisplayDayOrder();
-  const filtered = getFilteredEvents();
+  const filtered = getWeekOccurrences(true);
 
   strip.innerHTML = order.map((dayIndex) => {
     const meta = DAYS[dayIndex];
@@ -740,7 +772,7 @@ function renderCalendar() {
   const container = document.getElementById('scheduleView');
   if (!container) return;
 
-  const filtered = getFilteredEvents();
+  const filtered = getWeekOccurrences(true);
   const { gridStart, gridEnd } = getGridBounds(filtered);
   const totalHours = gridEnd - gridStart;
   const totalHeight = totalHours * HOUR_HEIGHT;
@@ -794,6 +826,7 @@ function renderCalendar() {
       const widthPct = 100 / ev.totalCols;
       const leftPct = ev.col * widthPct;
       const repeatMark = ev.repeat && ev.repeat !== 'Once' ? `<span class="ev-repeat-icon" title="${escapeHtml(ev.repeat)}">↻</span>` : '';
+      const alertMark = ev.reminderMinutes !== null && ev.reminderMinutes !== undefined ? `<span class="ev-alert-icon" title="Reminder: ${ev.reminderMinutes}m before">🔔</span>` : '';
       const locHtml = ev.location && height >= 64 ? `<span class="ev-loc">${escapeHtml(ev.location)}</span>` : '';
 
       return `
@@ -801,17 +834,18 @@ function renderCalendar() {
           role="button"
           tabindex="0"
           class="event ${escapeHtml(ev.color)}"
-          data-event-id="${escapeHtml(ev.id)}"
+          data-event-id="${escapeHtml(ev.eventId || ev.id)}"
+          data-occurrence-date="${escapeHtml(ev.dateIso)}"
           style="top:${top}px;height:${height}px;left:calc(${leftPct}% + 3px);width:calc(${widthPct}% - 6px);"
           title="${escapeHtml(ev.title)} (${fmtRange(ev.start, ev.duration)}) — Drag to move in 15m steps, click to edit"
         >
           <div class="event-top">
             <strong>${escapeHtml(ev.title)}</strong>
-            ${repeatMark}
+            <span style="display:inline-flex;align-items:center;gap:3px">${alertMark}${repeatMark}</span>
           </div>
           <span class="ev-time">${fmtRange(ev.start, ev.duration)}</span>
           ${locHtml}
-          <div class="event-resize-handle" data-resize-id="${escapeHtml(ev.id)}" title="Drag bottom edge to resize in 15m steps"></div>
+          <div class="event-resize-handle" data-resize-id="${escapeHtml(ev.eventId || ev.id)}" title="Drag bottom edge to resize in 15m steps"></div>
         </div>
       `;
     }).join('');
@@ -953,6 +987,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
         card.classList.add('is-resizing-settling');
         card.style.height = `${Math.max(26, snappedDuration * HOUR_HEIGHT - 4)}px`;
         setTimeout(() => {
+          pushUndoState(`resize "${ev.title}"`);
           ev.duration = snappedDuration;
           saveEvents();
           renderAll();
@@ -982,7 +1017,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        openInspectorEdit(card.dataset.eventId);
+        openInspectorEdit(card.dataset.eventId, card.dataset.occurrenceDate);
       }
     });
 
@@ -991,6 +1026,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
 
       const eventId = card.dataset.eventId;
+      const occurrenceDate = card.dataset.occurrenceDate || null;
       const ev = state.events.find((x) => x.id === eventId);
       if (!ev) return;
 
@@ -1163,7 +1199,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
         stopTracking();
 
         if (!wasDragging) {
-          openInspectorEdit(eventId);
+          openInspectorEdit(eventId, occurrenceDate);
           return;
         }
 
@@ -1189,8 +1225,14 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
             card.classList.remove('drag-origin');
 
             if (finalDay !== origDay || Math.abs(finalStart - origStart) > 0.001) {
+              const origStartDate = ev.startDate;
+              const nextDateIso = toIsoDate(getDateForDayIndex(finalDay));
+              pushUndoState(`move "${ev.title}"`);
               ev.day = finalDay;
               ev.start = finalStart;
+              if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
+                ev.startDate = nextDateIso;
+              }
               saveEvents();
               renderAll();
 
@@ -1205,6 +1247,7 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
                 () => {
                   ev.day = origDay;
                   ev.start = origStart;
+                  ev.startDate = origStartDate;
                   saveEvents();
                   renderAll();
                 }
@@ -1228,6 +1271,69 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
       window.addEventListener('pointercancel', onCancel);
     });
   });
+
+  // 3. Direct Click & Drag-to-Create on Empty 15-Minute Grid Slots
+  container.querySelectorAll('.day-column[data-day]').forEach((colEl) => {
+    colEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.event, .event-resize-handle')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      const dayIndex = Number(colEl.dataset.day);
+      const colRect = colEl.getBoundingClientRect();
+      const maxEnd = Math.min(24, gridEnd);
+      const rawAnchor = gridStart + (e.clientY - colRect.top) / HOUR_HEIGHT;
+      const anchorHour = Math.max(gridStart, Math.min(maxEnd - 0.25, snap15(rawAnchor)));
+      const startY = e.clientY;
+      let didDrag = false;
+      let createStart = anchorHour;
+      let createDuration = Math.min(1, maxEnd - anchorHour);
+
+      const previewEl = document.createElement('div');
+      previewEl.className = 'ios-snap-target create-slot-ghost';
+      const syncPreview = () => {
+        previewEl.style.top = `${(createStart - gridStart) * HOUR_HEIGHT + 2}px`;
+        previewEl.style.height = `${Math.max(24, createDuration * HOUR_HEIGHT - 4)}px`;
+        previewEl.textContent = `+ ${fmtRange(createStart, createDuration)}`;
+      };
+      syncPreview();
+      colEl.appendChild(previewEl);
+
+      const onMove = (moveEvent) => {
+        if (Math.abs(moveEvent.clientY - startY) >= 8) didDrag = true;
+        if (!didDrag) return;
+        const curRaw = gridStart + (moveEvent.clientY - colRect.top) / HOUR_HEIGHT;
+        const curHour = Math.max(gridStart, Math.min(maxEnd, snap15(curRaw)));
+        const lo = Math.min(anchorHour, curHour);
+        const hi = Math.max(anchorHour, curHour);
+        createStart = Math.max(gridStart, Math.min(maxEnd - 0.25, lo));
+        createDuration = Math.max(0.25, snap15(hi - createStart));
+        syncPreview();
+      };
+
+      const cleanup = () => {
+        previewEl.remove();
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+      };
+
+      const onUp = () => {
+        cleanup();
+        openInspectorCreate({
+          day: dayIndex,
+          dateIso: toIsoDate(getDateForDayIndex(dayIndex)),
+          start: createStart,
+          duration: createDuration
+        });
+      };
+
+      const onCancel = () => cleanup();
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    });
+  });
 }
 
 function renderAgenda() {
@@ -1236,7 +1342,7 @@ function renderAgenda() {
 
   const todayIso = toIsoDate(new Date());
   const order = getDisplayDayOrder();
-  const filtered = getFilteredEvents();
+  const filtered = getWeekOccurrences(true);
 
   container.innerHTML = order.map((dayIndex) => {
     const dateObj = getDateForDayIndex(dayIndex);
@@ -1255,7 +1361,7 @@ function renderAgenda() {
         ${dayEvents.length ? `
           <div class="agenda-events">
             ${dayEvents.map((ev) => `
-              <button type="button" class="agenda-event event ${escapeHtml(ev.color)}" data-event-id="${escapeHtml(ev.id)}">
+              <button type="button" class="agenda-event event ${escapeHtml(ev.color)}" data-event-id="${escapeHtml(ev.eventId || ev.id)}" data-occurrence-date="${escapeHtml(ev.dateIso)}">
                 <div>
                   <strong>${escapeHtml(ev.title)}</strong>
                   <div class="ev-meta">${fmtRange(ev.start, ev.duration)}${ev.location ? ` · ${escapeHtml(ev.location)}` : ''}</div>
@@ -1264,13 +1370,13 @@ function renderAgenda() {
               </button>
             `).join('')}
           </div>
-        ` : `<p class="muted">Nothing scheduled — message Planner AI to add an event.</p>`}
+        ` : `<p class="muted">Nothing scheduled — drag on the grid or message Planner AI to add an event.</p>`}
       </div>
     `;
   }).join('');
 
   container.querySelectorAll('.agenda-event').forEach((btn) => {
-    btn.onclick = () => openInspectorEdit(btn.dataset.eventId);
+    btn.onclick = () => openInspectorEdit(btn.dataset.eventId, btn.dataset.occurrenceDate);
   });
 }
 
@@ -1304,13 +1410,14 @@ function renderBentoRow() {
   const row = document.getElementById('bentoRow');
   if (!row) return;
 
-  const totalHours = state.events.reduce((sum, ev) => sum + ev.duration, 0);
+  const weekOccs = getWeekOccurrences(false);
+  const totalHours = weekOccs.reduce((sum, ev) => sum + ev.duration, 0);
   const roundedHours = Number.isInteger(totalHours) ? String(totalHours) : totalHours.toFixed(1);
 
   // Category share segments
   const catOrder = ['classes', 'study', 'work', 'exercise', 'appointments', 'personal'];
   const segmentsHtml = catOrder.map((catId) => {
-    const hrs = state.events.filter((e) => e.category === catId).reduce((s, e) => s + e.duration, 0);
+    const hrs = weekOccs.filter((e) => e.category === catId).reduce((s, e) => s + e.duration, 0);
     if (!hrs || !totalHours) return '';
     const pct = Math.max(6, (hrs / totalHours) * 100);
     const meta = CATEGORIES.find((c) => c.id === catId);
@@ -1325,7 +1432,7 @@ function renderBentoRow() {
   const endB = state.settings.endHour;
 
   for (let d = 0; d < 5; d++) {
-    const busy = state.events
+    const busy = weekOccs
       .filter((e) => e.day === d)
       .map((e) => [Math.max(startB, e.start), Math.min(endB, e.start + e.duration)])
       .filter(([s, e]) => e > s)
@@ -1354,7 +1461,7 @@ function renderBentoRow() {
   const nowHour = now.getHours() + now.getMinutes() / 60;
   const order = getDisplayDayOrder();
   const todayPos = order.indexOf(todayIdx);
-  const upcoming = [...state.events]
+  const upcoming = [...weekOccs]
     .map((ev) => {
       let deltaDays = order.indexOf(ev.day) - todayPos;
       if (deltaDays < 0 || (deltaDays === 0 && ev.start + ev.duration <= nowHour)) deltaDays += 7;
@@ -1367,7 +1474,7 @@ function renderBentoRow() {
     <article class="bento-card">
       <div class="bento-top">
         <span class="eyebrow">WEEKLY LOAD</span>
-        <span class="status-pill tabular">${state.events.length} events</span>
+        <span class="status-pill tabular">${weekOccs.length} events</span>
       </div>
       <div class="bento-value tabular">${roundedHours} hrs</div>
       <div class="bento-bar-track">${segmentsHtml || '<span class="bento-bar-seg" style="width:100%;background:var(--line)"></span>'}</div>
@@ -1388,7 +1495,7 @@ function renderBentoRow() {
         <span class="pulse-dot" aria-hidden="true"></span>
       </div>
       ${nextEv ? `
-        <button type="button" class="bento-next-btn" data-bento-ev="${escapeHtml(nextEv.id)}">
+        <button type="button" class="bento-next-btn" data-bento-ev="${escapeHtml(nextEv.eventId || nextEv.id)}" data-bento-date="${escapeHtml(nextEv.dateIso)}">
           <div style="font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(nextEv.title)}</div>
           <div class="bento-sub">${DAYS[nextEv.day].short} · ${fmtRange(nextEv.start, nextEv.duration)}</div>
         </button>
@@ -1397,7 +1504,7 @@ function renderBentoRow() {
   `;
 
   row.querySelector('.bento-next-btn')?.addEventListener('click', (e) => {
-    openInspectorEdit(e.currentTarget.dataset.bentoEv);
+    openInspectorEdit(e.currentTarget.dataset.bentoEv, e.currentTarget.dataset.bentoDate);
   });
 }
 
@@ -1428,17 +1535,19 @@ function renderEditorialRail() {
     const outside = cellDate.getMonth() !== month;
     const isToday = iso === todayIso;
     const inWeek = iso >= weekStartIso && iso <= weekEndIso;
+    const hasDot = state.events.some((ev) => doesEventOccurOnDate(ev, cellDate));
     return `
-      <button type="button" class="mini-day-btn ${outside ? 'outside' : ''} ${inWeek ? 'in-week' : ''} ${isToday ? 'is-today' : ''}" data-jump-iso="${iso}">
+      <button type="button" class="mini-day-btn ${outside ? 'outside' : ''} ${inWeek ? 'in-week' : ''} ${isToday ? 'is-today' : ''} ${hasDot ? 'has-dot' : ''}" data-jump-iso="${iso}">
         ${cellDate.getDate()}
       </button>
     `;
   }).join('');
 
+  const weekOccs = getWeekOccurrences(false);
   const catListHtml = CATEGORIES.map((cat) => {
     const hrs = cat.id === 'all'
-      ? state.events.reduce((s, e) => s + e.duration, 0)
-      : state.events.filter((e) => e.category === cat.id).reduce((s, e) => s + e.duration, 0);
+      ? weekOccs.reduce((s, e) => s + e.duration, 0)
+      : weekOccs.filter((e) => e.category === cat.id).reduce((s, e) => s + e.duration, 0);
     const active = state.activeCategory === cat.id ? 'active' : '';
     return `
       <button type="button" class="rail-cat-btn ${active}" data-rail-cat="${cat.id}">
@@ -1833,24 +1942,22 @@ function commitChatDeletion(deletion) {
   }
 
   const remaining = state.events.filter((event) => !targets.has(event.id));
+  const previousSnapshot = cloneEventsList(state.events);
   try {
     saveEvents(remaining);
   } catch {
     showToast('Could not save the deletion. Try again.');
     return;
   }
+  pushUndoState(`delete ${eventCountLabel(removed.length)}`);
   state.events = remaining;
   deletion.count = removed.length;
   deletion.status = 'deleted';
   renderChatMessages();
   renderAll();
   showToast(`Deleted ${eventCountLabel(removed.length)}`, () => {
-    const restored = [...state.events];
-    for (const { event, index } of removed) {
-      if (!restored.some((current) => current.id === event.id)) restored.splice(index, 0, event);
-    }
-    saveEvents(restored);
-    state.events = restored;
+    saveEvents(previousSnapshot);
+    state.events = cloneEventsList(previousSnapshot);
     deletion.status = 'undone';
     renderChatMessages();
     renderAll();
@@ -2188,8 +2295,11 @@ function commitChatDraft(msg) {
   const duration = Math.max(0.25, d.durationMinutes / 60);
   const addedIds = [];
 
+  pushUndoState(`add "${d.title.trim()}"`);
+
   for (const dayIdx of d.days) {
-    const newEv = {
+    const dateIso = d.startDate || toIsoDate(getDateForDayIndex(dayIdx));
+    const newEv = normalizeEventRecord({
       id: makeId(),
       title: d.title.trim(),
       day: dayIdx,
@@ -2198,9 +2308,12 @@ function commitChatDraft(msg) {
       color,
       category: d.category,
       repeat: d.repeat,
-      location: d.location.trim(),
-      notes: ''
-    };
+      startDate: dateIso,
+      boundedStart: d.repeat === 'Once' || d.repeat === 'Biweekly',
+      location: (d.location || '').trim(),
+      notes: '',
+      reminderMinutes: d.reminderMinutes ?? null
+    }, state.events.length, state.weekStart, state.settings.weekStart);
     state.events.push(newEv);
     addedIds.push(newEv.id);
   }
@@ -2253,31 +2366,85 @@ function renderInspectorSwatches() {
   });
 }
 
-function openInspectorEdit(eventId) {
+function ensureInspectorDurationOption(durMins) {
+  const str = String(durMins);
+  const durSelect = document.getElementById('insDuration');
+  if (![...durSelect.options].some((o) => o.value === str)) {
+    const opt = document.createElement('option');
+    opt.value = str;
+    opt.textContent = `${str} minutes`;
+    durSelect.appendChild(opt);
+  }
+  durSelect.value = str;
+}
+
+function setInspectorScopeUi(scope = 'series') {
+  state.inspectorScope = scope;
+  document.querySelectorAll('#insScopeSeg .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.scope === scope);
+  });
+}
+
+function openInspectorCreate({ day = state.selectedDay, dateIso = null, start = 9, duration = 1, title = '', category = 'study' } = {}) {
+  state.inspectorMode = 'create';
+  state.inspectorEventId = null;
+  state.inspectorOccurrenceDate = dateIso || toIsoDate(getDateForDayIndex(day));
+  state.inspectorColor = CATEGORY_TO_COLOR[category] || 'mint';
+
+  populateInspectorDayOptions();
+  document.getElementById('inspectorEyebrow').textContent = 'NEW EVENT';
+  document.getElementById('inspectorHeading').textContent = 'Create Event';
+  document.getElementById('insSave').textContent = 'Create';
+  document.getElementById('insDelete').classList.add('hidden');
+  document.getElementById('insDuplicate').classList.add('hidden');
+  document.getElementById('insScopeGroup').classList.add('hidden');
+
+  document.getElementById('insTitle').value = title;
+  document.getElementById('insDay').value = String(day);
+  document.getElementById('insDate').value = state.inspectorOccurrenceDate;
+  document.getElementById('insCategory').value = category;
+  document.getElementById('insReminder').value = '15';
+  document.getElementById('insStart').value = floatToTimeInput(snap15(start));
+  document.getElementById('insRepeat').value = 'Once';
+  document.getElementById('insLocation').value = '';
+  document.getElementById('insNotes').value = '';
+  ensureInspectorDurationOption(Math.max(15, Math.round(snap15(duration) * 60)));
+
+  renderInspectorSwatches();
+  document.getElementById('inspectorBackdrop').classList.remove('hidden');
+  document.getElementById('insTitle').focus();
+}
+
+function openInspectorEdit(eventId, occurrenceDateIso = null) {
   const ev = state.events.find((e) => e.id === eventId);
   if (!ev) return;
 
+  state.inspectorMode = 'edit';
   state.inspectorEventId = ev.id;
+  state.inspectorOccurrenceDate = occurrenceDateIso || ev.startDate || toIsoDate(getDateForDayIndex(ev.day));
   state.inspectorColor = ev.color;
 
   populateInspectorDayOptions();
+  document.getElementById('inspectorEyebrow').textContent = 'EVENT DETAILS';
+  document.getElementById('inspectorHeading').textContent = 'Edit Event';
+  document.getElementById('insSave').textContent = 'Save';
+  document.getElementById('insDelete').classList.remove('hidden');
+  document.getElementById('insDuplicate').classList.remove('hidden');
+
+  const isRecurring = ev.repeat && ev.repeat !== 'Once';
+  document.getElementById('insScopeGroup').classList.toggle('hidden', !isRecurring);
+  setInspectorScopeUi('series');
+
   document.getElementById('insTitle').value = ev.title;
   document.getElementById('insDay').value = String(ev.day);
+  document.getElementById('insDate').value = state.inspectorOccurrenceDate;
   document.getElementById('insCategory').value = ev.category || 'personal';
+  document.getElementById('insReminder').value = ev.reminderMinutes !== null && ev.reminderMinutes !== undefined ? String(ev.reminderMinutes) : '';
   document.getElementById('insStart').value = floatToTimeInput(ev.start);
   document.getElementById('insRepeat').value = ev.repeat || 'Once';
   document.getElementById('insLocation').value = ev.location || '';
   document.getElementById('insNotes').value = ev.notes || '';
-
-  const durMins = String(Math.round(ev.duration * 60));
-  const durSelect = document.getElementById('insDuration');
-  if (![...durSelect.options].some((o) => o.value === durMins)) {
-    const opt = document.createElement('option');
-    opt.value = durMins;
-    opt.textContent = `${durMins} minutes`;
-    durSelect.appendChild(opt);
-  }
-  durSelect.value = durMins;
+  ensureInspectorDurationOption(Math.round(ev.duration * 60));
 
   renderInspectorSwatches();
   document.getElementById('inspectorBackdrop').classList.remove('hidden');
@@ -2286,6 +2453,8 @@ function openInspectorEdit(eventId) {
 
 function closeInspector() {
   state.inspectorEventId = null;
+  state.inspectorMode = 'edit';
+  state.inspectorOccurrenceDate = null;
   document.getElementById('inspectorBackdrop').classList.add('hidden');
 }
 
@@ -2525,11 +2694,33 @@ function bindEvents() {
       renderInspectorSwatches();
     }
   };
+  document.querySelectorAll('#insScopeSeg .seg-btn').forEach((btn) => {
+    btn.onclick = () => setInspectorScopeUi(btn.dataset.scope);
+  });
+  document.getElementById('insDate').onchange = (e) => {
+    const val = e.target.value;
+    if (!val) return;
+    const [y, m, d] = val.split('-').map(Number);
+    if (y && m && d) {
+      document.getElementById('insDay').value = String(getMondayIndex(new Date(y, m - 1, d)));
+    }
+  };
+  document.getElementById('insDay').onchange = (e) => {
+    const dIdx = Number(e.target.value);
+    document.getElementById('insDate').value = toIsoDate(getDateForDayIndex(dIdx));
+  };
   document.getElementById('insDuplicate').onclick = () => {
     if (!state.inspectorEventId) return;
     const orig = state.events.find((e) => e.id === state.inspectorEventId);
     if (!orig) return;
-    state.events.push({ ...orig, id: makeId(), title: `${orig.title} (copy)` });
+    pushUndoState(`duplicate "${orig.title}"`);
+    state.events.push({
+      ...orig,
+      id: makeId(),
+      uid: `${makeId()}@smartweekplanner`,
+      exdates: [...(orig.exdates || [])],
+      title: `${orig.title} (copy)`
+    });
     saveEvents();
     closeInspector();
     renderAll();
@@ -2539,6 +2730,25 @@ function bindEvents() {
     if (!state.inspectorEventId) return;
     const idx = state.events.findIndex((e) => e.id === state.inspectorEventId);
     if (idx < 0) return;
+    const target = state.events[idx];
+    const occDate = state.inspectorOccurrenceDate;
+
+    if (target.repeat !== 'Once' && state.inspectorScope === 'single' && occDate) {
+      pushUndoState(`skip occurrence of "${target.title}"`);
+      const prevEx = [...(target.exdates || [])];
+      target.exdates = [...new Set([...prevEx, occDate])];
+      saveEvents();
+      closeInspector();
+      renderAll();
+      showToast(`Removed "${target.title}" on ${occDate}`, () => {
+        target.exdates = prevEx;
+        saveEvents();
+        renderAll();
+      });
+      return;
+    }
+
+    pushUndoState(`delete "${target.title}"`);
     const removed = state.events[idx];
     state.events.splice(idx, 1);
     saveEvents();
@@ -2552,25 +2762,103 @@ function bindEvents() {
   };
   document.getElementById('inspectorForm').onsubmit = (e) => {
     e.preventDefault();
-    const ev = state.events.find((x) => x.id === state.inspectorEventId);
-    if (!ev) return;
-
     const title = document.getElementById('insTitle').value.trim() || 'Untitled event';
     const day = Number(document.getElementById('insDay').value);
     const category = document.getElementById('insCategory').value;
     const parsedStart = timeInputToFloat(document.getElementById('insStart').value);
-    const start = parsedStart !== null ? snap15(parsedStart) : ev.start;
+    const start = parsedStart !== null ? snap15(parsedStart) : 9;
     const duration = Math.max(0.25, Number(document.getElementById('insDuration').value) / 60);
     const repeat = document.getElementById('insRepeat').value;
     const location = document.getElementById('insLocation').value.trim();
     const notes = document.getElementById('insNotes').value.trim();
+    const dateVal = document.getElementById('insDate').value || toIsoDate(getDateForDayIndex(day));
+    const remRaw = document.getElementById('insReminder').value;
+    const reminderMinutes = remRaw === '' ? null : Number(remRaw);
 
-    Object.assign(ev, { title, day, category, start, duration, repeat, location, notes, color: state.inspectorColor });
+    if (state.inspectorMode === 'create' || !state.inspectorEventId) {
+      pushUndoState(`create "${title}"`);
+      const created = normalizeEventRecord({
+        id: makeId(),
+        title,
+        day,
+        start,
+        duration,
+        repeat,
+        category,
+        color: state.inspectorColor,
+        location,
+        notes,
+        startDate: dateVal,
+        boundedStart: repeat === 'Once' || repeat === 'Biweekly',
+        reminderMinutes
+      }, state.events.length, state.weekStart, state.settings.weekStart);
+      state.events.push(created);
+      saveEvents();
+      closeInspector();
+      renderAll();
+      showToast(`Created "${title}"`);
+      return;
+    }
+
+    const ev = state.events.find((x) => x.id === state.inspectorEventId);
+    if (!ev) return;
+
+    if (ev.repeat !== 'Once' && state.inspectorScope === 'single' && state.inspectorOccurrenceDate) {
+      pushUndoState(`edit single "${ev.title}"`);
+      ev.exdates = [...new Set([...(ev.exdates || []), state.inspectorOccurrenceDate])];
+      const detached = normalizeEventRecord({
+        id: makeId(),
+        title,
+        day,
+        start,
+        duration,
+        repeat: 'Once',
+        category,
+        color: state.inspectorColor,
+        location,
+        notes,
+        startDate: dateVal,
+        boundedStart: true,
+        reminderMinutes
+      }, state.events.length, state.weekStart, state.settings.weekStart);
+      state.events.push(detached);
+      saveEvents();
+      closeInspector();
+      renderAll();
+      showToast(`Updated single occurrence "${title}"`);
+      return;
+    }
+
+    pushUndoState(`edit "${title}"`);
+    Object.assign(ev, {
+      title,
+      day,
+      category,
+      start: parsedStart !== null ? snap15(parsedStart) : ev.start,
+      duration,
+      repeat,
+      location,
+      notes,
+      color: state.inspectorColor,
+      reminderMinutes,
+      ...(repeat === 'Once' || repeat === 'Biweekly' ? { startDate: dateVal, boundedStart: true } : {})
+    });
     saveEvents();
     closeInspector();
     renderAll();
     showToast(`Saved "${title}"`);
   };
+
+  document.getElementById('newEventBtn')?.addEventListener('click', () => {
+    openInspectorCreate({
+      day: state.selectedDay,
+      dateIso: toIsoDate(getDateForDayIndex(state.selectedDay)),
+      start: 10,
+      duration: 1
+    });
+  });
+  document.getElementById('undoBtn')?.addEventListener('click', () => performUndo());
+  document.getElementById('redoBtn')?.addEventListener('click', () => performRedo());
 
   // Settings Drawer
   document.getElementById('settingsClose').onclick = closeSettings;
@@ -2633,8 +2921,9 @@ function bindEvents() {
   };
   document.getElementById('exportIcsBtn').onclick = exportCalendarIcs;
   document.getElementById('resetSamplesBtn').onclick = () => {
-    const previous = [...state.events];
-    state.events = createSampleEvents();
+    const previous = cloneEventsList(state.events);
+    pushUndoState('reset sample week');
+    state.events = createSampleEvents(state.weekStart, state.settings.weekStart);
     saveEvents();
     closeSettings();
     renderAll();
@@ -2652,17 +2941,32 @@ function bindEvents() {
       openChatDrawer();
       return;
     }
+    const tag = document.activeElement?.tagName;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+      e.preventDefault();
+      if (e.shiftKey) performRedo();
+      else performUndo();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+      e.preventDefault();
+      performRedo();
+      return;
+    }
     if (e.key === 'Escape') {
       if (!document.getElementById('inspectorBackdrop').classList.contains('hidden')) closeInspector();
       else if (!document.getElementById('settingsBackdrop').classList.contains('hidden')) closeSettings();
       else if (document.getElementById('aiChatPanel').classList.contains('chat-open')) closeChatDrawer();
       return;
     }
-    const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
     if (e.key === 'ArrowLeft') document.getElementById('prevWeek').click();
     else if (e.key === 'ArrowRight') document.getElementById('nextWeek').click();
+    else if (e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      document.getElementById('newEventBtn')?.click();
+    }
     else if (e.key.toLowerCase() === 't') document.getElementById('todayBtn').click();
     else if (e.key === '1') { state.view = 'week'; renderAll(); }
     else if (e.key === '2') { state.view = 'day'; renderAll(); }
@@ -3013,6 +3317,10 @@ if (typeof window !== 'undefined') {
       getDragSpringProfile: () => getDragSpringProfile(),
       getUiStyles: () => UI_STYLES.map((s) => ({ ...s })),
       getEventCount: () => state.events.length,
+      getWeekOccurrenceCount: () => getWeekOccurrences(false).length,
+      getCalendarWeekStart: () => toIsoDate(state.weekStart),
+      undo: performUndo,
+      redo: performRedo,
       getView: () => state.view,
       getPointer: () => getWorldContext().getPointer()
     }),
@@ -3026,6 +3334,7 @@ if (typeof window !== 'undefined') {
    ========================================================================== */
 
 bindEvents();
+syncUndoButtons();
 initWorldCanvas();
 renderChatMessages();
 renderAll();

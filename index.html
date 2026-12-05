@@ -12,15 +12,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bricolage+Grotesque:wght@400;500;600;700&family=Bungee+Shade&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400..700&family=Geist+Mono:wght@400..700&family=Geist:wght@300..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Shippori+Mincho:wght@600;700;800&family=Silkscreen:wght@400;700&family=Sora:wght@400;500;600;700&family=Syne+Mono&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-e.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-f.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-g.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-h.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-i.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-j.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-k.css?v=10" />
-  <link rel="stylesheet" href="worlds/world-l.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-e.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-f.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-g.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-h.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-i.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-j.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-k.css?v=11" />
+  <link rel="stylesheet" href="worlds/world-l.css?v=11" />
   <title>Smart Week Planner</title>
 </head>
 <body>
@@ -138,6 +138,12 @@
             <button class="week-nav-btn" id="nextWeek" aria-label="Next week" title="Next week (→)">›</button>
           </div>
 
+          <div class="quick-actions-group" aria-label="Schedule quick actions">
+            <button type="button" class="btn-pill" id="newEventBtn" title="Create event (N)">+ New</button>
+            <button type="button" class="btn-pill" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+            <button type="button" class="btn-pill" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
+          </div>
+
           <div class="filter-pills" id="categoryFilters" role="group" aria-label="Filter by category"></div>
 
           <div class="insights-strip">
@@ -236,6 +242,13 @@
             <select id="insDay" class="field-control"></select>
           </div>
           <div class="field-group">
+            <label class="field-label" for="insDate">Start Date</label>
+            <input type="date" id="insDate" class="field-control tabular" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
             <label class="field-label" for="insCategory">Category</label>
             <select id="insCategory" class="field-control">
               <option value="classes">Classes</option>
@@ -244,6 +257,17 @@
               <option value="exercise">Exercise</option>
               <option value="appointments">Appointments</option>
               <option value="personal">Personal</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="insReminder">Reminder</label>
+            <select id="insReminder" class="field-control">
+              <option value="">None</option>
+              <option value="0">At start time</option>
+              <option value="5">5 minutes before</option>
+              <option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option>
+              <option value="60">1 hour before</option>
             </select>
           </div>
         </div>
@@ -283,6 +307,14 @@
           <div class="field-group">
             <label class="field-label" for="insLocation">Location</label>
             <input type="text" id="insLocation" class="field-control" placeholder="Optional room or place" />
+          </div>
+        </div>
+
+        <div class="field-group hidden" id="insScopeGroup">
+          <span class="field-label">Apply Changes To</span>
+          <div class="segmented-2" id="insScopeSeg">
+            <button type="button" class="seg-btn active" data-scope="series">All in series</button>
+            <button type="button" class="seg-btn" data-scope="single">Only this date</button>
           </div>
         </div>
 
@@ -388,7 +420,7 @@
       </div>
 
       <p class="muted" style="font-size:11.5px">
-        Shortcuts: <strong>⌘/Ctrl+K</strong> AI chat · <strong>←/→</strong> change week · <strong>T</strong> Today · <strong>1/2/3</strong> Week/Day/Agenda
+        Shortcuts: <strong>⌘/Ctrl+K</strong> AI chat · <strong>N</strong> New event · <strong>⌘/Ctrl+Z</strong> Undo · <strong>←/→</strong> change week · <strong>T</strong> Today · <strong>1/2/3</strong> Week/Day/Agenda
       </p>
     </aside>
   </div>
@@ -399,16 +431,16 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="worlds/registry.js?v=10"></script>
-  <script src="worlds/world-e.js?v=10"></script>
-  <script src="worlds/world-f.js?v=10"></script>
-  <script src="worlds/world-g.js?v=10"></script>
-  <script src="worlds/world-h.js?v=10"></script>
-  <script src="worlds/world-i.js?v=10"></script>
-  <script src="worlds/world-j.js?v=10"></script>
-  <script src="worlds/world-k.js?v=10"></script>
-  <script src="worlds/world-l.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="worlds/registry.js?v=11"></script>
+  <script src="worlds/world-e.js?v=11"></script>
+  <script src="worlds/world-f.js?v=11"></script>
+  <script src="worlds/world-g.js?v=11"></script>
+  <script src="worlds/world-h.js?v=11"></script>
+  <script src="worlds/world-i.js?v=11"></script>
+  <script src="worlds/world-j.js?v=11"></script>
+  <script src="worlds/world-k.js?v=11"></script>
+  <script src="worlds/world-l.js?v=11"></script>
+  <script type="module" src="app.js?v=11"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

@@ -1,0 +1,905 @@
+/* ==========================================================================
+   WORLD F — Liquid Chrome (Y2K Specular Mercury · Iridescent Foil · Gooey)
+   ========================================================================== */
+
+body[data-style="f"] {
+  --bg: #e8ecf2;
+  --surface: rgba(248, 250, 255, 0.86);
+  --surface-2: rgba(226, 232, 242, 0.82);
+  --surface-glass: rgba(244, 247, 253, 0.92);
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #b4bfcf;
+  --line-subtle: rgba(148, 163, 184, 0.36);
+
+  /* Specular Titanium Accents */
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.14);
+  --accent-ink: #1e40af;
+  --coral: #a855f7;
+  --coral-soft: rgba(168, 85, 247, 0.16);
+  --warning-bg: #fef3c7;
+  --warning-ink: #78350f;
+  --warning-line: #f59e0b;
+  --danger: #991b1b;
+  --danger-soft: rgba(185, 28, 28, 0.14);
+
+  /* Calendar Surface Accents */
+  --weekend-bg: rgba(15, 23, 42, 0.028);
+  --today-wash: rgba(37, 99, 235, 0.065);
+  --slot-hover: rgba(168, 85, 247, 0.05);
+
+  /* Iridescent Chrome Event Variants (Light) */
+  --ev-mint-bg: linear-gradient(155deg, #f8faff 0%, #d4f7ea 55%, #b6ecdd 100%);
+  --ev-mint-ink: #064e3b;
+  --ev-mint-bar: #059669;
+
+  --ev-peach-bg: linear-gradient(155deg, #fff9f5 0%, #fde1cf 55%, #f8c6aa 100%);
+  --ev-peach-ink: #7c2d12;
+  --ev-peach-bar: #ea580c;
+
+  --ev-lilac-bg: linear-gradient(155deg, #fcfaff 0%, #ead8ff 55%, #d6b8ff 100%);
+  --ev-lilac-ink: #4c1d95;
+  --ev-lilac-bar: #9333ea;
+
+  --ev-blue-bg: linear-gradient(155deg, #f7fbff 0%, #d4e8ff 55%, #b4d4ff 100%);
+  --ev-blue-ink: #1e3a8a;
+  --ev-blue-bar: #2563eb;
+
+  --ev-rose-bg: linear-gradient(155deg, #fff8fb 0%, #fcd6e8 55%, #f8b4d4 100%);
+  --ev-rose-ink: #831843;
+  --ev-rose-bar: #db2777;
+
+  --ev-slate-bg: linear-gradient(155deg, #ffffff 0%, #e4e9f2 55%, #cbd5e4 100%);
+  --ev-slate-ink: #0f172a;
+  --ev-slate-bar: #64748b;
+
+  /* Chrome Bevel Tokens */
+  --worldf-chrome-grad: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #eef2f8 38%,
+    #dce3ee 72%,
+    #f8faff 100%
+  );
+  --worldf-chrome-border: #c4ccd8;
+  --worldf-chrome-specular: rgba(255, 255, 255, 0.94);
+  --worldf-chrome-depth: rgba(15, 23, 42, 0.14);
+  --worldf-foil: linear-gradient(
+    120deg,
+    rgba(37, 99, 235, 0.16),
+    rgba(168, 85, 247, 0.18),
+    rgba(34, 211, 238, 0.16),
+    rgba(255, 255, 255, 0.55)
+  );
+
+  --shadow-sm:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.45),
+    0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-md:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(148, 163, 184, 0.48),
+    0 14px 32px rgba(15, 23, 42, 0.12);
+  --shadow-lg:
+    inset 0 2px 0 rgba(255, 255, 255, 0.92),
+    0 24px 54px rgba(15, 23, 42, 0.22);
+
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 26px;
+
+  font-family: "Sora", "Syne Mono", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+body.dark[data-style="f"] {
+  --bg: #090a0f;
+  --surface: rgba(20, 23, 32, 0.88);
+  --surface-2: rgba(29, 34, 48, 0.86);
+  --surface-glass: rgba(14, 17, 24, 0.92);
+  --ink: #e2e8f0;
+  --muted: #94a3b8;
+  --line: #364156;
+  --line-subtle: rgba(148, 163, 184, 0.22);
+
+  /* Obsidian Mercury Accents */
+  --accent: #22d3ee;
+  --accent-hover: #67e8f9;
+  --accent-soft: rgba(34, 211, 238, 0.18);
+  --accent-ink: #67e8f9;
+  --coral: #f472b6;
+  --coral-soft: rgba(244, 114, 182, 0.2);
+  --warning-bg: rgba(245, 158, 11, 0.16);
+  --warning-ink: #fde68a;
+  --warning-line: rgba(245, 158, 11, 0.4);
+  --danger: #fda4af;
+  --danger-soft: rgba(159, 18, 57, 0.36);
+
+  --weekend-bg: rgba(226, 232, 240, 0.025);
+  --today-wash: rgba(34, 211, 238, 0.08);
+  --slot-hover: rgba(192, 132, 252, 0.08);
+
+  /* Iridescent Chrome Event Variants (Dark) */
+  --ev-mint-bg: linear-gradient(155deg, rgba(46, 62, 68, 0.9) 0%, rgba(15, 58, 54, 0.92) 60%, rgba(11, 35, 38, 0.95) 100%);
+  --ev-mint-ink: #a7f3d0;
+  --ev-mint-bar: #34d399;
+
+  --ev-peach-bg: linear-gradient(155deg, rgba(64, 52, 54, 0.9) 0%, rgba(71, 37, 25, 0.92) 60%, rgba(42, 21, 18, 0.95) 100%);
+  --ev-peach-ink: #fed7aa;
+  --ev-peach-bar: #fb923c;
+
+  --ev-lilac-bg: linear-gradient(155deg, rgba(58, 48, 76, 0.92) 0%, rgba(56, 28, 88, 0.94) 60%, rgba(30, 18, 50, 0.96) 100%);
+  --ev-lilac-ink: #e9d5ff;
+  --ev-lilac-bar: #c084fc;
+
+  --ev-blue-bg: linear-gradient(155deg, rgba(42, 58, 82, 0.92) 0%, rgba(16, 48, 74, 0.94) 60%, rgba(13, 27, 46, 0.96) 100%);
+  --ev-blue-ink: #a5f3fc;
+  --ev-blue-bar: #22d3ee;
+
+  --ev-rose-bg: linear-gradient(155deg, rgba(72, 42, 64, 0.92) 0%, rgba(76, 22, 56, 0.94) 60%, rgba(42, 14, 34, 0.96) 100%);
+  --ev-rose-ink: #fbcfe8;
+  --ev-rose-bar: #f472b6;
+
+  --ev-slate-bg: linear-gradient(155deg, rgba(56, 63, 78, 0.92) 0%, rgba(28, 33, 45, 0.94) 60%, rgba(16, 19, 28, 0.96) 100%);
+  --ev-slate-ink: #e2e8f0;
+  --ev-slate-bar: #94a3b8;
+
+  /* Obsidian Chrome Bevel Tokens */
+  --worldf-chrome-grad: linear-gradient(
+    180deg,
+    #2b3242 0%,
+    #191e2a 42%,
+    #10131c 76%,
+    #222836 100%
+  );
+  --worldf-chrome-border: #475569;
+  --worldf-chrome-specular: rgba(226, 232, 240, 0.32);
+  --worldf-chrome-depth: rgba(0, 0, 0, 0.7);
+  --worldf-foil: linear-gradient(
+    120deg,
+    rgba(34, 211, 238, 0.24),
+    rgba(192, 132, 252, 0.24),
+    rgba(244, 114, 182, 0.24),
+    rgba(226, 232, 240, 0.16)
+  );
+
+  --shadow-sm:
+    inset 0 1px 0 rgba(226, 232, 240, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-md:
+    inset 0 1.5px 0 rgba(226, 232, 240, 0.24),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.72),
+    0 18px 40px rgba(0, 0, 0, 0.58);
+  --shadow-lg:
+    inset 0 1.5px 0 rgba(226, 232, 240, 0.26),
+    0 26px 64px rgba(0, 0, 0, 0.75);
+
+  color-scheme: dark;
+}
+
+/* Dark Mode Button & Pill Foreground Contrast */
+body.dark[data-style="f"] .primary-btn,
+body.dark[data-style="f"] .avatar-btn,
+body.dark[data-style="f"] .chat-toggle-btn,
+body.dark[data-style="f"] .chat-send-btn,
+body.dark[data-style="f"] .chat-user-bubble,
+body.dark[data-style="f"] .day-head.today .day-num,
+body.dark[data-style="f"] .filter-pill.active,
+body.dark[data-style="f"] .strip-day-btn.selected,
+body.dark[data-style="f"] .strip-day-btn.selected .s-name,
+body.dark[data-style="f"] .day-pill-btn.active,
+body.dark[data-style="f"] .style-original-btn.active,
+body.dark[data-style="f"] .seg-btn.active,
+body.dark[data-style="f"] .now-pill,
+body.dark[data-style="f"] .sparkle-badge,
+body.dark[data-style="f"] .nav-item-cta,
+body.dark[data-style="f"] .drag-axis-pill,
+body.dark[data-style="f"] .drag-time-badge {
+  color: #091019;
+}
+
+body.dark[data-style="f"] .strip-day-btn.selected.has-events .s-dot {
+  background: #091019;
+}
+
+body.dark[data-style="f"] .filter-pill.active .cat-dot {
+  background: #091019 !important;
+}
+
+/* ==========================================================================
+   World Stage Layers (WebGL / 2D Canvas + SVG Gooey Metaballs)
+   ========================================================================== */
+
+body[data-style="f"] .ambient-backdrop .orb {
+  opacity: 0;
+}
+
+body[data-style="f"] .worldf-stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+body[data-style="f"] .worldf-gooey-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  filter: url(#worldF-gooey);
+  opacity: 0.78;
+}
+
+body[data-style="f"] .worldf-gooey-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+body[data-style="f"] .worldf-bead {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+  background: radial-gradient(
+    circle at 32% 28%,
+    #ffffff 0%,
+    #dbeafe 28%,
+    #94a3b8 68%,
+    #475569 100%
+  );
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.9),
+    0 10px 24px rgba(37, 99, 235, 0.16);
+}
+
+body.dark[data-style="f"] .worldf-bead {
+  background: radial-gradient(
+    circle at 32% 28%,
+    #e2e8f0 0%,
+    #22d3ee 28%,
+    #334155 66%,
+    #090a0f 100%
+  );
+  box-shadow:
+    inset 0 2px 6px rgba(226, 232, 240, 0.55),
+    0 12px 30px rgba(34, 211, 238, 0.22);
+}
+
+/* ==========================================================================
+   Typography (Sora + Bungee Shade + Syne Mono)
+   ========================================================================== */
+
+body[data-style="f"] h1,
+body[data-style="f"] h2,
+body[data-style="f"] .week-label strong,
+body[data-style="f"] .bento-value,
+body[data-style="f"] .chat-title-wrap strong,
+body[data-style="f"] .agenda-day-title h3 {
+  font-family: "Bungee Shade", "Sora", sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+body[data-style="f"] .topbar h1 {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+body[data-style="f"] .week-label strong {
+  font-size: 15px;
+}
+
+body[data-style="f"] .bento-value {
+  font-size: 18px;
+}
+
+body[data-style="f"] .time-axis-label,
+body[data-style="f"] .ev-time,
+body[data-style="f"] .now-pill,
+body[data-style="f"] .kpi-pill strong,
+body[data-style="f"] .day-head .day-num,
+body[data-style="f"] .eyebrow,
+body[data-style="f"] .style-active-badge,
+body[data-style="f"] .drag-time-badge,
+body[data-style="f"] .drag-axis-pill,
+body[data-style="f"] .status-pill,
+body[data-style="f"] .cot-trace-body,
+body[data-style="f"] .kbd-hint {
+  font-family: "Syne Mono", ui-monospace, monospace;
+}
+
+/* ==========================================================================
+   Spatial Chrome: Floating Pill-Capsule Topbar & Metallic Chrome Bevels
+   (Note: NEVER set transform/filter/perspective/backdrop-filter/overflow:hidden
+    on body or .app-shell to preserve sticky/fixed positioning.)
+   ========================================================================== */
+
+body[data-style="f"] .topbar {
+  background: var(--worldf-chrome-grad);
+  border: 1.5px solid var(--worldf-chrome-border);
+  border-radius: 999px;
+  padding: 10px 20px;
+  box-shadow:
+    inset 0 2px 1px var(--worldf-chrome-specular),
+    inset 0 -3px 6px rgba(148, 163, 184, 0.25),
+    0 12px 28px var(--worldf-chrome-depth);
+}
+
+body[data-style="f"] .brand-mark {
+  border-radius: 999px;
+  background: linear-gradient(145deg, var(--accent), var(--coral));
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
+    0 4px 10px var(--accent-soft);
+}
+
+body[data-style="f"] .brand-mark span {
+  background: #ffffff;
+}
+
+body.dark[data-style="f"] .brand-mark span {
+  background: #090a0f;
+}
+
+body[data-style="f"] .style-switcher-bar,
+body[data-style="f"] .bento-card,
+body[data-style="f"] .schedule-card,
+body[data-style="f"] .ai-chat-panel,
+body[data-style="f"] .agenda-day,
+body[data-style="f"] .day-strip,
+body[data-style="f"] .modal,
+body[data-style="f"] .drawer {
+  background: var(--surface);
+  background-image: linear-gradient(
+    165deg,
+    var(--worldf-chrome-specular) 0%,
+    transparent 26%,
+    transparent 78%,
+    var(--accent-soft) 100%
+  );
+  border: 1.5px solid var(--worldf-chrome-border);
+  box-shadow: var(--shadow-md);
+}
+
+body.dark[data-style="f"] .style-switcher-bar,
+body.dark[data-style="f"] .bento-card,
+body.dark[data-style="f"] .schedule-card,
+body.dark[data-style="f"] .ai-chat-panel,
+body.dark[data-style="f"] .agenda-day,
+body.dark[data-style="f"] .day-strip,
+body.dark[data-style="f"] .modal,
+body.dark[data-style="f"] .drawer {
+  background-image: linear-gradient(
+    165deg,
+    rgba(226, 232, 240, 0.08) 0%,
+    transparent 28%,
+    rgba(192, 132, 252, 0.06) 100%
+  );
+}
+
+body[data-style="f"] .style-switcher-bar {
+  border-radius: 26px;
+}
+
+body[data-style="f"] .schedule-card {
+  border-radius: 28px;
+}
+
+body[data-style="f"] .ai-chat-panel {
+  border-radius: 28px;
+}
+
+/* Chrome Buttons, Pills & Controls */
+body[data-style="f"] .btn-pill,
+body[data-style="f"] .secondary-btn,
+body[data-style="f"] .week-nav-btn,
+body[data-style="f"] .icon-btn,
+body[data-style="f"] .filter-pill,
+body[data-style="f"] .style-original-btn,
+body[data-style="f"] .chat-clear-btn {
+  background: var(--worldf-chrome-grad);
+  border: 1.5px solid var(--worldf-chrome-border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+
+body[data-style="f"] .filter-pill {
+  color: var(--muted);
+}
+
+body[data-style="f"] .btn-pill:hover,
+body[data-style="f"] .secondary-btn:hover,
+body[data-style="f"] .week-nav-btn:hover,
+body[data-style="f"] .icon-btn:hover,
+body[data-style="f"] .filter-pill:hover,
+body[data-style="f"] .chat-clear-btn:hover {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 1.5px 0 var(--worldf-chrome-specular),
+    0 0 14px var(--accent-soft);
+}
+
+body[data-style="f"] .primary-btn,
+body[data-style="f"] .avatar-btn,
+body[data-style="f"] .chat-send-btn,
+body[data-style="f"] .filter-pill.active,
+body[data-style="f"] .style-original-btn.active,
+body[data-style="f"] .seg-btn.active,
+body[data-style="f"] .day-pill-btn.active,
+body[data-style="f"] .strip-day-btn.selected,
+body[data-style="f"] .sparkle-badge {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--coral) 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 6px 16px var(--accent-soft);
+}
+
+body[data-style="f"] .view-toggle {
+  background: var(--surface-2);
+  border: 1.5px solid var(--worldf-chrome-border);
+  border-radius: 999px;
+  box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.1);
+}
+
+body[data-style="f"] .view-btn {
+  border-radius: 999px;
+}
+
+body[data-style="f"] .view-btn.active {
+  background: var(--worldf-chrome-grad);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="f"] .style-active-badge {
+  background: linear-gradient(135deg, var(--accent-soft), var(--coral-soft));
+  border: 1px solid var(--worldf-chrome-border);
+  color: var(--ink);
+}
+
+body[data-style="f"] .style-slider {
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--coral) var(--slider-pct, 0%),
+    var(--surface-2) var(--slider-pct, 0%),
+    var(--surface-2) 100%
+  );
+  border: 1px solid var(--worldf-chrome-border);
+}
+
+body[data-style="f"] .style-slider::-webkit-slider-thumb {
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--accent) 70%);
+  border: 2px solid var(--worldf-chrome-border);
+  box-shadow: 0 2px 10px var(--accent-soft);
+}
+
+body[data-style="f"] .style-slider::-moz-range-thumb {
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, var(--accent) 70%);
+  border: 2px solid var(--worldf-chrome-border);
+  box-shadow: 0 2px 10px var(--accent-soft);
+}
+
+/* ==========================================================================
+   Iridescent Mercury KPI Bento Pods
+   ========================================================================== */
+
+body[data-style="f"] .insights-strip {
+  display: none;
+}
+
+body[data-style="f"] .bento-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+  animation: worldF_bentoRise 320ms var(--spring-snappy);
+}
+
+@keyframes worldF_bentoRise {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+body[data-style="f"] .bento-card {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  padding: 14px 16px;
+}
+
+body[data-style="f"] .bento-card::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 2px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent);
+  pointer-events: none;
+}
+
+body.dark[data-style="f"] .bento-card::before {
+  background: linear-gradient(180deg, rgba(226, 232, 240, 0.22), transparent);
+}
+
+body[data-style="f"] .bento-card::after {
+  content: "";
+  position: absolute;
+  right: -18px;
+  bottom: -18px;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--worldf-chrome-specular), var(--accent-soft) 55%, transparent 72%);
+  pointer-events: none;
+  animation: worldF_podOrb 5.5s ease-in-out infinite alternate;
+}
+
+@keyframes worldF_podOrb {
+  0% { transform: translate(0, 0) scale(0.92); opacity: 0.7; }
+  100% { transform: translate(-8px, -6px) scale(1.12); opacity: 1; }
+}
+
+body[data-style="f"] .bento-next-btn {
+  border-radius: 14px;
+  background: var(--worldf-chrome-grad);
+  border: 1px solid var(--worldf-chrome-border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   Calendar Grid & Liquid Chrome Event Capsules (18px)
+   ========================================================================== */
+
+body[data-style="f"] .cal-header-row {
+  background: var(--worldf-chrome-grad);
+  border-bottom: 1.5px solid var(--worldf-chrome-border);
+}
+
+body[data-style="f"] .time-axis {
+  background: var(--surface);
+  border-right: 1.5px solid var(--worldf-chrome-border);
+}
+
+body[data-style="f"] .day-head.today .day-num {
+  background: linear-gradient(135deg, var(--accent), var(--coral));
+  box-shadow: 0 3px 12px var(--accent-soft);
+}
+
+body[data-style="f"] .current-line {
+  background: linear-gradient(90deg, var(--accent), var(--coral));
+  box-shadow: 0 0 10px var(--coral-soft);
+}
+
+body[data-style="f"] .current-line::before {
+  background: radial-gradient(circle at 32% 32%, #ffffff, var(--coral));
+}
+
+/* Grid-positioned Event Capsules (preserves .agenda-event layout) */
+body[data-style="f"] #scheduleView .event,
+body[data-style="f"] .day-column .event,
+body[data-style="f"] .ios-drag-floating {
+  border-radius: 18px;
+  border: 1.5px solid var(--worldf-chrome-border);
+  border-left-width: 4px;
+  padding: 6px 9px 9px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -2px 4px rgba(15, 23, 42, 0.12),
+    0 5px 14px rgba(15, 23, 42, 0.12);
+}
+
+body.dark[data-style="f"] #scheduleView .event,
+body.dark[data-style="f"] .day-column .event,
+body.dark[data-style="f"] .ios-drag-floating {
+  box-shadow:
+    inset 0 1.5px 0 rgba(226, 232, 240, 0.34),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.55),
+    0 8px 18px rgba(0, 0, 0, 0.48);
+}
+
+/* Specular top-edge sheen */
+body[data-style="f"] #scheduleView .event::before,
+body[data-style="f"] .day-column .event::before,
+body[data-style="f"] .ios-drag-floating::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 2px;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  z-index: 1;
+}
+
+body.dark[data-style="f"] #scheduleView .event::before,
+body.dark[data-style="f"] .day-column .event::before,
+body.dark[data-style="f"] .ios-drag-floating::before {
+  background: linear-gradient(180deg, rgba(226, 232, 240, 0.35), rgba(226, 232, 240, 0));
+}
+
+/* Iridescent holographic hover sweep */
+body[data-style="f"] #scheduleView .event::after,
+body[data-style="f"] .day-column .event::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.52) 42%,
+    rgba(168, 85, 247, 0.28) 52%,
+    rgba(34, 211, 238, 0.28) 62%,
+    transparent 82%
+  );
+  transform: translateX(-125%);
+  transition: transform 520ms var(--spring-smooth);
+  pointer-events: none;
+  z-index: 1;
+}
+
+body[data-style="f"] #scheduleView .event:hover:not(.is-resizing):not(.drag-origin),
+body[data-style="f"] .day-column .event:hover:not(.is-resizing):not(.drag-origin) {
+  transform: translateY(-2px) scale(1.018);
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 12px 26px var(--accent-soft),
+    0 4px 12px var(--coral-soft);
+}
+
+body[data-style="f"] #scheduleView .event:hover:not(.is-resizing):not(.drag-origin)::after,
+body[data-style="f"] .day-column .event:hover:not(.is-resizing):not(.drag-origin)::after {
+  transform: translateX(125%);
+}
+
+body[data-style="f"] #scheduleView .event.is-resizing,
+body[data-style="f"] .day-column .event.is-resizing {
+  transition: none;
+  transform: none;
+}
+
+/* Preserve bottom resize handle above sheen overlays */
+body[data-style="f"] .event-resize-handle {
+  z-index: 6;
+  pointer-events: auto;
+  height: 8px;
+}
+
+/* Explicit Drag / Snap / Ghost Styles */
+body[data-style="f"] #scheduleView .event.drag-origin,
+body[data-style="f"] .day-column .event.drag-origin {
+  opacity: 0.28;
+  border: 2px dashed var(--accent);
+  background: var(--accent-soft) !important;
+  box-shadow: none;
+  transform: none;
+}
+
+body[data-style="f"] #scheduleView .event.drag-origin::before,
+body[data-style="f"] #scheduleView .event.drag-origin::after {
+  display: none;
+}
+
+body[data-style="f"] .ios-drag-floating {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.82),
+    0 24px 48px rgba(15, 23, 42, 0.28),
+    0 0 22px var(--coral-soft);
+}
+
+body.dark[data-style="f"] .ios-drag-floating {
+  box-shadow:
+    inset 0 1.5px 0 rgba(226, 232, 240, 0.45),
+    0 26px 54px rgba(0, 0, 0, 0.72),
+    0 0 26px var(--accent-soft);
+}
+
+body[data-style="f"] .ios-snap-target {
+  border-radius: 18px;
+  border: 2px dashed var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), var(--coral-soft));
+  box-shadow: inset 0 0 16px var(--accent-soft);
+}
+
+body[data-style="f"] .ios-snap-target.detent-tick {
+  transform: scale(1.028);
+  border-color: var(--coral);
+}
+
+body[data-style="f"] #scheduleView .event.just-dropped,
+body[data-style="f"] .day-column .event.just-dropped {
+  animation: worldF_mercurySettle 400ms var(--spring-bouncy);
+}
+
+@keyframes worldF_mercurySettle {
+  0% { transform: scale(1.06, 0.94); }
+  45% { transform: scale(0.97, 1.03); }
+  100% { transform: scale(1, 1); }
+}
+
+body[data-style="f"] .event-ghost {
+  border-radius: 18px;
+  border: 2px dashed var(--coral);
+  border-left-width: 4px;
+  border-left-style: solid;
+  background-image: var(--worldf-foil);
+  animation: worldF_ghostShimmer 2s ease-in-out infinite;
+}
+
+@keyframes worldF_ghostShimmer {
+  0%, 100% { opacity: 0.96; box-shadow: 0 0 14px var(--accent-soft); }
+  50% { opacity: 0.76; box-shadow: 0 0 22px var(--coral-soft); }
+}
+
+/* Agenda Event Layout Explicitly Preserved */
+body[data-style="f"] .agenda-event {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  border: 1.5px solid var(--worldf-chrome-border);
+  border-left-width: 4px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   AI Chat Terminal & Deletion Confirmation Cards
+   ========================================================================== */
+
+body[data-style="f"] .chat-header,
+body[data-style="f"] .chat-composer {
+  background: var(--worldf-chrome-grad);
+}
+
+body[data-style="f"] .chat-ai-bubble {
+  border-radius: 8px 20px 20px 20px;
+  border: 1px solid var(--worldf-chrome-border);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="f"] .chat-user-bubble {
+  border-radius: 20px 8px 20px 20px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--coral) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 14px var(--accent-soft);
+}
+
+body[data-style="f"] .chat-event-card {
+  border-radius: 18px;
+  border: 1.5px solid var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="f"] .chat-event-card.settled {
+  border-color: var(--worldf-chrome-border);
+  background: var(--surface-2);
+}
+
+body[data-style="f"] .chat-delete-list li {
+  background: var(--surface-2);
+  border: 1px solid var(--worldf-chrome-border);
+  border-radius: 12px;
+  color: var(--ink);
+}
+
+body[data-style="f"] .chat-delete-list input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+body[data-style="f"] .danger-btn,
+body[data-style="f"] .chat-delete-confirm {
+  background: #b91c1c;
+  color: #ffffff;
+  border: 1px solid #991b1b;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 12px rgba(185, 28, 28, 0.25);
+}
+
+body.dark[data-style="f"] .danger-btn,
+body.dark[data-style="f"] .chat-delete-confirm {
+  background: #9f1239;
+  color: #fff1f2;
+  border: 1px solid #fb7185;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 228, 230, 0.24),
+    0 4px 14px rgba(159, 18, 57, 0.45);
+}
+
+body[data-style="f"] .chat-settled-bar {
+  color: var(--accent-ink);
+}
+
+body[data-style="f"] .starter-chip {
+  border-radius: 999px;
+  background: var(--worldf-chrome-grad);
+  border: 1px solid var(--worldf-chrome-border);
+  color: var(--ink);
+}
+
+body[data-style="f"] .starter-chip:hover {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), var(--coral-soft));
+}
+
+body[data-style="f"] .composer-box {
+  border-radius: 20px;
+  border: 1.5px solid var(--worldf-chrome-border);
+  box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.08);
+}
+
+body[data-style="f"] .toast {
+  background: #0f172a;
+  color: #f8faff;
+  border: 1.5px solid var(--worldf-chrome-border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+}
+
+body[data-style="f"] .toast-undo {
+  color: #67e8f9;
+}
+
+body.dark[data-style="f"] .toast {
+  background: #e2e8f0;
+  color: #090a0f;
+}
+
+body.dark[data-style="f"] .toast-undo {
+  color: #1d4ed8;
+}
+
+/* ==========================================================================
+   Responsive & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  body[data-style="f"] .topbar {
+    border-radius: 24px;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  body[data-style="f"] .bento-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="f"] .bento-row,
+  body[data-style="f"] .bento-card::after,
+  body[data-style="f"] .event-ghost,
+  body[data-style="f"] #scheduleView .event.just-dropped,
+  body[data-style="f"] .day-column .event.just-dropped {
+    animation: none !important;
+  }
+
+  body[data-style="f"] #scheduleView .event::after,
+  body[data-style="f"] .day-column .event::after {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,785 @@
+/* ==========================================================================
+   WORLD H — Vector CRT (Tektronix P31 Phosphor CRT & Oscillograph Plotter)
+   ========================================================================== */
+
+body[data-style="h"] {
+  /* Light Mode: "Oscillograph Plotter" */
+  --bg: #f5f0dc;
+  --surface: #fbf8ec;
+  --surface-2: #ede6cc;
+  --surface-glass: rgba(251, 248, 236, 0.94);
+  --ink: #142621;
+  --muted: #4b6159;
+  --line: rgba(16, 124, 107, 0.36);
+  --line-subtle: rgba(16, 124, 107, 0.16);
+
+  --accent: #107c6b;
+  --accent-hover: #0b6154;
+  --accent-soft: rgba(16, 124, 107, 0.14);
+  --accent-ink: #0a5247;
+  --coral: #d41c67;
+  --coral-soft: rgba(212, 28, 103, 0.14);
+  --warning-bg: #f7ecc7;
+  --warning-ink: #6e4500;
+  --warning-line: #d4a72c;
+  --danger: #c81e4a;
+  --danger-soft: rgba(200, 30, 74, 0.13);
+
+  --weekend-bg: rgba(29, 78, 216, 0.035);
+  --today-wash: rgba(16, 124, 107, 0.08);
+  --slot-hover: rgba(16, 124, 107, 0.05);
+
+  /* Plotter Ink Traces (High-Contrast Light Palette) */
+  --ev-mint-bg: rgba(16, 124, 107, 0.13);
+  --ev-mint-ink: #09493f;
+  --ev-mint-bar: #107c6b;
+
+  --ev-peach-bg: rgba(180, 98, 9, 0.13);
+  --ev-peach-ink: #663604;
+  --ev-peach-bar: #c26a0a;
+
+  --ev-lilac-bg: rgba(109, 40, 217, 0.11);
+  --ev-lilac-ink: #431887;
+  --ev-lilac-bar: #6d28d9;
+
+  --ev-blue-bg: rgba(29, 78, 216, 0.12);
+  --ev-blue-ink: #15399e;
+  --ev-blue-bar: #1d4ed8;
+
+  --ev-rose-bg: rgba(212, 28, 103, 0.12);
+  --ev-rose-ink: #8a0f42;
+  --ev-rose-bar: #d41c67;
+
+  --ev-slate-bg: rgba(20, 38, 33, 0.1);
+  --ev-slate-ink: #142621;
+  --ev-slate-bar: #4b6159;
+
+  --shadow-sm: 0 0 0 1px rgba(16, 124, 107, 0.14), 2px 2px 0 rgba(20, 38, 33, 0.08);
+  --shadow-md: 0 0 0 1px rgba(16, 124, 107, 0.2), 4px 4px 0 rgba(20, 38, 33, 0.1);
+  --shadow-lg: 0 14px 34px rgba(20, 38, 33, 0.18);
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
+}
+
+body.dark[data-style="h"] {
+  /* Dark Mode: "Tektronix P31 CRT" */
+  --bg: #040b06;
+  --surface: #09140c;
+  --surface-2: #0f2014;
+  --surface-glass: rgba(9, 20, 12, 0.94);
+  --ink: #d4ffe0;
+  --muted: #70bd86;
+  --line: rgba(51, 255, 102, 0.4);
+  --line-subtle: rgba(51, 255, 102, 0.16);
+
+  --accent: #33ff66;
+  --accent-hover: #6eff94;
+  --accent-soft: rgba(51, 255, 102, 0.16);
+  --accent-ink: #80ff9f;
+  --coral: #ffb000;
+  --coral-soft: rgba(255, 176, 0, 0.16);
+  --warning-bg: rgba(255, 176, 0, 0.14);
+  --warning-ink: #ffd166;
+  --warning-line: rgba(255, 176, 0, 0.45);
+  --danger: #ff3898;
+  --danger-soft: rgba(255, 56, 152, 0.16);
+
+  --weekend-bg: rgba(0, 229, 255, 0.03);
+  --today-wash: rgba(51, 255, 102, 0.09);
+  --slot-hover: rgba(51, 255, 102, 0.06);
+
+  /* P31 / Amber / Cyan / Magenta Beam Traces */
+  --ev-mint-bg: rgba(51, 255, 102, 0.13);
+  --ev-mint-ink: #9effb8;
+  --ev-mint-bar: #33ff66;
+
+  --ev-peach-bg: rgba(255, 176, 0, 0.14);
+  --ev-peach-ink: #ffd675;
+  --ev-peach-bar: #ffb000;
+
+  --ev-lilac-bg: rgba(0, 229, 255, 0.13);
+  --ev-lilac-ink: #9ef5ff;
+  --ev-lilac-bar: #00e5ff;
+
+  --ev-blue-bg: rgba(0, 229, 255, 0.15);
+  --ev-blue-ink: #aef7ff;
+  --ev-blue-bar: #00e5ff;
+
+  --ev-rose-bg: rgba(255, 56, 152, 0.15);
+  --ev-rose-ink: #ffadd6;
+  --ev-rose-bar: #ff3898;
+
+  --ev-slate-bg: rgba(112, 189, 134, 0.14);
+  --ev-slate-ink: #c7f7d4;
+  --ev-slate-bar: #70bd86;
+
+  --shadow-sm: 0 0 12px rgba(51, 255, 102, 0.1);
+  --shadow-md: 0 0 22px rgba(51, 255, 102, 0.14);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.72), 0 0 26px rgba(51, 255, 102, 0.14);
+
+  color-scheme: dark;
+}
+
+/* Dark Mode Accessible Button / Badge Foreground Contrast on Neon P31 Accent */
+body.dark[data-style="h"] .primary-btn,
+body.dark[data-style="h"] .avatar-btn,
+body.dark[data-style="h"] .chat-send-btn,
+body.dark[data-style="h"] .chat-user-bubble,
+body.dark[data-style="h"] .day-head.today .day-num,
+body.dark[data-style="h"] .filter-pill.active,
+body.dark[data-style="h"] .strip-day-btn.selected,
+body.dark[data-style="h"] .strip-day-btn.selected .s-name,
+body.dark[data-style="h"] .day-pill-btn.active,
+body.dark[data-style="h"] .style-original-btn.active,
+body.dark[data-style="h"] .seg-btn.active,
+body.dark[data-style="h"] .now-pill,
+body.dark[data-style="h"] .sparkle-badge,
+body.dark[data-style="h"] .nav-item-cta,
+body.dark[data-style="h"] .drag-axis-pill,
+body.dark[data-style="h"] .drag-time-badge,
+body.dark[data-style="h"] .chat-toggle-btn {
+  color: #031407;
+}
+
+body.dark[data-style="h"] .strip-day-btn.selected.has-events .s-dot {
+  background: #031407;
+}
+
+body.dark[data-style="h"] .filter-pill.active .cat-dot {
+  background: #031407 !important;
+}
+
+body[data-style="h"] .toast {
+  background: #142621;
+  color: #fbf8ec;
+  border: 1.5px solid var(--accent);
+  border-radius: 0;
+}
+
+body[data-style="h"] .toast-undo {
+  color: #74f2ce;
+}
+
+body.dark[data-style="h"] .toast {
+  background: #0c1d11;
+  color: #80ff9f;
+  border: 1.5px solid #33ff66;
+}
+
+body.dark[data-style="h"] .toast-undo {
+  color: #ffb000;
+}
+
+/* ==========================================================================
+   #worldStage Layers (Scoped inside .ambient-backdrop — pointer-events: none)
+   ========================================================================== */
+
+body[data-style="h"] .ambient-backdrop .orb {
+  opacity: 0;
+}
+
+body[data-style="h"] .worldH-stage-root {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+body[data-style="h"] .worldH-particles-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+body[data-style="h"] .worldH-scope-canvas,
+body[data-style="h"] .worldH-zdog-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+body[data-style="h"] .worldH-zdog-canvas {
+  opacity: 0.72;
+}
+
+body.dark[data-style="h"] .worldH-zdog-canvas {
+  opacity: 0.85;
+}
+
+body[data-style="h"] .worldH-crt-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(16, 124, 107, 0.035) 0px,
+      rgba(16, 124, 107, 0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse at 50% 45%, transparent 60%, rgba(20, 38, 33, 0.14) 100%);
+}
+
+body.dark[data-style="h"] .worldH-crt-overlay {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(51, 255, 102, 0.05) 0px,
+      rgba(51, 255, 102, 0.05) 1px,
+      rgba(0, 0, 0, 0.24) 1px,
+      rgba(0, 0, 0, 0.24) 3px
+    ),
+    radial-gradient(ellipse at 50% 45%, transparent 54%, rgba(0, 0, 0, 0.58) 100%);
+}
+
+body.dark[data-style="h"] .worldH-crt-overlay::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18%;
+  height: 18%;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(51, 255, 102, 0.06) 50%,
+    transparent 100%
+  );
+  animation: worldH_scanRoll 7.5s linear infinite;
+}
+
+/* ==========================================================================
+   Curved CRT Monitor Bezel (NO transform/filter/perspective/overflow:hidden on body/.app-shell)
+   ========================================================================== */
+
+body[data-style="h"] .app-shell {
+  margin-top: 14px;
+  margin-bottom: 24px;
+  padding: 20px 24px 44px;
+  border: 2px solid var(--line);
+  border-radius: 22px;
+  background-color: rgba(245, 240, 220, 0.34);
+  box-shadow:
+    inset 0 0 0 4px var(--surface-2),
+    inset 0 0 28px rgba(16, 124, 107, 0.08),
+    0 16px 38px rgba(20, 38, 33, 0.12);
+}
+
+body.dark[data-style="h"] .app-shell {
+  background-color: rgba(4, 11, 6, 0.42);
+  box-shadow:
+    inset 0 0 0 4px #0a180e,
+    inset 0 0 36px rgba(51, 255, 102, 0.09),
+    0 0 34px rgba(51, 255, 102, 0.12);
+}
+
+/* ==========================================================================
+   Typography — Silkscreen Teletext Headers + IBM Plex Mono Body
+   ========================================================================== */
+
+body[data-style="h"] h1,
+body[data-style="h"] h2,
+body[data-style="h"] .week-label strong,
+body[data-style="h"] .bento-value,
+body[data-style="h"] .chat-title-wrap strong,
+body[data-style="h"] .agenda-day-title h3,
+body[data-style="h"] .day-head .day-num,
+body[data-style="h"] .style-active-badge,
+body[data-style="h"] .eyebrow {
+  font-family: "Silkscreen", ui-monospace, monospace;
+  text-transform: uppercase;
+}
+
+body[data-style="h"] .topbar h1 {
+  font-size: 15.5px;
+  letter-spacing: 0.03em;
+}
+
+body[data-style="h"] .week-label strong {
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+}
+
+body[data-style="h"] .bento-value {
+  font-size: 17px;
+  letter-spacing: 0.01em;
+}
+
+body[data-style="h"] .chat-title-wrap strong {
+  font-size: 13px;
+}
+
+body[data-style="h"] .eyebrow {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+}
+
+body[data-style="h"] .style-active-badge {
+  font-size: 10.5px;
+  border-radius: 0;
+  border: 1px solid var(--accent);
+}
+
+/* ==========================================================================
+   Topbar, Style Switcher & Sharp Vector Chrome
+   ========================================================================== */
+
+body[data-style="h"] .topbar,
+body[data-style="h"] .style-switcher-bar,
+body[data-style="h"] .bento-card,
+body[data-style="h"] .schedule-card,
+body[data-style="h"] .ai-chat-panel,
+body[data-style="h"] .agenda-day,
+body[data-style="h"] .day-strip,
+body[data-style="h"] .modal,
+body[data-style="h"] .drawer {
+  border-radius: 0;
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
+
+body[data-style="h"] .topbar {
+  background: var(--surface);
+  padding: 11px 16px;
+}
+
+body[data-style="h"] .brand-mark {
+  border-radius: 0;
+  border: 1px solid var(--accent);
+}
+
+body[data-style="h"] .brand-mark span {
+  border-radius: 0;
+}
+
+body[data-style="h"] .btn-pill,
+body[data-style="h"] .primary-btn,
+body[data-style="h"] .secondary-btn,
+body[data-style="h"] .danger-btn,
+body[data-style="h"] .week-nav-btn,
+body[data-style="h"] .view-toggle,
+body[data-style="h"] .view-btn,
+body[data-style="h"] .filter-pill,
+body[data-style="h"] .kpi-pill,
+body[data-style="h"] .style-stop,
+body[data-style="h"] .style-original-btn,
+body[data-style="h"] .chat-clear-btn,
+body[data-style="h"] .sparkle-badge,
+body[data-style="h"] .status-pill,
+body[data-style="h"] .starter-chip,
+body[data-style="h"] .field-control,
+body[data-style="h"] .day-pill-btn,
+body[data-style="h"] .strip-day-btn,
+body[data-style="h"] .bento-next-btn,
+body[data-style="h"] .segmented-3,
+body[data-style="h"] .segmented-2,
+body[data-style="h"] .seg-btn,
+body[data-style="h"] .chat-send-btn,
+body[data-style="h"] .composer-box,
+body[data-style="h"] .chat-event-card,
+body[data-style="h"] .chat-ai-bubble,
+body[data-style="h"] .chat-user-bubble,
+body[data-style="h"] .chat-ai-avatar,
+body[data-style="h"] .chat-delete-list li,
+body[data-style="h"] .settings-section,
+body[data-style="h"] .kbd-hint,
+body[data-style="h"] .today-badge,
+body[data-style="h"] .agenda-repeat-tag {
+  border-radius: 0;
+}
+
+body[data-style="h"] .icon-btn,
+body[data-style="h"] .avatar-btn,
+body[data-style="h"] .close-btn,
+body[data-style="h"] .chat-close-btn,
+body[data-style="h"] .day-head .day-num,
+body[data-style="h"] .now-pill,
+body[data-style="h"] .drag-axis-pill,
+body[data-style="h"] .drag-time-badge {
+  border-radius: 0;
+}
+
+body[data-style="h"] .style-slider {
+  border-radius: 0;
+  height: 8px;
+}
+
+body[data-style="h"] .style-slider::-webkit-slider-thumb {
+  border-radius: 0;
+  width: 16px;
+  height: 18px;
+}
+
+body[data-style="h"] .style-slider::-moz-range-thumb {
+  border-radius: 0;
+  width: 16px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   Teletext [P101 SCHED] & [P204 AI-LINK] Block Badges + Bento Telemetry Bays
+   ========================================================================== */
+
+body[data-style="h"] .insights-strip {
+  display: none;
+}
+
+body[data-style="h"] .bento-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+  animation: worldH_bentoRise 220ms steps(6, end);
+}
+
+body[data-style="h"] .bento-card {
+  position: relative;
+  background: var(--surface);
+  background-image: linear-gradient(to right, var(--line-subtle) 1px, transparent 1px);
+  background-size: 24px 100%;
+  padding: 11px 13px;
+}
+
+body[data-style="h"] .bento-card::after {
+  content: "+";
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--accent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+body[data-style="h"] .bento-bar-track {
+  border-radius: 0;
+  border: 1px solid var(--line);
+  padding: 1px;
+  height: 9px;
+}
+
+body[data-style="h"] .bento-bar-seg {
+  border-radius: 0;
+}
+
+/* Teletext P101 Header Strip inside #scheduleView */
+body[data-style="h"] .schedule-card::before {
+  content: "[P101 SCHED]  CEEFAX VECTOR TIMEBASE // 15M LOCK";
+  display: block;
+  padding: 5px 12px;
+  font-family: "Silkscreen", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-bottom: 1.5px solid var(--line);
+}
+
+body.dark[data-style="h"] .schedule-card::before {
+  background: rgba(51, 255, 102, 0.12);
+  color: #33ff66;
+  text-shadow: 0 0 8px rgba(51, 255, 102, 0.45);
+}
+
+/* Teletext P204 Header Strip + Phosphor Command Terminal #aiChatPanel */
+body[data-style="h"] .ai-chat-panel::before {
+  content: "[P204 AI-LINK]  TELETEXT COMMAND BUS";
+  display: block;
+  padding: 5px 12px;
+  font-family: "Silkscreen", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  background: var(--accent);
+  color: #fbf8ec;
+  border-bottom: 1.5px solid var(--line);
+  flex-shrink: 0;
+}
+
+body.dark[data-style="h"] .ai-chat-panel::before {
+  background: #33ff66;
+  color: #040b06;
+}
+
+body[data-style="h"] .ai-chat-panel {
+  background: var(--surface);
+}
+
+body[data-style="h"] .chat-online-dot {
+  border-radius: 0;
+  width: 7px;
+  height: 7px;
+  animation: worldH_blink 1.1s steps(2, start) infinite;
+}
+
+body[data-style="h"] .composer-box {
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  padding: 7px 8px 7px 10px;
+}
+
+body[data-style="h"] .composer-box::before {
+  content: ">_";
+  align-self: center;
+  font-family: "Silkscreen", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  animation: worldH_blink 1s steps(2, start) infinite;
+  flex-shrink: 0;
+}
+
+body[data-style="h"] .chat-delete-list li {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+body[data-style="h"] .chat-delete-list input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+body[data-style="h"] .chat-delete-confirm {
+  background: #a61b46;
+  color: #fbf8ec;
+  border: 1px solid #7d1233;
+}
+
+body[data-style="h"] .chat-delete-confirm:hover:not(:disabled) {
+  background: #8c1539;
+}
+
+body.dark[data-style="h"] .chat-delete-confirm {
+  background: rgba(255, 56, 152, 0.22);
+  color: #ffc2e0;
+  border: 1px solid #ff3898;
+}
+
+/* ==========================================================================
+   Calendar Grid & Vector Reticle Event Cards
+   ========================================================================== */
+
+body[data-style="h"] .current-line {
+  background: var(--coral);
+  box-shadow: 0 0 8px var(--coral);
+}
+
+body[data-style="h"] .current-line::before {
+  border-radius: 0;
+  width: 8px;
+  height: 8px;
+  top: -3px;
+  left: -4px;
+}
+
+/* Grid-Positioned Event Cards */
+body[data-style="h"] #scheduleView .event,
+body[data-style="h"] .day-column .event {
+  border-radius: 0;
+  border: 1.5px solid var(--line);
+  border-left-width: 3.5px;
+  box-shadow: inset 0 0 10px rgba(16, 124, 107, 0.06);
+  transition:
+    left 180ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    width 180ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    transform 120ms steps(4, end),
+    box-shadow 140ms ease,
+    border-color 140ms ease;
+}
+
+body.dark[data-style="h"] #scheduleView .event,
+body.dark[data-style="h"] .day-column .event {
+  box-shadow: inset 0 0 12px rgba(51, 255, 102, 0.08), 0 0 10px rgba(51, 255, 102, 0.08);
+}
+
+/* Corner [+] Reticle Ticks on Event Cards */
+body[data-style="h"] #scheduleView .event::before,
+body[data-style="h"] .day-column .event::before {
+  content: "+";
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+body[data-style="h"] #scheduleView .event::after,
+body[data-style="h"] .day-column .event::after {
+  content: "+";
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+body[data-style="h"] #scheduleView .event.is-resizing,
+body[data-style="h"] .day-column .event.is-resizing {
+  transition: none;
+}
+
+body[data-style="h"] #scheduleView .event:not(.is-resizing):not(.drag-origin):hover,
+body[data-style="h"] .day-column .event:not(.is-resizing):not(.drag-origin):hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px var(--accent-soft);
+  text-shadow: -0.8px 0 rgba(212, 28, 103, 0.55), 0.8px 0 rgba(29, 78, 216, 0.55);
+}
+
+body.dark[data-style="h"] #scheduleView .event:not(.is-resizing):not(.drag-origin):hover,
+body.dark[data-style="h"] .day-column .event:not(.is-resizing):not(.drag-origin):hover {
+  box-shadow: 0 0 18px rgba(51, 255, 102, 0.28);
+  text-shadow: -1px 0 rgba(255, 56, 152, 0.78), 1px 0 rgba(0, 229, 255, 0.78);
+}
+
+/* Keep bottom 15-min resize handle grabbable above ::after */
+body[data-style="h"] #scheduleView .event .event-resize-handle,
+body[data-style="h"] .day-column .event .event-resize-handle {
+  left: 12px;
+  right: 6px;
+  bottom: 0;
+  height: 8px;
+  z-index: 6;
+  pointer-events: auto;
+}
+
+body[data-style="h"] #scheduleView .event .event-resize-handle::after,
+body[data-style="h"] .day-column .event .event-resize-handle::after {
+  border-radius: 0;
+  height: 2px;
+}
+
+/* Restore .agenda-event Layout Rules */
+body[data-style="h"] .agenda-event {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  border: 1.5px solid var(--line);
+  border-left-width: 4px;
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="h"] .agenda-event:hover {
+  border-color: var(--accent);
+  text-shadow: -0.7px 0 rgba(212, 28, 103, 0.5), 0.7px 0 rgba(29, 78, 216, 0.5);
+}
+
+body.dark[data-style="h"] .agenda-event:hover {
+  text-shadow: -0.9px 0 rgba(255, 56, 152, 0.75), 0.9px 0 rgba(0, 229, 255, 0.75);
+}
+
+/* Explicit Drag Floating, Snap Target & Ghost Preview Styling */
+body[data-style="h"] .ios-drag-floating {
+  border-radius: 0;
+  border: 1.5px solid var(--accent);
+  border-left-width: 3.5px;
+  box-shadow: 0 0 0 1px var(--accent), 0 14px 28px rgba(0, 0, 0, 0.26);
+}
+
+body.dark[data-style="h"] .ios-drag-floating {
+  box-shadow: 0 0 18px rgba(51, 255, 102, 0.34), 0 14px 32px rgba(0, 0, 0, 0.68);
+}
+
+body[data-style="h"] .ios-snap-target {
+  border-radius: 0;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+}
+
+body[data-style="h"] .event-ghost {
+  border-radius: 0;
+  border: 1.5px dashed var(--accent);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+  animation: worldH_ghostPulse 1.3s steps(4, end) infinite;
+}
+
+/* ==========================================================================
+   Keyframes (Namespaced worldH_*)
+   ========================================================================== */
+
+@keyframes worldH_blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.18; }
+}
+
+@keyframes worldH_scanRoll {
+  from { transform: translateY(0); }
+  to { transform: translateY(720%); }
+}
+
+@keyframes worldH_bentoRise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes worldH_ghostPulse {
+  0%, 100% { opacity: 0.96; }
+  50% { opacity: 0.62; }
+}
+
+/* ==========================================================================
+   Responsive & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  body[data-style="h"] .app-shell {
+    margin-top: 0;
+    margin-bottom: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 14px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+    box-shadow: none;
+  }
+
+  body[data-style="h"] .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  body[data-style="h"] .bento-row {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-style="h"] .bottom-nav {
+    border-radius: 0;
+    border-top: 1.5px solid var(--line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="h"] .worldH-crt-overlay::after,
+  body[data-style="h"] .bento-row,
+  body[data-style="h"] .chat-online-dot,
+  body[data-style="h"] .composer-box::before,
+  body[data-style="h"] .event-ghost {
+    animation: none !important;
+  }
+}

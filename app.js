@@ -2,6 +2,7 @@ import {
   CATEGORY_TO_COLOR,
   COLOR_TO_CATEGORY,
   VALID_COLORS as SWATCH_COLORS,
+  addDaysIso,
   detectConflicts,
   doesEventOccurOnDate,
   expandEventsForWeek,
@@ -10,6 +11,7 @@ import {
   getDisplayDayOrder as engineDisplayDayOrder,
   getMondayIndex,
   getStartOfWeek,
+  isValidIsoDate,
   normalizeEventRecord,
   parseIsoDate,
   snap15,
@@ -154,7 +156,8 @@ const DEFAULT_SETTINGS = {
   timeFormat: '12h', // '12h' | '24h'
   weekStart: 'mon', // 'mon' | 'sun'
   startHour: 8,
-  endHour: 20
+  endHour: 20,
+  aiModel: 'auto'
 };
 
 function createSampleEvents(refDate = new Date(), weekStartPref = DEFAULT_SETTINGS.weekStart) {
@@ -178,6 +181,9 @@ function loadSettings() {
     const merged = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
     if (!VALID_UI_STYLES.has(merged.uiStyle)) {
       merged.uiStyle = DEFAULT_SETTINGS.uiStyle;
+    }
+    if (typeof merged.aiModel !== 'string' || !merged.aiModel.trim()) {
+      merged.aiModel = DEFAULT_SETTINGS.aiModel;
     }
     return merged;
   } catch {
@@ -408,6 +414,7 @@ const state = {
   aiBatchDrafts: [], // Multi-event ghost previews
   pendingClarification: null, // Incomplete draft waiting on user follow-up
   chatMessages: [createWelcomeMessage()],
+  modelCatalog: null,
   isSendingChat: false,
   inspectorMode: 'edit', // 'edit' | 'create'
   inspectorEventId: null,
@@ -784,17 +791,21 @@ function getGridBounds(eventsList) {
     minHour = Math.min(minHour, Math.floor(ev.start));
     maxHour = Math.max(maxHour, Math.ceil(ev.start + ev.duration));
   }
-  if (state.aiDraft && state.aiDraft.start !== null) {
-    const durHours = (state.aiDraft.durationMinutes || 60) / 60;
-    minHour = Math.min(minHour, Math.floor(state.aiDraft.start));
-    maxHour = Math.max(maxHour, Math.ceil(state.aiDraft.start + durHours));
-  }
-  for (const bd of state.aiBatchDrafts || []) {
-    if (bd.included && bd.start !== null) {
-      const durHours = (bd.durationMinutes || 60) / 60;
-      minHour = Math.min(minHour, Math.floor(bd.start));
-      maxHour = Math.max(maxHour, Math.ceil(bd.start + durHours));
+  const expandForDraft = (d) => {
+    if (!d || d.start === null || d.start === undefined) return;
+    const split = computeDraftMidnightSplit(d);
+    minHour = Math.min(minHour, Math.floor(d.start));
+    if (split.crossesMidnight && split.day2Duration > 0) {
+      minHour = Math.min(minHour, 0);
+      maxHour = 24;
+    } else {
+      const durHours = (d.durationMinutes || 60) / 60;
+      maxHour = Math.max(maxHour, Math.ceil(d.start + durHours));
     }
+  };
+  expandForDraft(state.aiDraft);
+  for (const bd of state.aiBatchDrafts || []) {
+    if (bd.included) expandForDraft(bd);
   }
 
   return {
@@ -847,7 +858,8 @@ function renderCalendar() {
 
   const dayColumnsHtml = dayIndices.map((dayIndex) => {
     const dateObj = getDateForDayIndex(dayIndex);
-    const isToday = toIsoDate(dateObj) === todayIso;
+    const colDateIso = toIsoDate(dateObj);
+    const isToday = colDateIso === todayIso;
     const isWeekend = dayIndex >= 5;
 
     const slotsHtml = Array.from({ length: totalHours }, () =>
@@ -887,17 +899,17 @@ function renderCalendar() {
 
     let ghostHtml = '';
     const ghostItems = [];
-    if (state.aiDraft && state.aiDraft.start !== null && state.aiDraft.days.includes(dayIndex)) {
-      ghostItems.push(state.aiDraft);
+    if (state.aiDraft && state.aiDraft.start !== null) {
+      ghostItems.push(...collectDayGhosts(state.aiDraft, dayIndex, colDateIso));
     }
     for (const bd of state.aiBatchDrafts || []) {
-      if (bd.included && bd.start !== null && bd.days.includes(dayIndex)) {
-        ghostItems.push(bd);
+      if (bd.included && bd.start !== null) {
+        ghostItems.push(...collectDayGhosts(bd, dayIndex, colDateIso));
       }
     }
     if (ghostItems.length) {
       ghostHtml = ghostItems.map((g) => {
-        const durHours = (g.durationMinutes || 60) / 60;
+        const durHours = g.durationHours;
         const top = (g.start - gridStart) * HOUR_HEIGHT + 2;
         const height = Math.max(26, durHours * HOUR_HEIGHT - 4);
         const ghostColor = CATEGORY_TO_COLOR[g.category] || 'mint';
@@ -1672,11 +1684,200 @@ function renderAll() {
 }
 
 /* ==========================================================================
+   AI Model Catalog & Provider Status
+   ========================================================================== */
+
+const PROVIDER_SHORT_LABELS = {
+  'workers-ai': 'Workers AI',
+  gemini: 'Gemini',
+  groq: 'Groq',
+  openrouter: 'OpenRouter',
+  sambanova: 'SambaNova',
+  local: 'Local rules',
+  'local-rules': 'Local rules',
+  'local-fallback': 'Local rules'
+};
+
+const PROVIDER_BADGE_LABELS = {
+  'workers-ai': 'Workers AI + Rules',
+  gemini: 'Gemini + Rules',
+  groq: 'Groq + Rules',
+  openrouter: 'OpenRouter + Rules',
+  sambanova: 'SambaNova + Rules',
+  local: 'Local rules',
+  'local-rules': 'Local rules',
+  'local-fallback': 'Local rules'
+};
+
+function getProviderKeyFromSource(source) {
+  const s = String(source || '').toLowerCase();
+  if (s.startsWith('workers-ai')) return 'workers-ai';
+  if (s.startsWith('gemini')) return 'gemini';
+  if (s.startsWith('groq')) return 'groq';
+  if (s.startsWith('openrouter')) return 'openrouter';
+  if (s.startsWith('sambanova')) return 'sambanova';
+  if (s.startsWith('local')) return 'local-rules';
+  return '';
+}
+
+function formatSourcePill(source) {
+  const key = getProviderKeyFromSource(source);
+  return PROVIDER_SHORT_LABELS[key] || 'Smart AI';
+}
+
+function formatEngineBadge(source) {
+  const key = getProviderKeyFromSource(source);
+  return PROVIDER_BADGE_LABELS[key] || 'Local rules';
+}
+
+function getSelectedAiModelId() {
+  return state.settings.aiModel || 'auto';
+}
+
+function getFallbackModelsCatalog() {
+  return {
+    defaultModelId: 'auto',
+    resolvedAutoModelId: 'local/rules',
+    providers: {
+      local: {
+        id: 'local',
+        label: 'Local Deterministic Engine',
+        configured: true,
+        envVars: [],
+        signupUrl: null,
+        freeQuotaSummary: 'Unlimited · 0ms · 100% offline calendar rules'
+      }
+    },
+    models: [
+      {
+        id: 'local/rules',
+        provider: 'local',
+        model: 'local-rules',
+        label: 'Offline Local Rules',
+        badge: '0ms · Offline',
+        speedTier: 'instant',
+        freeOnly: true,
+        configured: true
+      }
+    ]
+  };
+}
+
+function syncModelStatusUi() {
+  const catalog = state.modelCatalog || getFallbackModelsCatalog();
+  const models = Array.isArray(catalog.models) ? catalog.models : [];
+  const providers = catalog.providers || {};
+  const selectedId = getSelectedAiModelId();
+  const effectiveId = selectedId === 'auto' ? (catalog.resolvedAutoModelId || 'local/rules') : selectedId;
+  const model = models.find((m) => m.id === effectiveId) || models.find((m) => m.id === 'local/rules') || null;
+  const provider = model ? providers[model.provider] : null;
+
+  const pill = document.getElementById('chatModelStatusPill');
+  const badge = document.getElementById('chatEngineBadge');
+
+  if (!model || model.id === 'local/rules' || model.provider === 'local') {
+    if (pill) {
+      pill.textContent = 'Local rules';
+      pill.classList.remove('is-ready');
+      pill.title = provider?.freeQuotaSummary || '100% offline deterministic engine';
+    }
+    if (badge) badge.textContent = 'Local rules';
+    return;
+  }
+
+  const shortProvider = PROVIDER_SHORT_LABELS[model.provider] || model.provider;
+  if (model.configured === true) {
+    if (pill) {
+      pill.textContent = `${shortProvider} · Ready`;
+      pill.classList.add('is-ready');
+      pill.title = `${model.label} (${provider?.freeQuotaSummary || 'Ready'})`;
+    }
+    if (badge) badge.textContent = formatEngineBadge(model.provider);
+  } else {
+    const envHint = provider?.envVars?.[0] || 'API key';
+    if (pill) {
+      pill.textContent = `Needs ${envHint}`;
+      pill.classList.remove('is-ready');
+      pill.title = `Set ${provider?.envVars?.join(', ') || envHint} to enable ${model.label}; falls back to Local rules`;
+    }
+    if (badge) badge.textContent = 'Local rules';
+  }
+}
+
+function populateModelSelect(catalog) {
+  const select = document.getElementById('chatModelSelect');
+  if (!select) return;
+  const models = Array.isArray(catalog?.models) ? catalog.models : [];
+  const providers = catalog?.providers || {};
+
+  select.innerHTML = '';
+  const autoOpt = document.createElement('option');
+  autoOpt.value = 'auto';
+  autoOpt.textContent = 'Auto (Best Free Available)';
+  select.appendChild(autoOpt);
+
+  const readyModels = models.filter((m) => m.configured === true);
+  const unconfiguredModels = models.filter((m) => m.configured !== true);
+
+  if (readyModels.length) {
+    const readyGroup = document.createElement('optgroup');
+    readyGroup.label = 'Ready Free Models';
+    for (const m of readyModels) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      const pShort = PROVIDER_SHORT_LABELS[m.provider] || m.provider;
+      opt.textContent = m.badge ? `${m.label} · ${pShort} (${m.badge})` : `${m.label} · ${pShort}`;
+      readyGroup.appendChild(opt);
+    }
+    select.appendChild(readyGroup);
+  }
+
+  if (unconfiguredModels.length) {
+    const needsKeyGroup = document.createElement('optgroup');
+    needsKeyGroup.label = 'Needs API Key';
+    for (const m of unconfiguredModels) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      const pShort = PROVIDER_SHORT_LABELS[m.provider] || m.provider;
+      const keyHint = providers[m.provider]?.envVars?.[0] || 'API key';
+      opt.textContent = `${m.label} · ${pShort} (needs ${keyHint})`;
+      needsKeyGroup.appendChild(opt);
+    }
+    select.appendChild(needsKeyGroup);
+  }
+
+  const savedId = getSelectedAiModelId();
+  const hasSaved = [...select.options].some((o) => o.value === savedId);
+  select.value = hasSaved ? savedId : 'auto';
+  if (!hasSaved && state.settings.aiModel !== 'auto') {
+    state.settings.aiModel = 'auto';
+    saveSettings();
+  }
+}
+
+async function initAiModels() {
+  let catalog = null;
+  try {
+    const resp = await fetch('/api/models', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('Models endpoint unavailable');
+    const data = await resp.json();
+    if (data && Array.isArray(data.models)) {
+      catalog = data;
+    }
+  } catch {
+    catalog = null;
+  }
+  state.modelCatalog = catalog || getFallbackModelsCatalog();
+  populateModelSelect(state.modelCatalog);
+  syncModelStatusUi();
+}
+
+/* ==========================================================================
    Natural-Language Parser & Multi-Turn Conversational AI Chatbox
    ========================================================================== */
 
 function buildScheduleContext() {
-  return getWeekOccurrences(false).map((o) => ({
+  return getWeekOccurrences(false).slice(0, 50).map((o) => ({
     id: o.eventId || o.id,
     title: o.title,
     day: o.day,
@@ -1688,16 +1889,102 @@ function buildScheduleContext() {
   }));
 }
 
+function buildSavedEventsContext() {
+  return state.events.slice(0, 60).map((ev) => ({
+    id: ev.id,
+    title: ev.title,
+    day: ev.day,
+    start: ev.start,
+    duration: ev.duration,
+    repeat: ev.repeat,
+    category: ev.category,
+    startDate: ev.startDate || null,
+    endDate: ev.endDate || null,
+    exdates: Array.isArray(ev.exdates) ? [...ev.exdates] : []
+  }));
+}
+
+function normalizeLocalPlannerResponse(localRes, prompt, payload, meta = {}) {
+  const source = meta.source || 'local-rules';
+  const res = localRes && typeof localRes === 'object' ? { ...localRes } : { intent: 'create' };
+  const intent = res.intent || 'create';
+
+  const event = res.event ? { ...res.event, source } : null;
+  const events = Array.isArray(res.events)
+    ? res.events.map((ev) => ({ ...ev, source }))
+    : (event ? [event] : []);
+  const updates = Array.isArray(res.updates) && res.updates.length
+    ? res.updates
+    : (res.update ? [res.update] : []);
+  const deleteCommand = res.deleteCommand
+    || (intent === 'delete' ? parseDeleteCommand(prompt, { currentDate: payload.currentDate }) : null);
+
+  let actions = Array.isArray(res.actions) && res.actions.length ? res.actions : null;
+  if (!actions) {
+    if (intent === 'delete') {
+      actions = [{ type: 'delete', deleteCommand }];
+    } else if (intent === 'update') {
+      actions = [{ type: 'update', updates, clarificationNeeded: Boolean(res.clarificationNeeded), clarificationQuestion: res.clarificationQuestion || null }];
+    } else if (intent === 'autofind') {
+      actions = [{ type: 'autofind', autofind: res.autofind || null, event }];
+    } else if (intent === 'query') {
+      actions = [{
+        type: 'query',
+        queryType: res.queryType || 'agenda',
+        answer: res.answer || '',
+        suggestedSlots: res.suggestedSlots || [],
+        matchedEvents: res.matchedEvents || []
+      }];
+    } else {
+      actions = [{ type: 'create', items: events }];
+    }
+  }
+
+  return {
+    ...res,
+    intent,
+    actions,
+    event,
+    events,
+    update: res.update || updates[0] || null,
+    updates,
+    deleteCommand,
+    source,
+    modelId: meta.modelId || 'local/rules',
+    provider: meta.provider || 'local',
+    fallbackUsed: Boolean(meta.fallbackUsed),
+    fallbackReason: meta.fallbackReason ?? null,
+    warning: meta.warning ?? null
+  };
+}
+
 async function parseEventPrompt(prompt) {
+  const selectedModelId = getSelectedAiModelId();
   const payload = {
     prompt,
+    modelId: selectedModelId,
     currentDate: toIsoDate(new Date()),
     weekStart: toIsoDate(state.weekStart),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     startHour: state.settings.startHour,
     endHour: state.settings.endHour,
-    scheduleContext: buildScheduleContext()
+    scheduleContext: buildScheduleContext(),
+    savedEventsContext: buildSavedEventsContext()
   };
+
+  if (selectedModelId === 'local/rules') {
+    const badge = document.getElementById('chatEngineBadge');
+    if (badge) badge.textContent = 'Local rules';
+    const localRes = parsePlannerCommand(prompt, payload);
+    return normalizeLocalPlannerResponse(localRes, prompt, payload, {
+      source: 'local-rules',
+      modelId: 'local/rules',
+      provider: 'local',
+      fallbackUsed: false,
+      fallbackReason: null,
+      warning: null
+    });
+  }
 
   try {
     const response = await fetch('/api/parse', {
@@ -1707,32 +1994,53 @@ async function parseEventPrompt(prompt) {
     });
     if (!response.ok) throw new Error('Parser unavailable');
     const data = await response.json();
+    const source = data.source || 'local-rules';
     const badge = document.getElementById('chatEngineBadge');
     if (badge) {
-      badge.textContent = data.source?.startsWith('openrouter') ? 'OpenRouter + Rules' : data.source?.startsWith('gemini') ? 'Gemini + Rules' : 'Local rules';
+      badge.textContent = formatEngineBadge(source);
     }
-    const event = data.event ? { ...data.event, source: data.source || 'AI' } : null;
-    const events = Array.isArray(data.events) ? data.events.map((ev) => ({ ...ev, source: data.source || 'AI' })) : (event ? [event] : []);
+    const event = data.event ? { ...data.event, source } : null;
+    const events = Array.isArray(data.events) ? data.events.map((ev) => ({ ...ev, source })) : (event ? [event] : []);
+    const updates = Array.isArray(data.updates) && data.updates.length
+      ? data.updates
+      : (data.update ? [data.update] : []);
     return {
       ...data,
       intent: data.intent || 'create',
+      actions: Array.isArray(data.actions) ? data.actions : [],
       event,
       events,
-      source: data.source || 'AI'
+      update: data.update || updates[0] || null,
+      updates,
+      source
     };
   } catch {
     const badge = document.getElementById('chatEngineBadge');
-    if (badge) badge.textContent = 'Local parser';
+    if (badge) badge.textContent = 'Local rules';
     const localRes = parsePlannerCommand(prompt, payload);
-    const event = localRes.event ? { ...localRes.event, source: 'local-fallback' } : null;
-    const events = Array.isArray(localRes.events) ? localRes.events.map((ev) => ({ ...ev, source: 'local-fallback' })) : (event ? [event] : []);
-    return {
-      ...localRes,
-      event,
-      events,
-      source: 'local-fallback'
-    };
+    return normalizeLocalPlannerResponse(localRes, prompt, payload, {
+      source: 'local-rules',
+      modelId: 'local/rules',
+      provider: 'local',
+      fallbackUsed: true,
+      fallbackReason: 'provider_error',
+      warning: 'Offline or server unreachable — used local rules.'
+    });
   }
+}
+
+function buildFallbackNoticeHtml(res) {
+  if (!res || !res.fallbackUsed) return '';
+  const reasonMap = {
+    unconfigured_key: 'API key not configured for this provider — fell back to local rules.',
+    rate_limited: 'Free-tier rate limit reached — fell back to local rules.',
+    timeout: 'AI provider timed out — fell back to local rules.',
+    invalid_json: 'AI provider returned invalid JSON — fell back to local rules.',
+    provider_error: 'AI provider unavailable — fell back to local rules.',
+    unknown_model: 'Selected model is unavailable — fell back to local rules.'
+  };
+  const text = res.warning || reasonMap[res.fallbackReason] || 'Fell back to local rules.';
+  return `<div class="chat-fallback-notice" role="status">⚠ ${escapeHtml(text)}</div>`;
 }
 
 function normalizeRepeatLabel(rec) {
@@ -1740,7 +2048,145 @@ function normalizeRepeatLabel(rec) {
   return map[String(rec || 'once').toLowerCase()] || 'Once';
 }
 
+function computeDraftMidnightSplit(draft) {
+  if (!draft || draft.start === null || draft.start === undefined) {
+    return { crossesMidnight: false, overflowMinutes: 0, day1Duration: 1, day2Duration: 0 };
+  }
+  const totalHours = Math.max(0.25, (draft.durationMinutes || 60) / 60);
+  const rawEnd = draft.start + totalHours;
+  const computedOverflowMins = rawEnd > 24 + 0.001 ? Math.round((rawEnd - 24) * 60) : 0;
+  const parsedOverflowMins = Number(draft.overflowMinutes) > 0 ? Number(draft.overflowMinutes) : 0;
+  const overflowMinutes = computedOverflowMins > 0
+    ? computedOverflowMins
+    : (draft.crossesMidnight ? parsedOverflowMins : 0);
+  const crossesMidnight = overflowMinutes > 0;
+  if (!crossesMidnight) {
+    return {
+      crossesMidnight: false,
+      overflowMinutes: 0,
+      day1Duration: Math.min(Math.max(0.25, 24 - draft.start), totalHours),
+      day2Duration: 0
+    };
+  }
+  return {
+    crossesMidnight: true,
+    overflowMinutes,
+    day1Duration: Math.max(0.25, snap15(24 - draft.start)),
+    day2Duration: Math.max(0.25, snap15(overflowMinutes / 60))
+  };
+}
+
+function collectDayGhosts(draft, dayIndex, colDateIso) {
+  if (!draft || draft.start === null || draft.start === undefined || !Array.isArray(draft.days) || !draft.days.length) {
+    return [];
+  }
+  const split = computeDraftMidnightSplit(draft);
+  const ghosts = [];
+  const titleBase = draft.title || 'New event';
+
+  const hasExplicitDates = draft.repeat === 'Once'
+    && ((Array.isArray(draft.dates) && draft.dates.length > 0) || (isValidIsoDate(draft.startDate) && draft.days.length === 1));
+
+  if (hasExplicitDates && colDateIso) {
+    draft.days.forEach((dIdx, idx) => {
+      const targetIso = draft.dates?.[idx] || (draft.days.length === 1 ? draft.startDate : null) || toIsoDate(getDateForDayIndex(dIdx));
+      if (targetIso === colDateIso) {
+        ghosts.push({
+          title: titleBase,
+          start: draft.start,
+          durationHours: split.crossesMidnight ? split.day1Duration : (draft.durationMinutes || 60) / 60,
+          category: draft.category
+        });
+      }
+      if (split.crossesMidnight && split.day2Duration > 0 && isValidIsoDate(targetIso) && addDaysIso(targetIso, 1) === colDateIso) {
+        ghosts.push({
+          title: `${titleBase} (cont.)`,
+          start: 0,
+          durationHours: split.day2Duration,
+          category: draft.category
+        });
+      }
+    });
+    return ghosts;
+  }
+
+  if (draft.days.includes(dayIndex)) {
+    ghosts.push({
+      title: titleBase,
+      start: draft.start,
+      durationHours: split.crossesMidnight ? split.day1Duration : (draft.durationMinutes || 60) / 60,
+      category: draft.category
+    });
+  }
+  if (split.crossesMidnight && split.day2Duration > 0 && draft.days.includes((dayIndex + 6) % 7)) {
+    ghosts.push({
+      title: `${titleBase} (cont.)`,
+      start: 0,
+      durationHours: split.day2Duration,
+      category: draft.category
+    });
+  }
+  return ghosts;
+}
+
+function detectDraftConflicts(weekOccs, draft) {
+  if (!draftIsReady(draft)) return [];
+  const split = computeDraftMidnightSplit(draft);
+  const hits = [];
+  const seenKeys = new Set();
+  const pushUnique = (list) => {
+    for (const occ of list) {
+      const key = occ.occurrenceKey || `${occ.id}::${occ.dateIso}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        hits.push(occ);
+      }
+    }
+  };
+
+  if (draft.repeat === 'Once' && Array.isArray(draft.dates) && draft.dates.length) {
+    draft.days.forEach((dayIdx, idx) => {
+      const dateIso = draft.dates[idx] || (draft.days.length === 1 ? draft.startDate : null);
+      pushUnique(detectConflicts(weekOccs, {
+        days: [dayIdx],
+        dateIso: isValidIsoDate(dateIso) ? dateIso : undefined,
+        start: draft.start,
+        duration: split.crossesMidnight ? split.day1Duration : (draft.durationMinutes || 60) / 60
+      }));
+      if (split.crossesMidnight && split.day2Duration > 0) {
+        pushUnique(detectConflicts(weekOccs, {
+          days: [(dayIdx + 1) % 7],
+          dateIso: isValidIsoDate(dateIso) ? addDaysIso(dateIso, 1) : undefined,
+          start: 0,
+          duration: split.day2Duration
+        }));
+      }
+    });
+    return hits;
+  }
+
+  pushUnique(detectConflicts(weekOccs, {
+    days: draft.days,
+    start: draft.start,
+    duration: split.crossesMidnight ? split.day1Duration : (draft.durationMinutes || 60) / 60
+  }));
+
+  if (split.crossesMidnight && split.day2Duration > 0) {
+    const day2Days = [...new Set(draft.days.map((x) => (x + 1) % 7))];
+    pushUnique(detectConflicts(weekOccs, {
+      days: day2Days,
+      start: 0,
+      duration: split.day2Duration
+    }));
+  }
+  return hits;
+}
+
 function parsedToDraft(parsed) {
+  const excludeDays = Array.isArray(parsed.excludeDays)
+    ? [...new Set(parsed.excludeDays.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))]
+    : [];
+
   let days = Array.isArray(parsed.recurrenceDays) && parsed.recurrenceDays.length
     ? [...new Set(parsed.recurrenceDays)].filter((n) => n >= 0 && n <= 6)
     : (parsed.dayOfWeek !== null && parsed.dayOfWeek !== undefined ? [parsed.dayOfWeek] : []);
@@ -1748,17 +2194,37 @@ function parsedToDraft(parsed) {
   if (!days.length && parsed.recurrence === 'weekdays') days = [0, 1, 2, 3, 4];
   else if (!days.length && parsed.recurrence === 'daily') days = [0, 1, 2, 3, 4, 5, 6];
 
-  const start = parsed.startTime ? snap15(timeInputToFloat(parsed.startTime)) : null;
+  if (excludeDays.length && days.length) {
+    days = days.filter((d) => !excludeDays.includes(d));
+  }
+
+  const rawStart = parsed.startTime ? timeInputToFloat(parsed.startTime) : null;
+  const start = rawStart !== null ? Math.min(23.75, snap15(rawStart)) : null;
+  const durationMinutes = Math.max(15, Math.round((parsed.durationMinutes || 60) / 15) * 15);
+  const dates = Array.isArray(parsed.dates)
+    ? parsed.dates.filter(isValidIsoDate)
+    : (isValidIsoDate(parsed.date) ? [parsed.date] : (isValidIsoDate(parsed.startDate) ? [parsed.startDate] : []));
+
+  const computedOverflow = start !== null && start + durationMinutes / 60 > 24.001
+    ? Math.round((start + durationMinutes / 60 - 24) * 60)
+    : 0;
+  const parsedOverflow = Number(parsed.overflowMinutes) > 0 ? Number(parsed.overflowMinutes) : 0;
+  const overflowMinutes = Math.max(computedOverflow, parsed.crossesMidnight ? parsedOverflow : 0);
+  const crossesMidnight = overflowMinutes > 0;
 
   return {
     title: (parsed.title || '').trim() || 'New event',
     days: days.sort((a, b) => a - b),
     start,
-    durationMinutes: Math.max(15, Math.round((parsed.durationMinutes || 60) / 15) * 15),
+    durationMinutes,
     category: CATEGORY_TO_COLOR[parsed.category] ? parsed.category : 'personal',
     repeat: normalizeRepeatLabel(parsed.recurrence),
     location: parsed.location || '',
-    startDate: parsed.startDate || null,
+    startDate: parsed.startDate || dates[0] || null,
+    dates,
+    excludeDays,
+    crossesMidnight,
+    overflowMinutes,
     reminderMinutes: parsed.reminderMinutes ?? null,
     source: parsed.source || 'local',
     status: 'draft' // 'draft' | 'added' | 'dismissed'
@@ -1770,24 +2236,192 @@ function mergeFollowUpDraft(pending, parsed) {
   const hasNewDays = next.days.length > 0;
   const hasNewStart = next.start !== null;
   const meaningfulTitle = parsed.title && parsed.title.toLowerCase() !== 'new event' && parsed.title.trim().length > 1;
+  const mergedStart = hasNewStart ? Math.min(23.75, next.start) : pending.start;
+  const mergedDurationMinutes = parsed.durationMinutes ? next.durationMinutes : pending.durationMinutes;
+
+  const computedOverflow = mergedStart !== null && mergedStart + mergedDurationMinutes / 60 > 24.001
+    ? Math.round((mergedStart + mergedDurationMinutes / 60 - 24) * 60)
+    : 0;
+  const overflowMinutes = parsed.durationMinutes || hasNewStart
+    ? Math.max(computedOverflow, next.overflowMinutes || 0)
+    : (pending.overflowMinutes || computedOverflow);
 
   return {
     ...pending,
     title: pending.title === 'New event' && meaningfulTitle ? next.title : pending.title,
     days: hasNewDays ? next.days : pending.days,
-    start: hasNewStart ? next.start : pending.start,
-    durationMinutes: parsed.durationMinutes ? next.durationMinutes : pending.durationMinutes,
+    start: mergedStart,
+    durationMinutes: mergedDurationMinutes,
     repeat: parsed.recurrence && parsed.recurrence !== 'once' ? next.repeat : pending.repeat,
     category: parsed.category && parsed.category !== 'personal' ? next.category : pending.category,
     location: next.location || pending.location,
+    startDate: (hasNewDays && next.startDate) ? next.startDate : (pending.startDate || next.startDate || null),
+    dates: (hasNewDays && next.dates?.length) ? next.dates : (pending.dates || []),
+    excludeDays: next.excludeDays?.length ? next.excludeDays : (pending.excludeDays || []),
+    crossesMidnight: overflowMinutes > 0,
+    overflowMinutes,
     reminderMinutes: next.reminderMinutes ?? pending.reminderMinutes ?? null,
     source: next.source,
     status: 'draft'
   };
 }
 
+function isSlotFollowUpReply(text, pending, parsedRes) {
+  if (!pending) return false;
+  if (parsedRes?.intent && parsedRes.intent !== 'create') return false;
+  const trimmed = String(text || '').trim();
+  if (/^(?:(?:please|can you|could you|would you)\s+)*(?:add|create|schedule|book|put|set up|make|plan|find|auto[-\s]?schedule|move|reschedule|shift|delete|remove|cancel|show|list|what|when|how)\b/i.test(trimmed)) {
+    return false;
+  }
+  const parsedEvent = parsedRes?.event || parsedRes;
+  const nextTitle = String(parsedEvent?.title || '').trim();
+  const pendingTitle = String(pending.title || '').trim();
+  if (
+    nextTitle
+    && nextTitle.toLowerCase() !== 'new event'
+    && nextTitle.length > 1
+    && pendingTitle.toLowerCase() !== 'new event'
+    && nextTitle.toLowerCase() !== pendingTitle.toLowerCase()
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function draftIsReady(draft) {
   return Boolean(draft && draft.title.trim() && draft.days.length > 0 && draft.start !== null);
+}
+
+function materializeDraftEvents(d) {
+  if (!draftIsReady(d)) return [];
+  const color = CATEGORY_TO_COLOR[d.category] || 'mint';
+  const title = d.title.trim();
+  const split = computeDraftMidnightSplit(d);
+  const hasExclusions = Array.isArray(d.excludeDays) && d.excludeDays.length > 0;
+  const isCanonicalDaily = d.repeat === 'Daily' && d.days.length === 7 && !hasExclusions;
+  const isCanonicalWeekdays = d.repeat === 'Weekdays'
+    && d.days.length === 5
+    && [0, 1, 2, 3, 4].every((x) => d.days.includes(x))
+    && !hasExclusions;
+
+  const makeRec = ({ day, start, duration, repeat, startDate, recTitle }) => normalizeEventRecord({
+    id: makeId(),
+    title: recTitle,
+    day,
+    start,
+    duration,
+    color,
+    category: d.category,
+    repeat,
+    startDate,
+    boundedStart: repeat === 'Once' || repeat === 'Biweekly',
+    location: (d.location || '').trim(),
+    notes: '',
+    reminderMinutes: d.reminderMinutes ?? null
+  }, state.events.length, state.weekStart, state.settings.weekStart);
+
+  const records = [];
+
+  if (isCanonicalDaily) {
+    const anchorDay = d.days[0] ?? 0;
+    const day1Date = d.startDate || toIsoDate(getDateForDayIndex(anchorDay));
+    records.push(makeRec({
+      day: anchorDay,
+      start: d.start,
+      duration: split.crossesMidnight ? split.day1Duration : Math.max(0.25, d.durationMinutes / 60),
+      repeat: 'Daily',
+      startDate: day1Date,
+      recTitle: title
+    }));
+    if (split.crossesMidnight && split.day2Duration > 0) {
+      records.push(makeRec({
+        day: (anchorDay + 1) % 7,
+        start: 0,
+        duration: split.day2Duration,
+        repeat: 'Daily',
+        startDate: isValidIsoDate(day1Date) ? addDaysIso(day1Date, 1) : toIsoDate(getDateForDayIndex((anchorDay + 1) % 7)),
+        recTitle: `${title} (cont.)`
+      }));
+    }
+    return records;
+  }
+
+  if (isCanonicalWeekdays) {
+    const day1Date = d.startDate || toIsoDate(getDateForDayIndex(0));
+    records.push(makeRec({
+      day: 0,
+      start: d.start,
+      duration: split.crossesMidnight ? split.day1Duration : Math.max(0.25, d.durationMinutes / 60),
+      repeat: 'Weekdays',
+      startDate: day1Date,
+      recTitle: title
+    }));
+    if (split.crossesMidnight && split.day2Duration > 0) {
+      for (const spillDay of [1, 2, 3, 4, 5]) {
+        records.push(makeRec({
+          day: spillDay,
+          start: 0,
+          duration: split.day2Duration,
+          repeat: 'Weekly',
+          startDate: toIsoDate(getDateForDayIndex(spillDay)),
+          recTitle: `${title} (cont.)`
+        }));
+      }
+    }
+    return records;
+  }
+
+  const effectiveRepeat = (d.repeat === 'Daily' || d.repeat === 'Weekdays') ? 'Weekly' : d.repeat;
+  d.days.forEach((dayIdx, idx) => {
+    const explicitDate = Array.isArray(d.dates) && isValidIsoDate(d.dates[idx]) ? d.dates[idx] : null;
+    const dateIso = explicitDate
+      || (d.days.length === 1 && isValidIsoDate(d.startDate) ? d.startDate : null)
+      || toIsoDate(getDateForDayIndex(dayIdx));
+
+    records.push(makeRec({
+      day: dayIdx,
+      start: d.start,
+      duration: split.crossesMidnight ? split.day1Duration : Math.max(0.25, d.durationMinutes / 60),
+      repeat: effectiveRepeat,
+      startDate: dateIso,
+      recTitle: title
+    }));
+
+    if (split.crossesMidnight && split.day2Duration > 0) {
+      const nextDayIdx = (dayIdx + 1) % 7;
+      const nextDateIso = isValidIsoDate(dateIso)
+        ? addDaysIso(dateIso, 1)
+        : toIsoDate(getDateForDayIndex(nextDayIdx));
+      records.push(makeRec({
+        day: nextDayIdx,
+        start: 0,
+        duration: split.day2Duration,
+        repeat: effectiveRepeat,
+        startDate: nextDateIso,
+        recTitle: `${title} (cont.)`
+      }));
+    }
+  });
+
+  return records;
+}
+
+function ensureWeekVisibleForDraft(draft) {
+  if (!draft || draft.repeat !== 'Once') return false;
+  const targetIso = (Array.isArray(draft.dates) && draft.dates.find(isValidIsoDate))
+    || (isValidIsoDate(draft.startDate) ? draft.startDate : null);
+  if (!targetIso) return false;
+  const targetDate = parseIsoDate(targetIso);
+  if (!targetDate) return false;
+
+  const targetWeekStart = getStartOfWeek(targetDate, state.settings.weekStart);
+  if (toIsoDate(targetWeekStart) !== toIsoDate(state.weekStart)) {
+    state.weekStart = targetWeekStart;
+    state.selectedDay = getMondayIndex(targetDate);
+    state.miniMonthDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
+    return true;
+  }
+  return false;
 }
 
 function buildAssistantSummaryHtml(draft) {
@@ -1804,24 +2438,83 @@ function buildAssistantSummaryHtml(draft) {
   return `<p>Ready to schedule <strong>${escapeHtml(draft.title)}</strong> on <strong>${escapeHtml(dayNames)}</strong> from <strong>${fmtRange(draft.start, durHours)}</strong> (${draft.durationMinutes} min · ${escapeHtml(draft.category)}).</p><p>Previewing on your calendar — adjust anything below or click <strong>Add to schedule</strong>.</p>`;
 }
 
-function buildDeleteReply(command) {
-  if (command.question) return { role: 'assistant', html: `<p>${escapeHtml(command.question)}</p>` };
+function collectExcludeDatesFromCommand(command) {
+  const dates = [];
+  if (Array.isArray(command?.excludeDates)) dates.push(...command.excludeDates);
+  if (Array.isArray(command?.targets)) {
+    for (const t of command.targets) {
+      if (Array.isArray(t?.excludeDates)) dates.push(...t.excludeDates);
+    }
+  }
+  return [...new Set(dates.filter(isValidIsoDate))];
+}
+
+function collectExcludeDaysFromCommand(command) {
+  const days = [];
+  if (Array.isArray(command?.excludeDays)) days.push(...command.excludeDays);
+  if (Array.isArray(command?.targets)) {
+    for (const t of command.targets) {
+      if (Array.isArray(t?.excludeDays)) days.push(...t.excludeDays);
+    }
+  }
+  return [...new Set(days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))];
+}
+
+function buildDeleteReply(command, extraMeta = {}) {
+  const fallbackHtml = extraMeta.fallbackHtml || '';
+  if (!command || command.question) {
+    return {
+      role: 'assistant',
+      html: `<p>${escapeHtml(command?.question || 'Which event should I remove?')}</p>`,
+      fallbackHtml
+    };
+  }
 
   const { matched, unmatchedLabels, selectAll } = matchEventsForDeleteCommand(command, state.events);
   if (!matched.length) {
-    return { role: 'assistant', html: `<p>No saved events match <strong>${escapeHtml(command.title)}</strong> with those details.</p>` };
+    return {
+      role: 'assistant',
+      html: `<p>No saved events match <strong>${escapeHtml(command.title || 'that request')}</strong> with those details.</p>`,
+      fallbackHtml
+    };
   }
 
-  const events = matched.map((event) => ({ ...event }));
+  const excludeDates = collectExcludeDatesFromCommand(command);
+  if (excludeDates.length && matched.some((ev) => ev.repeat !== 'Once' && excludeDates.some((dt) => doesEventOccurOnDate(ev, dt)))) {
+    return {
+      role: 'assistant',
+      html: `<p>One or more matching entries are recurring series, so excluding specific dates (${escapeHtml(excludeDates.join(', '))}) cannot be applied without splitting the series. Specify a single date to skip instead, for example “Delete Gym on ${escapeHtml(excludeDates[0])}”.</p>`,
+      fallbackHtml
+    };
+  }
+
+  const events = matched.map((event) => ({
+    ...event,
+    exdates: Array.isArray(event.exdates) ? [...event.exdates] : []
+  }));
   const partialNote = unmatchedLabels.length
     ? ` (no matches found for ${unmatchedLabels.map((l) => `<strong>${escapeHtml(l)}</strong>`).join(', ')})`
     : '';
+  const mode = command.mode || (command.occurrenceDate ? 'single-occurrence' : 'series');
+  const occurrenceDate = command.occurrenceDate || null;
+  const excludeDays = collectExcludeDaysFromCommand(command);
+
   return {
     role: 'assistant',
     html: selectAll
       ? `<p>Review the saved entries below, then confirm deletion${partialNote}.</p>`
       : '<p>Several entries match. Choose the one you want to delete.</p>',
-    deletion: { events, all: selectAll, selectedIndex: selectAll ? 0 : null, status: 'draft' }
+    fallbackHtml,
+    deletion: {
+      events,
+      all: selectAll,
+      selectedIndex: selectAll ? 0 : null,
+      mode,
+      occurrenceDate,
+      excludeDays,
+      source: extraMeta.source || 'local-rules',
+      status: 'draft'
+    }
   };
 }
 
@@ -1833,7 +2526,9 @@ function renderDeleteCard(msg) {
   const deletion = msg.deletion;
   if (deletion.status !== 'draft') {
     const labels = {
-      deleted: `Deleted ${eventCountLabel(deletion.count)}`,
+      deleted: deletion.mode === 'single-occurrence' && deletion.occurrenceDate
+        ? `Skipped ${eventCountLabel(deletion.count)} on ${escapeHtml(deletion.occurrenceDate)}`
+        : `Deleted ${eventCountLabel(deletion.count)}`,
       dismissed: 'Deletion dismissed',
       changed: 'These entries changed. Send the delete command again to review them.',
       undone: 'Deletion undone'
@@ -1845,6 +2540,11 @@ function renderDeleteCard(msg) {
   const entries = deletion.events.map((event, index) => {
     const details = [DAYS[event.day].full, fmtRange(event.start, event.duration), event.repeat];
     if (event.location) details.push(event.location);
+    if (deletion.mode === 'single-occurrence' && deletion.occurrenceDate) {
+      details.push(`Skip ${deletion.occurrenceDate} only`);
+    } else if (deletion.excludeDays?.length) {
+      details.push(`Except ${deletion.excludeDays.map((d) => DAYS[d].short).join(', ')}`);
+    }
     const body = `<span><strong>${escapeHtml(event.title)}</strong><small>${escapeHtml(details.join(' · '))}</small></span>`;
     if (!chooseOne) return `<li>${body}</li>`;
     return `<li><label>
@@ -1853,17 +2553,79 @@ function renderDeleteCard(msg) {
     </label></li>`;
   }).join('');
   const count = deletion.all ? deletion.events.length : 1;
+  const actionLabel = deletion.mode === 'single-occurrence' && deletion.occurrenceDate
+    ? `Skip ${eventCountLabel(count)} on ${deletion.occurrenceDate}`
+    : `Delete ${eventCountLabel(count)}`;
+
   return `
     <div class="chat-event-card" data-delete-msg="${escapeHtml(msg.id)}">
-      <div class="chat-card-head"><span class="field-label">Review deletion</span></div>
+      <div class="chat-card-head">
+        <span class="field-label">Review deletion</span>
+        <span class="status-pill">${escapeHtml(formatSourcePill(deletion.source))}</span>
+      </div>
       <ul class="chat-delete-list" aria-label="Matching calendar entries">${entries}</ul>
       <div class="chat-card-actions">
         <button type="button" class="secondary-btn chat-delete-dismiss">Dismiss</button>
         <button type="button" class="danger-btn chat-delete-confirm" ${deletion.selectedIndex === null ? 'disabled' : ''}>
-          Delete ${eventCountLabel(count)}
+          ${escapeHtml(actionLabel)}
         </button>
       </div>
     </div>`;
+}
+
+function applyDeleteExecution(selectedEvents, { mode = 'series', occurrenceDate = null, excludeDays = [] } = {}) {
+  let touchedCount = 0;
+  const excludeDaySet = new Set(Array.isArray(excludeDays) ? excludeDays : []);
+  const toRemoveIds = new Set();
+  const replacementRecords = [];
+
+  for (const target of selectedEvents) {
+    const live = state.events.find((e) => e.id === target.id);
+    if (!live) continue;
+
+    if (mode === 'single-occurrence' && isValidIsoDate(occurrenceDate)) {
+      if (live.repeat && live.repeat !== 'Once') {
+        live.exdates = [...new Set([...(live.exdates || []), occurrenceDate])];
+        touchedCount++;
+      } else {
+        toRemoveIds.add(live.id);
+        touchedCount++;
+      }
+      continue;
+    }
+
+    if (excludeDaySet.size > 0 && (live.repeat === 'Daily' || live.repeat === 'Weekdays')) {
+      const baseDays = live.repeat === 'Daily' ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
+      const remainingDays = baseDays.filter((d) => !excludeDaySet.has(d));
+      toRemoveIds.add(live.id);
+      for (const remDay of remainingDays) {
+        replacementRecords.push(normalizeEventRecord({
+          ...live,
+          id: makeId(),
+          uid: undefined,
+          day: remDay,
+          repeat: 'Weekly',
+          startDate: toIsoDate(getDateForDayIndex(remDay)),
+          boundedStart: false,
+          exdates: [...(live.exdates || [])]
+        }, state.events.length, state.weekStart, state.settings.weekStart));
+      }
+      touchedCount++;
+      continue;
+    }
+
+    toRemoveIds.add(live.id);
+    touchedCount++;
+  }
+
+  if (toRemoveIds.size > 0 || replacementRecords.length > 0) {
+    state.events = [
+      ...state.events.filter((event) => !toRemoveIds.has(event.id)),
+      ...replacementRecords
+    ];
+  }
+
+  return { touchedCount };
 }
 
 function commitChatDeletion(deletion) {
@@ -1872,9 +2634,9 @@ function commitChatDeletion(deletion) {
 
   const selected = deletion.all ? deletion.events : [singleEvent];
   const targets = new Map(selected.map((event) => [event.id, event]));
-  const removed = state.events.map((event, index) => ({ event, index })).filter(({ event }) => targets.has(event.id));
+  const matchedLive = state.events.filter((event) => targets.has(event.id));
   const reviewedFields = ['title', 'day', 'start', 'duration', 'repeat', 'location'];
-  if (removed.length !== targets.size || removed.some(({ event }) =>
+  if (matchedLive.length !== targets.size || matchedLive.some((event) =>
     reviewedFields.some((field) => event[field] !== targets.get(event.id)[field])
   )) {
     deletion.status = 'changed';
@@ -1882,56 +2644,168 @@ function commitChatDeletion(deletion) {
     return;
   }
 
-  const remaining = state.events.filter((event) => !targets.has(event.id));
   const previousSnapshot = cloneEventsList(state.events);
+  pushUndoState(`delete ${eventCountLabel(selected.length)}`);
+
+  const { touchedCount } = applyDeleteExecution(selected, {
+    mode: deletion.mode,
+    occurrenceDate: deletion.occurrenceDate,
+    excludeDays: deletion.excludeDays
+  });
+
   try {
-    saveEvents(remaining);
+    saveEvents(state.events);
   } catch {
+    state.events = cloneEventsList(previousSnapshot);
+    state.undoStack.pop();
+    syncUndoButtons();
     showToast('Could not save the deletion. Try again.');
     return;
   }
-  pushUndoState(`delete ${eventCountLabel(removed.length)}`);
-  state.events = remaining;
-  deletion.count = removed.length;
+
+  deletion.count = touchedCount;
   deletion.status = 'deleted';
   renderChatMessages();
   renderAll();
-  showToast(`Deleted ${eventCountLabel(removed.length)}`, () => {
-    saveEvents(previousSnapshot);
+  const toastLabel = deletion.mode === 'single-occurrence' && deletion.occurrenceDate
+    ? `Skipped ${eventCountLabel(touchedCount)} on ${deletion.occurrenceDate}`
+    : `Deleted ${eventCountLabel(touchedCount)}`;
+  showToast(toastLabel, () => {
     state.events = cloneEventsList(previousSnapshot);
+    saveEvents();
     deletion.status = 'undone';
     renderChatMessages();
     renderAll();
   });
 }
 
+function normalizeUpdateItem(u) {
+  const liveEv = state.events.find((x) => x.id === u.targetId);
+  const before = {
+    day: u.before?.day ?? liveEv?.day ?? 0,
+    start: u.before?.start ?? liveEv?.start ?? 9,
+    duration: u.before?.duration ?? liveEv?.duration ?? 1,
+    title: u.before?.title ?? liveEv?.title ?? u.targetTitle ?? 'Event',
+    repeat: u.before?.repeat ?? liveEv?.repeat ?? 'Once',
+    category: u.before?.category ?? liveEv?.category ?? 'personal'
+  };
+  const changes = u.changes || {};
+  const after = {
+    day: changes.day ?? before.day,
+    start: changes.start ?? before.start,
+    duration: changes.duration ?? before.duration,
+    category: changes.category ?? before.category
+  };
+  return {
+    targetId: u.targetId,
+    targetTitle: u.targetTitle || before.title,
+    scope: u.scope || 'series',
+    occurrenceDate: u.occurrenceDate || null,
+    before,
+    changes,
+    after,
+    afterTitle: changes.title || u.targetTitle || before.title
+  };
+}
+
+function applyUpdatesList(items) {
+  let appliedCount = 0;
+  for (const u of items) {
+    const ev = state.events.find((x) => x.id === u.targetId);
+    if (!ev) continue;
+    const nextCat = u.changes?.category && CATEGORY_TO_COLOR[u.changes.category] ? u.changes.category : ev.category;
+    const nextColor = u.changes?.category && CATEGORY_TO_COLOR[u.changes.category] ? CATEGORY_TO_COLOR[u.changes.category] : ev.color;
+
+    if (u.scope === 'single-occurrence' && ev.repeat !== 'Once' && isValidIsoDate(u.occurrenceDate)) {
+      ev.exdates = [...new Set([...(ev.exdates || []), u.occurrenceDate])];
+      const occDateObj = parseIsoDate(u.occurrenceDate);
+      const occWeekStart = occDateObj ? getStartOfWeek(occDateObj, state.settings.weekStart) : state.weekStart;
+      const detachedStartDate = toIsoDate(getDateForDayInWeek(occWeekStart, u.after.day, state.settings.weekStart));
+      const detached = normalizeEventRecord({
+        id: makeId(),
+        title: u.afterTitle,
+        day: u.after.day,
+        start: u.after.start,
+        duration: u.after.duration,
+        repeat: 'Once',
+        category: nextCat,
+        color: nextColor,
+        location: ev.location || '',
+        notes: ev.notes || '',
+        startDate: detachedStartDate,
+        boundedStart: true,
+        reminderMinutes: ev.reminderMinutes ?? null
+      }, state.events.length, state.weekStart, state.settings.weekStart);
+      state.events.push(detached);
+      appliedCount++;
+      continue;
+    }
+
+    ev.day = u.after.day;
+    ev.start = u.after.start;
+    ev.duration = u.after.duration;
+    ev.title = u.afterTitle;
+    ev.category = nextCat;
+    ev.color = nextColor;
+    if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
+      if (u.scope === 'single' && isValidIsoDate(u.occurrenceDate)) {
+        const occDateObj = parseIsoDate(u.occurrenceDate);
+        const occWeekStart = occDateObj ? getStartOfWeek(occDateObj, state.settings.weekStart) : state.weekStart;
+        ev.startDate = toIsoDate(getDateForDayInWeek(occWeekStart, ev.day, state.settings.weekStart));
+      } else {
+        ev.startDate = toIsoDate(getDateForDayIndex(ev.day));
+      }
+    }
+    appliedCount++;
+  }
+  return appliedCount;
+}
+
 function renderUpdateCard(msg) {
   const u = msg.updateCard;
+  const items = Array.isArray(u.items) && u.items.length ? u.items : [u];
   if (u.status !== 'draft') {
-    const label = u.status === 'applied' ? `✓ Updated "${escapeHtml(u.afterTitle)}"` : 'Update dismissed';
+    const label = u.status === 'applied'
+      ? (items.length > 1 ? `✓ Updated ${items.length} events` : `✓ Updated "${escapeHtml(items[0].afterTitle)}"`)
+      : u.status === 'undone'
+        ? 'Update undone'
+        : 'Update dismissed';
     return `<div class="chat-event-card settled"><div class="chat-settled-bar">${label}</div></div>`;
   }
-  const beforeDay = DAYS[u.before.day]?.short || '';
-  const afterDay = DAYS[u.after.day]?.short || '';
-  const beforeRange = fmtRange(u.before.start, u.before.duration);
-  const afterRange = fmtRange(u.after.start, u.after.duration);
-  return `
-    <div class="chat-event-card" data-update-msg="${escapeHtml(msg.id)}">
-      <div class="chat-card-head">
-        <span class="field-label">Review schedule update</span>
-        <span class="status-pill">${escapeHtml(u.source?.startsWith('openrouter') ? 'OpenRouter' : 'Smart AI')}</span>
-      </div>
+
+  const diffsHtml = items.map((item) => {
+    const beforeDay = DAYS[item.before.day]?.short || '';
+    const afterDay = DAYS[item.after.day]?.short || '';
+    const beforeRange = fmtRange(item.before.start, item.before.duration);
+    const afterRange = fmtRange(item.after.start, item.after.duration);
+    const scopeNote = item.scope === 'single-occurrence' && item.occurrenceDate
+      ? ` <small class="muted">(Only ${escapeHtml(item.occurrenceDate)})</small>`
+      : '';
+    const catNote = item.changes?.category && item.changes.category !== item.before.category
+      ? ` · ${escapeHtml(item.changes.category)}`
+      : '';
+    return `
       <div class="chat-update-diff">
-        <strong>${escapeHtml(u.targetTitle)}</strong>
+        <strong>${escapeHtml(item.targetTitle)}${scopeNote}</strong>
         <div class="diff-row">
           <span class="muted">Before: ${escapeHtml(beforeDay)} · ${beforeRange}</span>
           <span>→</span>
-          <strong>After: ${escapeHtml(afterDay)} · ${afterRange}</strong>
+          <strong>After: ${escapeHtml(afterDay)} · ${afterRange}${catNote}</strong>
         </div>
       </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="chat-event-card" data-update-msg="${escapeHtml(msg.id)}">
+      <div class="chat-card-head">
+        <span class="field-label">${items.length > 1 ? `Review bulk update (${items.length})` : 'Review schedule update'}</span>
+        <span class="status-pill">${escapeHtml(formatSourcePill(u.source))}</span>
+      </div>
+      <div class="chat-update-diff-list">${diffsHtml}</div>
       <div class="chat-card-actions">
         <button type="button" class="secondary-btn chat-update-dismiss">Dismiss</button>
-        <button type="button" class="primary-btn chat-update-confirm">Confirm update</button>
+        <button type="button" class="primary-btn chat-update-confirm">${items.length > 1 ? `Confirm ${items.length} updates` : 'Confirm update'}</button>
       </div>
     </div>
   `;
@@ -1940,7 +2814,11 @@ function renderUpdateCard(msg) {
 function renderBatchCard(msg) {
   const b = msg.batchDraft;
   if (b.status !== 'draft') {
-    const label = b.status === 'added' ? `✓ Added ${b.addedCount} events` : 'Batch draft dismissed';
+    const label = b.status === 'added'
+      ? `✓ Added ${b.addedCount} events`
+      : b.status === 'undone'
+        ? 'Batch add undone'
+        : 'Batch draft dismissed';
     return `<div class="chat-event-card settled"><div class="chat-settled-bar">${label}</div></div>`;
   }
   const checkedCount = b.items.filter((it) => it.included && draftIsReady(it)).length;
@@ -1948,7 +2826,7 @@ function renderBatchCard(msg) {
     <div class="chat-event-card" data-batch-msg="${escapeHtml(msg.id)}">
       <div class="chat-card-head">
         <span class="field-label">Batch schedule preview (${b.items.length})</span>
-        <span class="status-pill">${escapeHtml(b.source?.startsWith('openrouter') ? 'OpenRouter' : 'Smart AI')}</span>
+        <span class="status-pill">${escapeHtml(formatSourcePill(b.source))}</span>
       </div>
       <ul class="chat-batch-list">
         ${b.items.map((it, idx) => {
@@ -1972,35 +2850,279 @@ function renderBatchCard(msg) {
   `;
 }
 
+function buildCompoundPlan(actions, source) {
+  const steps = [];
+  for (const act of actions || []) {
+    if (!act || !act.type) continue;
+    if (act.type === 'delete') {
+      const cmd = act.deleteCommand;
+      if (!cmd || cmd.question) {
+        steps.push({
+          type: 'delete',
+          skipped: true,
+          skipReason: cmd?.question || 'Unclear delete target (skipped)',
+          command: cmd || null,
+          matched: []
+        });
+        continue;
+      }
+      const { matched, selectAll } = matchEventsForDeleteCommand(cmd, state.events);
+      const excludeDates = collectExcludeDatesFromCommand(cmd);
+      if (excludeDates.length && matched.some((ev) => ev.repeat !== 'Once' && excludeDates.some((dt) => doesEventOccurOnDate(ev, dt)))) {
+        steps.push({
+          type: 'delete',
+          skipped: true,
+          skipReason: 'Date exclusion on recurring series requires explicit date delete (skipped)',
+          command: cmd,
+          matched: []
+        });
+        continue;
+      }
+      if (!matched.length) {
+        steps.push({
+          type: 'delete',
+          skipped: true,
+          skipReason: '0 matching events (skipped)',
+          command: cmd,
+          matched: []
+        });
+        continue;
+      }
+      steps.push({
+        type: 'delete',
+        skipped: false,
+        command: cmd,
+        mode: cmd.mode || (cmd.occurrenceDate ? 'single-occurrence' : 'series'),
+        occurrenceDate: cmd.occurrenceDate || null,
+        excludeDays: collectExcludeDaysFromCommand(cmd),
+        matched: matched.map((ev) => ({ ...ev, exdates: Array.isArray(ev.exdates) ? [...ev.exdates] : [] })),
+        all: selectAll,
+        selectedIndex: selectAll ? 0 : null
+      });
+    } else if (act.type === 'update') {
+      const rawList = Array.isArray(act.updates) && act.updates.length
+        ? act.updates
+        : (act.update ? [act.update] : []);
+      if (act.clarificationNeeded || !rawList.length) {
+        steps.push({
+          type: 'update',
+          skipped: true,
+          skipReason: act.clarificationQuestion || 'No matching event found (skipped)',
+          items: []
+        });
+      } else {
+        steps.push({
+          type: 'update',
+          skipped: false,
+          items: rawList.map(normalizeUpdateItem)
+        });
+      }
+    } else if (act.type === 'create' || act.type === 'autofind') {
+      const rawItems = act.type === 'autofind'
+        ? (act.event ? [act.event] : [])
+        : (Array.isArray(act.items) && act.items.length ? act.items : (act.event ? [act.event] : []));
+      const drafts = rawItems.map((ev) => parsedToDraft({ ...ev, source }));
+      const readyDrafts = drafts.filter(draftIsReady);
+      if (!readyDrafts.length) {
+        steps.push({
+          type: act.type,
+          skipped: true,
+          skipReason: 'Missing day or start time (skipped)',
+          items: drafts
+        });
+      } else {
+        steps.push({
+          type: act.type,
+          skipped: false,
+          items: readyDrafts
+        });
+      }
+    } else if (act.type === 'query') {
+      steps.push({
+        type: 'query',
+        skipped: true,
+        answer: act.answer || ''
+      });
+    }
+  }
+  return {
+    status: 'draft',
+    source,
+    steps
+  };
+}
+
+function renderCompoundCard(msg) {
+  const c = msg.compoundPlan;
+  if (!c) return '';
+  if (c.status !== 'draft') {
+    const label = c.status === 'applied'
+      ? '✓ Executed compound actions'
+      : c.status === 'undone'
+        ? 'Compound actions undone'
+        : 'Compound plan dismissed';
+    return `<div class="chat-event-card settled"><div class="chat-settled-bar">${label}</div></div>`;
+  }
+
+  const executableSteps = c.steps.filter((s) => !s.skipped);
+  const needsSelection = executableSteps.some((s) => s.type === 'delete' && !s.all && s.matched.length > 1 && s.selectedIndex === null);
+
+  const stepsHtml = c.steps.map((step, sIdx) => {
+    if (step.type === 'delete') {
+      if (step.skipped) {
+        return `<li class="chat-compound-item is-skipped">
+          <div class="chat-compound-step-head"><strong>Delete "${escapeHtml(step.command?.title || 'event')}"</strong><span class="muted">${escapeHtml(step.skipReason)}</span></div>
+        </li>`;
+      }
+      if (!step.all && step.matched.length > 1) {
+        return `<li class="chat-compound-item">
+          <div class="chat-compound-step-head"><strong>Choose event to delete</strong></div>
+          <div class="chat-compound-choices">
+            ${step.matched.map((ev, rIdx) => `
+              <label>
+                <input type="radio" name="${escapeHtml(msg.id)}-step-${sIdx}" data-compound-step="${sIdx}" value="${rIdx}" ${step.selectedIndex === rIdx ? 'checked' : ''} />
+                <span>${escapeHtml(ev.title)} (${DAYS[ev.day].short} · ${fmtRange(ev.start, ev.duration)})</span>
+              </label>
+            `).join('')}
+          </div>
+        </li>`;
+      }
+      const names = step.matched.map((e) => e.title).join(', ');
+      const scopeDesc = step.mode === 'single-occurrence' && step.occurrenceDate
+        ? `Skip on ${step.occurrenceDate}`
+        : (step.excludeDays?.length ? `Except ${step.excludeDays.map((d) => DAYS[d].short).join(', ')}` : '');
+      return `<li class="chat-compound-item">
+        <div class="chat-compound-step-head"><strong>Delete ${eventCountLabel(step.matched.length)}</strong>${scopeDesc ? `<small class="muted">${escapeHtml(scopeDesc)}</small>` : ''}</div>
+        <span class="muted">${escapeHtml(names)}</span>
+      </li>`;
+    }
+
+    if (step.type === 'update') {
+      if (step.skipped) {
+        return `<li class="chat-compound-item is-skipped"><strong>Update</strong><span class="muted">${escapeHtml(step.skipReason)}</span></li>`;
+      }
+      return step.items.map((u) => `
+        <li class="chat-compound-item">
+          <strong>Update "${escapeHtml(u.targetTitle)}"</strong>
+          <span class="muted">${DAYS[u.before.day]?.short || ''} ${fmtRange(u.before.start, u.before.duration)} → ${DAYS[u.after.day]?.short || ''} ${fmtRange(u.after.start, u.after.duration)}</span>
+        </li>
+      `).join('');
+    }
+
+    if (step.type === 'create' || step.type === 'autofind') {
+      if (step.skipped) {
+        return `<li class="chat-compound-item is-skipped"><strong>Add event</strong><span class="muted">${escapeHtml(step.skipReason)}</span></li>`;
+      }
+      return step.items.map((d) => `
+        <li class="chat-compound-item">
+          <strong>Add "${escapeHtml(d.title)}"</strong>
+          <span class="muted">${escapeHtml(d.days.map((idx) => DAYS[idx].short).join(', '))} · ${fmtRange(d.start, d.durationMinutes / 60)} · ${escapeHtml(d.repeat)}</span>
+        </li>
+      `).join('');
+    }
+
+    if (step.type === 'query' && step.answer) {
+      return `<li class="chat-compound-item"><strong>Info</strong><span class="muted">${escapeHtml(step.answer)}</span></li>`;
+    }
+
+    return '';
+  }).join('');
+
+  return `
+    <div class="chat-event-card" data-compound-msg="${escapeHtml(msg.id)}">
+      <div class="chat-card-head">
+        <span class="field-label">Compound plan (${c.steps.length} steps)</span>
+        <span class="status-pill">${escapeHtml(formatSourcePill(c.source))}</span>
+      </div>
+      <ul class="chat-compound-list">${stepsHtml}</ul>
+      <div class="chat-card-actions">
+        <button type="button" class="secondary-btn chat-compound-dismiss">Dismiss</button>
+        <button type="button" class="primary-btn chat-compound-confirm" ${executableSteps.length && !needsSelection ? '' : 'disabled'}>Confirm all</button>
+      </div>
+    </div>
+  `;
+}
+
+function commitChatCompound(msg) {
+  const c = msg.compoundPlan;
+  if (!c || c.status !== 'draft') return;
+  const executableSteps = c.steps.filter((s) => !s.skipped);
+  if (!executableSteps.length) return;
+
+  const previousSnapshot = cloneEventsList(state.events);
+  pushUndoState('compound schedule action');
+
+  for (const step of executableSteps) {
+    if (step.type === 'delete') {
+      const selected = step.all
+        ? step.matched
+        : (step.selectedIndex !== null ? [step.matched[step.selectedIndex]].filter(Boolean) : []);
+      if (selected.length) {
+        applyDeleteExecution(selected, {
+          mode: step.mode,
+          occurrenceDate: step.occurrenceDate,
+          excludeDays: step.excludeDays
+        });
+      }
+    } else if (step.type === 'update') {
+      applyUpdatesList(step.items);
+    } else if (step.type === 'create' || step.type === 'autofind') {
+      for (const d of step.items) {
+        ensureWeekVisibleForDraft(d);
+        const recs = materializeDraftEvents(d);
+        state.events.push(...recs);
+      }
+    }
+  }
+
+  c.status = 'applied';
+  state.aiDraft = null;
+  state.aiBatchDrafts = [];
+  state.pendingClarification = null;
+  saveEvents();
+  renderChatMessages();
+  renderAll();
+
+  showToast('Applied compound schedule changes', () => {
+    state.events = cloneEventsList(previousSnapshot);
+    c.status = 'undone';
+    saveEvents();
+    renderChatMessages();
+    renderAll();
+  });
+}
+
 function commitChatUpdate(msg) {
   const u = msg.updateCard;
   if (!u || u.status !== 'draft') return;
-  const ev = state.events.find((x) => x.id === u.targetId);
-  if (!ev) {
+  const items = Array.isArray(u.items) && u.items.length ? u.items : [u];
+  const anyExists = items.some((item) => state.events.some((x) => x.id === item.targetId));
+  if (!anyExists) {
     u.status = 'dismissed';
     renderChatMessages();
     return;
   }
 
-  const prev = { day: ev.day, start: ev.start, duration: ev.duration, title: ev.title, startDate: ev.startDate };
-  pushUndoState(`update "${ev.title}"`);
-  ev.day = u.after.day;
-  ev.start = u.after.start;
-  ev.duration = u.after.duration;
-  ev.title = u.afterTitle;
-  if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
-    ev.startDate = toIsoDate(getDateForDayIndex(ev.day));
-  }
+  const previousSnapshot = cloneEventsList(state.events);
+  pushUndoState(items.length > 1 ? `update ${items.length} events` : `update "${items[0].targetTitle}"`);
+  const appliedCount = applyUpdatesList(items);
 
   u.status = 'applied';
   state.aiDraft = null;
+  state.aiBatchDrafts = [];
   saveEvents();
   renderChatMessages();
   renderAll();
 
-  showToast(`Updated "${ev.title}" to ${DAYS[ev.day].short} · ${fmtHourFloat(ev.start, false)}`, () => {
-    Object.assign(ev, prev);
+  const first = items[0];
+  const toastText = appliedCount > 1
+    ? `Updated ${appliedCount} events`
+    : `Updated "${first.afterTitle}" to ${DAYS[first.after.day].short} · ${fmtHourFloat(first.after.start, false)}`;
+  showToast(toastText, () => {
+    state.events = cloneEventsList(previousSnapshot);
+    u.status = 'undone';
     saveEvents();
+    renderChatMessages();
     renderAll();
   });
 }
@@ -2011,43 +3133,28 @@ function commitChatBatch(msg) {
   const readyItems = b.items.filter((it) => it.included && draftIsReady(it));
   if (!readyItems.length) return;
 
+  const previousSnapshot = cloneEventsList(state.events);
   pushUndoState(`batch add ${readyItems.length} events`);
-  const addedIds = [];
+  let addedCount = 0;
   for (const d of readyItems) {
-    const color = CATEGORY_TO_COLOR[d.category] || 'mint';
-    const duration = Math.max(0.25, d.durationMinutes / 60);
-    for (const dayIdx of d.days) {
-      const dateIso = d.startDate || toIsoDate(getDateForDayIndex(dayIdx));
-      const newEv = normalizeEventRecord({
-        id: makeId(),
-        title: d.title.trim(),
-        day: dayIdx,
-        start: d.start,
-        duration,
-        color,
-        category: d.category,
-        repeat: d.repeat,
-        startDate: dateIso,
-        boundedStart: d.repeat === 'Once' || d.repeat === 'Biweekly',
-        location: (d.location || '').trim(),
-        notes: '',
-        reminderMinutes: d.reminderMinutes ?? null
-      }, state.events.length, state.weekStart, state.settings.weekStart);
-      state.events.push(newEv);
-      addedIds.push(newEv.id);
-    }
+    ensureWeekVisibleForDraft(d);
+    const records = materializeDraftEvents(d);
+    state.events.push(...records);
+    addedCount += records.length;
   }
 
-  b.addedCount = addedIds.length;
+  b.addedCount = addedCount;
   b.status = 'added';
   state.aiBatchDrafts = [];
   saveEvents();
   renderChatMessages();
   renderAll();
 
-  showToast(`Added ${addedIds.length} events`, () => {
-    state.events = state.events.filter((e) => !addedIds.includes(e.id));
+  showToast(`Added ${addedCount} ${addedCount === 1 ? 'event' : 'events'}`, () => {
+    state.events = cloneEventsList(previousSnapshot);
+    b.status = 'undone';
     saveEvents();
+    renderChatMessages();
     renderAll();
   });
 }
@@ -2103,7 +3210,10 @@ function renderChatMessages() {
       </details>
     ` : '';
 
+    const fallbackHtml = msg.fallbackHtml || '';
+
     let cardHtml = msg.deletion ? renderDeleteCard(msg) : '';
+    if (msg.compoundPlan) cardHtml = renderCompoundCard(msg);
     if (msg.updateCard) cardHtml = renderUpdateCard(msg);
     if (msg.batchDraft) cardHtml = renderBatchCard(msg);
     if (msg.draft) {
@@ -2127,14 +3237,13 @@ function renderChatMessages() {
         `;
       } else {
         const ready = draftIsReady(d);
+        const materializedCount = ready ? materializeDraftEvents(d).length : 0;
         const durStr = String(d.durationMinutes);
-        const durOptions = [15, 30, 45, 60, 75, 90, 105, 120, 180];
+        const durOptions = [15, 30, 45, 60, 75, 90, 105, 120, 180, 240];
         if (!durOptions.includes(d.durationMinutes)) durOptions.push(d.durationMinutes);
         durOptions.sort((a, b) => a - b);
 
-        const conflicts = ready
-          ? detectConflicts(weekOccs, { days: d.days, start: d.start, duration: d.durationMinutes / 60 })
-          : [];
+        const conflicts = ready ? detectDraftConflicts(weekOccs, d) : [];
         const conflictHtml = conflicts.length ? `
           <div class="chat-conflict-banner">
             <span>⚠ Overlaps with "${escapeHtml(conflicts[0].title)}"</span>
@@ -2151,11 +3260,15 @@ function renderChatMessages() {
           </div>
         ` : '';
 
+        const weekBadgeHtml = d.repeat === 'Once' && (d.dates?.length || isValidIsoDate(d.startDate))
+          ? `<span class="chat-week-badge">📅 ${escapeHtml(d.dates?.length > 1 ? `${d.dates[0]} … ${d.dates[d.dates.length - 1]}` : (d.dates?.[0] || d.startDate))}</span>`
+          : '';
+
         cardHtml = `
           <div class="chat-event-card" data-msg-id="${escapeHtml(msg.id)}">
             <div class="chat-card-head">
               <span class="field-label">${ready ? 'Live preview on grid' : 'Needs details'}</span>
-              <span class="status-pill">${escapeHtml(d.source?.startsWith('openrouter') ? 'OpenRouter' : d.source?.startsWith('gemini') ? 'Gemini' : 'Smart AI')}</span>
+              <span style="display:inline-flex;align-items:center;gap:5px">${weekBadgeHtml}<span class="status-pill">${escapeHtml(formatSourcePill(d.source))}</span></span>
             </div>
 
             ${slotChipsHtml}
@@ -2210,7 +3323,7 @@ function renderChatMessages() {
             <div class="chat-card-actions">
               <button type="button" class="secondary-btn chat-dismiss-btn">Dismiss</button>
               <button type="button" class="primary-btn chat-confirm-btn" ${ready ? '' : 'disabled'}>
-                ${d.days.length > 1 ? `Add ${d.days.length} events` : 'Add to schedule'}
+                ${materializedCount > 1 ? `Add ${materializedCount} events` : 'Add to schedule'}
               </button>
             </div>
           </div>
@@ -2224,6 +3337,7 @@ function renderChatMessages() {
         <div class="chat-ai-content">
           <div class="chat-ai-bubble">
             ${msg.html}
+            ${fallbackHtml}
             ${querySlotsHtml}
             ${traceHtml}
             ${startersHtml}
@@ -2247,6 +3361,7 @@ function renderChatMessages() {
       btn.onclick = () => {
         const slot = qMsg.querySlots[Number(btn.dataset.pickQuerySlot)];
         if (!slot) return;
+        const slotDate = slot.dateIso || toIsoDate(getDateForDayIndex(slot.day));
         const draft = {
           title: 'Focus session',
           days: [slot.day],
@@ -2255,9 +3370,13 @@ function renderChatMessages() {
           category: 'study',
           repeat: 'Once',
           location: '',
-          startDate: slot.dateIso || toIsoDate(getDateForDayIndex(slot.day)),
+          startDate: slotDate,
+          dates: [slotDate],
+          excludeDays: [],
+          crossesMidnight: false,
+          overflowMinutes: 0,
           reminderMinutes: 15,
-          source: 'local',
+          source: 'local-rules',
           status: 'draft'
         };
         state.aiDraft = draft;
@@ -2280,10 +3399,38 @@ function renderChatMessages() {
     cardEl.querySelector('.chat-update-dismiss').onclick = () => {
       msg.updateCard.status = 'dismissed';
       state.aiDraft = null;
+      state.aiBatchDrafts = [];
       renderChatMessages();
       renderCalendar();
     };
     cardEl.querySelector('.chat-update-confirm').onclick = () => commitChatUpdate(msg);
+  });
+
+  // Wire compound cards
+  list.querySelectorAll('[data-compound-msg]').forEach((cardEl) => {
+    const msg = state.chatMessages.find((m) => m.id === cardEl.dataset.compoundMsg);
+    if (!msg?.compoundPlan) return;
+    const c = msg.compoundPlan;
+    const confirmBtn = cardEl.querySelector('.chat-compound-confirm');
+    cardEl.querySelectorAll('input[type="radio"][data-compound-step]').forEach((radio) => {
+      radio.onchange = () => {
+        const step = c.steps[Number(radio.dataset.compoundStep)];
+        if (step) step.selectedIndex = Number(radio.value);
+        const execSteps = c.steps.filter((s) => !s.skipped);
+        const needsChoice = execSteps.some((s) => s.type === 'delete' && !s.all && s.matched.length > 1 && s.selectedIndex === null);
+        if (confirmBtn) confirmBtn.disabled = !execSteps.length || needsChoice;
+      };
+    });
+    cardEl.querySelector('.chat-compound-dismiss').onclick = () => {
+      c.status = 'dismissed';
+      state.aiDraft = null;
+      state.aiBatchDrafts = [];
+      renderChatMessages();
+      renderCalendar();
+    };
+    if (confirmBtn) {
+      confirmBtn.onclick = () => commitChatCompound(msg);
+    }
   });
 
   // Wire batch cards
@@ -2339,8 +3486,10 @@ function renderChatMessages() {
 
       const btn = cardEl.querySelector('.chat-confirm-btn');
       if (btn) {
-        btn.disabled = !draftIsReady(d);
-        btn.textContent = d.days.length > 1 ? `Add ${d.days.length} events` : 'Add to schedule';
+        const ready = draftIsReady(d);
+        btn.disabled = !ready;
+        const matCount = ready ? materializeDraftEvents(d).length : 0;
+        btn.textContent = matCount > 1 ? `Add ${matCount} events` : 'Add to schedule';
       }
       if (reRenderCard) renderChatMessages();
       renderCalendar();
@@ -2352,6 +3501,10 @@ function renderChatMessages() {
         if (!s) return;
         d.days = [s.day];
         d.start = s.start;
+        if (isValidIsoDate(s.dateIso)) {
+          d.startDate = s.dateIso;
+          d.dates = [s.dateIso];
+        }
         syncDraftUi(true);
       };
     });
@@ -2378,6 +3531,10 @@ function renderChatMessages() {
       if (fallbackAnyDay[0]) {
         d.days = [fallbackAnyDay[0].day];
         d.start = fallbackAnyDay[0].start;
+        if (isValidIsoDate(fallbackAnyDay[0].dateIso)) {
+          d.startDate = fallbackAnyDay[0].dateIso;
+          d.dates = [fallbackAnyDay[0].dateIso];
+        }
         syncDraftUi(true);
       } else {
         showToast('No open window found in your day bounds.');
@@ -2395,17 +3552,24 @@ function renderChatMessages() {
         if (pos >= 0) d.days.splice(pos, 1);
         else d.days.push(idx);
         d.days.sort((a, b) => a - b);
+        d.excludeDays = [];
         syncDraftUi(true);
       };
     });
     cardEl.querySelector('.chat-field-start').onchange = (e) => {
       const val = timeInputToFloat(e.target.value);
-      d.start = val !== null ? snap15(val) : null;
+      d.start = val !== null ? Math.min(23.75, snap15(val)) : null;
+      const split = computeDraftMidnightSplit({ ...d, overflowMinutes: 0, crossesMidnight: false });
+      d.overflowMinutes = split.overflowMinutes;
+      d.crossesMidnight = split.crossesMidnight;
       e.target.classList.toggle('needs-attention', d.start === null);
       syncDraftUi(true);
     };
     cardEl.querySelector('.chat-field-dur').onchange = (e) => {
       d.durationMinutes = Number(e.target.value) || 60;
+      const split = computeDraftMidnightSplit({ ...d, overflowMinutes: 0, crossesMidnight: false });
+      d.overflowMinutes = split.overflowMinutes;
+      d.crossesMidnight = split.crossesMidnight;
       syncDraftUi(true);
     };
     cardEl.querySelector('.chat-field-cat').onchange = (e) => {
@@ -2414,6 +3578,9 @@ function renderChatMessages() {
     };
     cardEl.querySelector('.chat-field-rep').onchange = (e) => {
       d.repeat = e.target.value;
+      if (d.repeat === 'Daily' && d.days.length === 0) d.days = [0, 1, 2, 3, 4, 5, 6];
+      if (d.repeat === 'Weekdays' && d.days.length === 0) d.days = [0, 1, 2, 3, 4];
+      syncDraftUi(true);
     };
     cardEl.querySelector('.chat-dismiss-btn').onclick = () => {
       d.status = 'dismissed';
@@ -2442,28 +3609,19 @@ async function sendChatMessage(overrideText) {
     input.style.height = 'auto';
   }
 
-  const deleteCommand = parseDeleteCommand(text);
-
-  // Mark any previous open proposals as dismissed so only the newest proposal stays live
+  // Mark open non-clarification proposals as dismissed so only the newest proposal stays live
   for (const m of state.chatMessages) {
-    if (m.draft?.status === 'draft' && (deleteCommand || m.draft !== state.pendingClarification)) {
+    if (m.draft?.status === 'draft' && m.draft !== state.pendingClarification) {
       m.draft.status = 'dismissed';
     }
     if (m.deletion?.status === 'draft') m.deletion.status = 'dismissed';
     if (m.updateCard?.status === 'draft') m.updateCard.status = 'dismissed';
     if (m.batchDraft?.status === 'draft') m.batchDraft.status = 'dismissed';
+    if (m.compoundPlan?.status === 'draft') m.compoundPlan.status = 'dismissed';
   }
   state.aiBatchDrafts = [];
 
   state.chatMessages.push({ id: makeId(), role: 'user', text });
-  if (deleteCommand) {
-    state.aiDraft = null;
-    state.pendingClarification = null;
-    state.chatMessages.push({ id: makeId(), ...buildDeleteReply(deleteCommand) });
-    renderChatMessages();
-    renderCalendar();
-    return;
-  }
 
   state.isSendingChat = true;
   document.getElementById('chatSendBtn').disabled = true;
@@ -2478,14 +3636,72 @@ async function sendChatMessage(overrideText) {
     if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
     else state.chatMessages.push(replyMsg);
   };
-
-  if (res.intent === 'query') {
-    state.aiDraft = null;
+  const dismissPendingCard = () => {
+    if (!state.pendingClarification) return;
+    for (const m of state.chatMessages) {
+      if (m.draft === state.pendingClarification) m.draft.status = 'dismissed';
+    }
     state.pendingClarification = null;
+  };
+  const fallbackHtml = buildFallbackNoticeHtml(res);
+  let navigatedWeek = false;
+
+  if (res.intent === 'delete') {
+    state.aiDraft = null;
+    dismissPendingCard();
+    const deleteCmd = res.deleteCommand || parseDeleteCommand(text, { currentDate: toIsoDate(new Date()) });
+    replaceTyping({
+      id: makeId(),
+      ...buildDeleteReply(deleteCmd, { fallbackHtml, source: res.source })
+    });
+  } else if (res.intent === 'compound') {
+    state.aiDraft = null;
+    dismissPendingCard();
+    const plan = buildCompoundPlan(res.actions, res.source);
+    const previewDrafts = [];
+    for (const step of plan.steps) {
+      if (step.skipped) continue;
+      if (step.type === 'create' || step.type === 'autofind') {
+        for (const d of step.items) {
+          if (ensureWeekVisibleForDraft(d)) navigatedWeek = true;
+          previewDrafts.push(d);
+        }
+      } else if (step.type === 'update') {
+        for (const u of step.items) {
+          previewDrafts.push({
+            title: u.afterTitle,
+            days: [u.after.day],
+            start: u.after.start,
+            durationMinutes: Math.round(u.after.duration * 60),
+            category: u.after.category || 'personal',
+            included: true
+          });
+        }
+      }
+    }
+    state.aiBatchDrafts = previewDrafts.map((d) => ({ ...d, included: true }));
+    const activeCount = plan.steps.filter((s) => !s.skipped).length;
+    replaceTyping({
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      html: activeCount
+        ? `<p>Prepared a <strong>${plan.steps.length}-step plan</strong>. Review below and click <strong>Confirm all</strong>.</p>`
+        : '<p>None of the requested actions matched existing events or had enough details to apply.</p>',
+      fallbackHtml,
+      compoundPlan: plan,
+      trace: {
+        summary: `Parse trace · Compound (${plan.steps.length} steps)`,
+        detail: `engine=${res.source} | steps=${plan.steps.map((s) => s.type).join(' -> ')}`
+      }
+    });
+  } else if (res.intent === 'query') {
+    state.aiDraft = null;
+    dismissPendingCard();
     replaceTyping({
       id: `a-${Date.now()}`,
       role: 'assistant',
       html: `<p>${escapeHtml(res.answer || 'Here is what I found on your schedule.')}</p>`,
+      fallbackHtml,
       querySlots: Array.isArray(res.suggestedSlots) ? res.suggestedSlots : [],
       trace: {
         summary: 'Parse trace · Schedule query',
@@ -2493,54 +3709,81 @@ async function sendChatMessage(overrideText) {
       }
     });
   } else if (res.intent === 'update') {
-    state.pendingClarification = null;
-    if (res.clarificationNeeded || !res.update) {
+    dismissPendingCard();
+    const rawUpdates = Array.isArray(res.updates) && res.updates.length
+      ? res.updates
+      : (res.update ? [res.update] : []);
+    if (res.clarificationNeeded || !rawUpdates.length) {
       state.aiDraft = null;
       replaceTyping({
         id: `a-${Date.now()}`,
         role: 'assistant',
-        html: `<p>${escapeHtml(res.clarificationQuestion || 'Tell me which event to update and the new time or day.')}</p>`
+        html: `<p>${escapeHtml(res.clarificationQuestion || 'Tell me which event to update and the new time or day.')}</p>`,
+        fallbackHtml
       });
     } else {
-      const { before, changes, targetId, targetTitle } = res.update;
-      const after = {
-        day: changes.day ?? before.day,
-        start: changes.start ?? before.start,
-        duration: changes.duration ?? before.duration
-      };
-      const afterTitle = changes.title || targetTitle;
-      const previewDraft = {
-        title: afterTitle,
-        days: [after.day],
-        start: after.start,
-        durationMinutes: Math.round(after.duration * 60),
-        category: state.events.find((e) => e.id === targetId)?.category || 'personal'
-      };
-      state.aiDraft = previewDraft;
+      const normalizedItems = rawUpdates.map(normalizeUpdateItem);
+      if (normalizedItems.length === 1) {
+        const first = normalizedItems[0];
+        state.aiDraft = {
+          title: first.afterTitle,
+          days: [first.after.day],
+          start: first.after.start,
+          durationMinutes: Math.round(first.after.duration * 60),
+          category: first.after.category || state.events.find((e) => e.id === first.targetId)?.category || 'personal'
+        };
+      } else {
+        state.aiDraft = null;
+        state.aiBatchDrafts = normalizedItems.map((it) => ({
+          title: it.afterTitle,
+          days: [it.after.day],
+          start: it.after.start,
+          durationMinutes: Math.round(it.after.duration * 60),
+          category: it.after.category || state.events.find((e) => e.id === it.targetId)?.category || 'personal',
+          included: true
+        }));
+      }
+      const first = normalizedItems[0];
+      const summaryHtml = normalizedItems.length > 1
+        ? `<p>Ready to update <strong>${normalizedItems.length} events</strong>. Review the changes below:</p>`
+        : `<p>Ready to update <strong>${escapeHtml(first.targetTitle)}</strong> to <strong>${DAYS[first.after.day].short} · ${fmtRange(first.after.start, first.after.duration)}</strong>.</p>`;
       replaceTyping({
         id: `a-${Date.now()}`,
         role: 'assistant',
-        html: `<p>Ready to update <strong>${escapeHtml(targetTitle)}</strong> to <strong>${DAYS[after.day].short} · ${fmtRange(after.start, after.duration)}</strong>.</p>`,
+        html: summaryHtml,
+        fallbackHtml,
         updateCard: {
           status: 'draft',
-          targetId,
-          targetTitle,
-          afterTitle,
-          before,
-          after,
+          items: normalizedItems,
+          targetId: first.targetId,
+          targetTitle: first.targetTitle,
+          afterTitle: first.afterTitle,
+          before: first.before,
+          after: first.after,
+          scope: first.scope,
+          occurrenceDate: first.occurrenceDate,
+          changes: first.changes,
           source: res.source
         }
       });
     }
   } else if (res.intent === 'create' && Array.isArray(res.events) && res.events.length > 1) {
     state.aiDraft = null;
-    state.pendingClarification = null;
+    dismissPendingCard();
     const batchItems = res.events.map((ev) => ({ ...parsedToDraft(ev), included: true }));
-    state.aiBatchDrafts = batchItems.filter((x) => draftIsReady(x));
+    const readyBatch = batchItems.filter((x) => draftIsReady(x));
+    for (const bd of readyBatch) {
+      if (ensureWeekVisibleForDraft(bd)) {
+        navigatedWeek = true;
+        break;
+      }
+    }
+    state.aiBatchDrafts = readyBatch;
     replaceTyping({
       id: `a-${Date.now()}`,
       role: 'assistant',
       html: `<p>Prepared <strong>${batchItems.length} events</strong> for batch scheduling. Previewing on your calendar:</p>`,
+      fallbackHtml,
       batchDraft: {
         status: 'draft',
         items: batchItems,
@@ -2555,19 +3798,21 @@ async function sendChatMessage(overrideText) {
   } else {
     const parsed = res.event || res;
     let draft;
-    if (state.pendingClarification && res.intent !== 'autofind') {
-      for (const m of state.chatMessages) {
-        if (m.draft === state.pendingClarification) m.draft.status = 'dismissed';
-      }
-      draft = mergeFollowUpDraft(state.pendingClarification, parsed);
+    if (isSlotFollowUpReply(text, state.pendingClarification, res)) {
+      const prevPending = state.pendingClarification;
+      dismissPendingCard();
+      draft = mergeFollowUpDraft(prevPending, parsed);
     } else {
+      dismissPendingCard();
       draft = parsedToDraft(parsed);
     }
 
+    if (draftIsReady(draft) && ensureWeekVisibleForDraft(draft)) {
+      navigatedWeek = true;
+    }
+
     const weekOccs = getWeekOccurrences(false);
-    const conflicts = draftIsReady(draft)
-      ? detectConflicts(weekOccs, { days: draft.days, start: draft.start, duration: draft.durationMinutes / 60 }).length
-      : 0;
+    const conflicts = draftIsReady(draft) ? detectDraftConflicts(weekOccs, draft).length : 0;
     const trace = {
       summary: draftIsReady(draft)
         ? `Parse trace · ${conflicts ? `${conflicts} overlap${conflicts > 1 ? 's' : ''}` : 'No conflicts'}`
@@ -2581,6 +3826,7 @@ async function sendChatMessage(overrideText) {
       html: res.intent === 'autofind' && res.autofind?.suggestedSlots?.length
         ? `<p>Found ${res.autofind.suggestedSlots.length} open ${draft.durationMinutes}-minute window${res.autofind.suggestedSlots.length > 1 ? 's' : ''} for <strong>${escapeHtml(draft.title)}</strong>. Pick a slot below or click <strong>Add to schedule</strong>.</p>`
         : buildAssistantSummaryHtml(draft),
+      fallbackHtml,
       trace,
       autofindSlots: res.intent === 'autofind' ? (res.autofind?.suggestedSlots || []) : null,
       draft
@@ -2600,39 +3846,20 @@ async function sendChatMessage(overrideText) {
   document.getElementById('chatSendBtn').disabled = false;
 
   renderChatMessages();
-  renderCalendar();
+  if (navigatedWeek) renderAll();
+  else renderCalendar();
 }
 
 function commitChatDraft(msg) {
   const d = msg.draft;
-  if (!draftIsReady(d)) return;
+  if (!draftIsReady(d) || d.status !== 'draft') return;
 
-  const color = CATEGORY_TO_COLOR[d.category] || 'mint';
-  const duration = Math.max(0.25, d.durationMinutes / 60);
-  const addedIds = [];
-
+  const previousSnapshot = cloneEventsList(state.events);
   pushUndoState(`add "${d.title.trim()}"`);
 
-  for (const dayIdx of d.days) {
-    const dateIso = d.startDate || toIsoDate(getDateForDayIndex(dayIdx));
-    const newEv = normalizeEventRecord({
-      id: makeId(),
-      title: d.title.trim(),
-      day: dayIdx,
-      start: d.start,
-      duration,
-      color,
-      category: d.category,
-      repeat: d.repeat,
-      startDate: dateIso,
-      boundedStart: d.repeat === 'Once' || d.repeat === 'Biweekly',
-      location: (d.location || '').trim(),
-      notes: '',
-      reminderMinutes: d.reminderMinutes ?? null
-    }, state.events.length, state.weekStart, state.settings.weekStart);
-    state.events.push(newEv);
-    addedIds.push(newEv.id);
-  }
+  ensureWeekVisibleForDraft(d);
+  const records = materializeDraftEvents(d);
+  state.events.push(...records);
 
   d.status = 'added';
   state.aiDraft = null;
@@ -2642,9 +3869,9 @@ function commitChatDraft(msg) {
   renderAll();
 
   showToast(
-    addedIds.length > 1 ? `Added ${addedIds.length} events for "${d.title.trim()}"` : `Added "${d.title.trim()}"`,
+    records.length > 1 ? `Added ${records.length} events for "${d.title.trim()}"` : `Added "${d.title.trim()}"`,
     () => {
-      state.events = state.events.filter((e) => !addedIds.includes(e.id));
+      state.events = cloneEventsList(previousSnapshot);
       saveEvents();
       renderAll();
     }
@@ -3232,6 +4459,14 @@ function bindEvents() {
   document.getElementById('navSettings').onclick = openSettings;
 
   // AI Chat Composer
+  const chatModelSelect = document.getElementById('chatModelSelect');
+  if (chatModelSelect) {
+    chatModelSelect.addEventListener('change', (e) => {
+      state.settings.aiModel = e.target.value || 'auto';
+      saveSettings();
+      syncModelStatusUi();
+    });
+  }
   const chatInput = document.getElementById('chatInput');
   chatInput.addEventListener('input', () => {
     chatInput.style.height = 'auto';
@@ -4010,6 +5245,7 @@ syncUndoButtons();
 initWorldCanvas();
 renderChatMessages();
 renderAll();
+initAiModels();
 checkUpcomingReminders();
 setInterval(checkUpcomingReminders, 20000);
 setInterval(() => {

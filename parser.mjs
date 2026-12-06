@@ -442,6 +442,167 @@ function splitBatchClauses(text) {
   return [text];
 }
 
+const DELETE_CATEGORY_ALIASES = {
+  class: 'classes',
+  classes: 'classes',
+  course: 'classes',
+  courses: 'classes',
+  lecture: 'classes',
+  lectures: 'classes',
+  study: 'study',
+  studying: 'study',
+  work: 'work',
+  exercise: 'exercise',
+  exercises: 'exercise',
+  workout: 'exercise',
+  workouts: 'exercise',
+  appointment: 'appointments',
+  appointments: 'appointments',
+  personal: 'personal'
+};
+
+function parseSingleDeleteClause(rawClause, inheritedAll = false) {
+  let target = String(rawClause || '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').replace(/\s+please$/i, '').trim();
+  const hasAll = /^(?:all|every)(?:\s|$)/i.test(target);
+  const all = inheritedAll || hasAll;
+  if (hasAll) target = target.replace(/^(?:all|every)(?:\s+of(?=\s|$))?\s*/i, '');
+  target = target.replace(/^(?:my|the)\s+/i, '');
+
+  if (/\b(?:except|excluding|today|tomorrow|yesterday|occurrences?)\b|\b(?:this|next|last)\s+(?:week|\w+day)\b|\b\d{4}-\d{2}-\d{2}\b/i.test(target)) {
+    return { question: 'I can remove saved calendar entries. To select one, give its title and weekday, for example “Delete Gym on Monday”.' };
+  }
+
+  let startMinutes = null;
+  const time = target.match(/\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
+  if (time) {
+    const hour = Number(time[1]);
+    const minute = Number(time[2] ?? 0);
+    const period = time[3]?.toLowerCase();
+    if (minute > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) {
+      return { question: 'What start time should I match? Use a time like 6 PM or 18:00.' };
+    }
+    if (!period && !time[2] && hour >= 1 && hour <= 12) {
+      return { question: 'Which start time should I match, AM or PM? Try “Delete Gym at 6 PM”.' };
+    }
+    startMinutes = (period ? hour % 12 + (period === 'pm' ? 12 : 0) : hour) * 60 + minute;
+    target = target.slice(0, time.index);
+  }
+
+  const day = target.match(/\s+on\s+([a-z]+)$/i);
+  const dayIndex = day ? DAYS.findIndex((full, idx) => full === day[1].toLowerCase() || SHORT_DAYS[idx] === day[1].toLowerCase()) : -1;
+  if (dayIndex >= 0) target = target.slice(0, day.index);
+
+  if (/^everything$/i.test(target.trim()) || (all && /^(?:events?|everything|entries|items|schedule)$/i.test(target.trim()))) {
+    return { title: target.trim() || 'events', all: true, matchAllEvents: true, category: null, dayIndex, startMinutes };
+  }
+
+  const title = target
+    .replace(/\s+(?:types?\s+of\s+)?(?:even|events?|entries|items)$/i, '')
+    .trim()
+    .replace(/^["“]|["”]$/g, '');
+  if (!/[\p{L}\p{N}]/u.test(title)) {
+    return { question: 'Which event should I remove? Give me its title, for example “Delete all Gym events”.' };
+  }
+
+  const lowerTitle = title.toLowerCase();
+  const category = DELETE_CATEGORY_ALIASES[lowerTitle] || null;
+  return { title, all, matchAllEvents: false, category, dayIndex, startMinutes };
+}
+
+export function parseDeleteCommand(text) {
+  const command = String(text || '').trim().match(/^(?:(?:please|can you|could you|would you)\s+)*(?:delete|remove|cancel)\b\s*(.*)$/isu);
+  if (!command) return null;
+
+  const body = command[1].replace(/\s+/g, ' ').replace(/[.!?]+$/, '').replace(/\s+please$/i, '').trim();
+  const globalAll = /^all(?:\s|$)/i.test(body);
+
+  // Split multi-target lists like "all gym and all class", "gym, chemistry lab", "classes and work"
+  const rawClauses = body
+    .split(/\s*(?:,|;|&|\band\b|\bplus\b)\s*/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  if (!rawClauses.length) {
+    return { question: 'Which event should I remove? Give me its title, for example “Delete all Gym events”.' };
+  }
+
+  const targets = [];
+  for (let i = 0; i < rawClauses.length; i++) {
+    const clause = parseSingleDeleteClause(rawClauses[i], globalAll);
+    if (clause.question) return { question: clause.question };
+    targets.push(clause);
+  }
+
+  const first = targets[0];
+  return {
+    title: targets.map((t) => t.title).join(', '),
+    all: targets.length > 1 || targets.some((t) => t.all),
+    dayIndex: first.dayIndex,
+    startMinutes: first.startMinutes,
+    targets
+  };
+}
+
+function matchSingleDeleteTarget(target, events) {
+  if (target.matchAllEvents) {
+    return events.filter((event) =>
+      (target.dayIndex < 0 || target.dayIndex === event.day) &&
+      (target.startMinutes === null || Math.round(event.start * 60) === target.startMinutes)
+    );
+  }
+
+  const title = target.title.toLowerCase();
+  const escapedTitle = title.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+  const titlePattern = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedTitle}(?=$|[^\\p{L}\\p{N}])`, 'u');
+
+  // Optional singular stem for plural queries like "gyms" or "labs"
+  const singular = title.length > 3 && title.endsWith('s')
+    ? title.replace(/(?:es|s)$/, '')
+    : null;
+  const singularPattern = singular
+    ? new RegExp(`(?:^|[^\\p{L}\\p{N}])${singular.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}(?=$|[^\\p{L}\\p{N}])`, 'u')
+    : null;
+
+  const matches = events.filter((event) => {
+    if (target.dayIndex >= 0 && target.dayIndex !== event.day) return false;
+    if (target.startMinutes !== null && Math.round(event.start * 60) !== target.startMinutes) return false;
+
+    const eventTitleLower = String(event.title || '').toLowerCase();
+    if (titlePattern.test(eventTitleLower)) return true;
+    if (target.category && event.category === target.category) return true;
+    if (singularPattern && singularPattern.test(eventTitleLower)) return true;
+    return false;
+  });
+
+  const exact = matches.filter((event) => String(event.title || '').trim().toLowerCase() === title);
+  return !target.all && exact.length ? exact : matches;
+}
+
+export function matchEventsForDeleteCommand(command, events = []) {
+  const targets = Array.isArray(command?.targets) && command.targets.length
+    ? command.targets
+    : (command?.title ? [command] : []);
+
+  const matchedById = new Map();
+  const unmatchedLabels = [];
+
+  for (const target of targets) {
+    const hits = matchSingleDeleteTarget(target, events);
+    if (!hits.length) {
+      unmatchedLabels.push(target.title);
+    } else {
+      for (const ev of hits) {
+        if (!matchedById.has(ev.id)) matchedById.set(ev.id, ev);
+      }
+    }
+  }
+
+  // Preserve original array order
+  const matched = events.filter((ev) => matchedById.has(ev.id));
+  const selectAll = targets.length > 1 || targets.some((t) => t.all) || matched.length === 1;
+  return { matched, unmatchedLabels, selectAll };
+}
+
 export function parsePlannerCommand(input, context = {}) {
   const text = String(input || '').replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
   const now = context.currentDate ? (parseIsoDate(context.currentDate) || new Date()) : new Date();
@@ -450,6 +611,7 @@ export function parsePlannerCommand(input, context = {}) {
   if (/^(?:(?:please|can you|could you|would you)\s+)*(?:delete|remove|cancel)\b/i.test(lower)) {
     return {
       intent: 'delete',
+      deleteCommand: parseDeleteCommand(text),
       event: parseNaturalLanguage(text, now)
     };
   }

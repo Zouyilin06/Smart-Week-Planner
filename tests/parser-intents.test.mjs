@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNaturalLanguage, parsePlannerCommand } from '../parser.mjs';
+import { matchEventsForDeleteCommand, parseDeleteCommand, parseNaturalLanguage, parsePlannerCommand } from '../parser.mjs';
 
 const sampleSchedule = [
   { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, repeat: 'Weekly', category: 'classes' },
@@ -85,4 +85,28 @@ test('query intent answers day agenda and free-time questions', () => {
   assert.equal(freeAns.intent, 'query');
   assert.ok(freeAns.suggestedSlots.length >= 1);
   assert.equal(parseNaturalLanguage('Team sync today at 3pm for 30m', '2026-12-06').date, '2026-12-06');
+});
+
+test('delete command supports multiple event titles and category types at once', () => {
+  const fullEvents = [
+    { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, category: 'classes' },
+    { id: 'ev-2', title: 'Team project', day: 1, start: 13.5, duration: 1.5, category: 'work' },
+    { id: 'ev-3', title: 'Chemistry lab', day: 2, start: 14, duration: 2, category: 'classes' },
+    { id: 'ev-4', title: 'Gym', day: 3, start: 17.5, duration: 1, category: 'exercise' },
+    { id: 'ev-5', title: 'Study session', day: 4, start: 16, duration: 1.5, category: 'study' }
+  ];
+
+  const cmd1 = parseDeleteCommand('delete all gym and all class');
+  assert.equal(cmd1.targets.length, 2);
+  const res1 = matchEventsForDeleteCommand(cmd1, fullEvents);
+  assert.equal(res1.selectAll, true);
+  assert.deepEqual(res1.matched.map((e) => e.id), ['ev-1', 'ev-3', 'ev-4']);
+
+  const cmd2 = parseDeleteCommand('delete gym, work and study');
+  const res2 = matchEventsForDeleteCommand(cmd2, fullEvents);
+  assert.deepEqual(res2.matched.map((e) => e.id), ['ev-2', 'ev-4', 'ev-5']);
+
+  const cmd3 = parseDeleteCommand('delete everything');
+  const res3 = matchEventsForDeleteCommand(cmd3, fullEvents);
+  assert.equal(res3.matched.length, 5);
 });

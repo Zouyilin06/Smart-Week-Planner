@@ -16,7 +16,7 @@ import {
   toIsoDate
 } from './calendar-engine.mjs';
 import { parseIcsText, serializeIcsEvents } from './ics-codec.mjs';
-import { parsePlannerCommand } from './parser.mjs';
+import { matchEventsForDeleteCommand, parseDeleteCommand, parsePlannerCommand } from './parser.mjs';
 
 /* ==========================================================================
    Smart Week Planner — 15-Min Drag/Resize & AI Chat Terminal
@@ -1804,69 +1804,24 @@ function buildAssistantSummaryHtml(draft) {
   return `<p>Ready to schedule <strong>${escapeHtml(draft.title)}</strong> on <strong>${escapeHtml(dayNames)}</strong> from <strong>${fmtRange(draft.start, durHours)}</strong> (${draft.durationMinutes} min · ${escapeHtml(draft.category)}).</p><p>Previewing on your calendar — adjust anything below or click <strong>Add to schedule</strong>.</p>`;
 }
 
-function parseDeleteCommand(text) {
-  const command = text.trim().match(/^(?:(?:please|can you|could you|would you)\s+)*(?:delete|remove|cancel)\b\s*(.*)$/isu);
-  if (!command) return null;
-
-  let target = command[1].replace(/\s+/g, ' ').replace(/[.!?]+$/, '').replace(/\s+please$/i, '').trim();
-  const all = /^all(?:\s|$)/i.test(target);
-  if (all) target = target.replace(/^all(?:\s+of(?=\s|$))?\s*/i, '');
-  target = target.replace(/^(?:my|the)\s+/i, '');
-
-  if (/\b(?:except|excluding|today|tomorrow|yesterday|occurrences?)\b|\b(?:this|next|last)\s+(?:week|\w+day)\b|\b\d{4}-\d{2}-\d{2}\b/i.test(target)) {
-    return { question: 'I can remove saved calendar entries. To select one, give its title and weekday, for example “Delete Gym on Monday”.' };
-  }
-
-  let startMinutes = null;
-  const time = target.match(/\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-  if (time) {
-    const hour = Number(time[1]);
-    const minute = Number(time[2] ?? 0);
-    const period = time[3]?.toLowerCase();
-    if (minute > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) {
-      return { question: 'What start time should I match? Use a time like 6 PM or 18:00.' };
-    }
-    if (!period && !time[2] && hour >= 1 && hour <= 12) {
-      return { question: 'Which start time should I match, AM or PM? Try “Delete Gym at 6 PM”.' };
-    }
-    startMinutes = (period ? hour % 12 + (period === 'pm' ? 12 : 0) : hour) * 60 + minute;
-    target = target.slice(0, time.index);
-  }
-
-  const day = target.match(/\s+on\s+([a-z]+)$/i);
-  const dayIndex = day ? DAYS.findIndex(({ short, full }) => [short.toLowerCase(), full.toLowerCase()].includes(day[1].toLowerCase())) : -1;
-  if (dayIndex >= 0) target = target.slice(0, day.index);
-
-  const title = target.replace(/(?:^|\s+)(?:even|events?)$/i, '').trim().replace(/^["“]|["”]$/g, '');
-  if (!/[\p{L}\p{N}]/u.test(title)) return { question: 'Which event should I remove? Give me its title, for example “Delete all Gym events”.' };
-  return { title, all, dayIndex, startMinutes };
-}
-
 function buildDeleteReply(command) {
   if (command.question) return { role: 'assistant', html: `<p>${escapeHtml(command.question)}</p>` };
 
-  const title = command.title.toLowerCase();
-  const escapedTitle = title.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
-  const titlePattern = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapedTitle}(?=$|[^\\p{L}\\p{N}])`, 'u');
-  const matches = state.events.filter((event) =>
-    (command.dayIndex < 0 || command.dayIndex === event.day) &&
-    (command.startMinutes === null || Math.round(event.start * 60) === command.startMinutes) &&
-    titlePattern.test(event.title.toLowerCase())
-  );
-  const exact = matches.filter((event) => event.title.trim().toLowerCase() === title);
-  const candidates = !command.all && exact.length ? exact : matches;
-  if (!candidates.length) {
+  const { matched, unmatchedLabels, selectAll } = matchEventsForDeleteCommand(command, state.events);
+  if (!matched.length) {
     return { role: 'assistant', html: `<p>No saved events match <strong>${escapeHtml(command.title)}</strong> with those details.</p>` };
   }
 
-  const events = candidates.map((event) => ({ ...event }));
-  const selected = command.all || events.length === 1;
+  const events = matched.map((event) => ({ ...event }));
+  const partialNote = unmatchedLabels.length
+    ? ` (no matches found for ${unmatchedLabels.map((l) => `<strong>${escapeHtml(l)}</strong>`).join(', ')})`
+    : '';
   return {
     role: 'assistant',
-    html: selected
-      ? '<p>Review the saved entries below, then confirm deletion.</p>'
+    html: selectAll
+      ? `<p>Review the saved entries below, then confirm deletion${partialNote}.</p>`
       : '<p>Several entries match. Choose the one you want to delete.</p>',
-    deletion: { events, all: command.all, selectedIndex: selected ? 0 : null, status: 'draft' }
+    deletion: { events, all: selectAll, selectedIndex: selectAll ? 0 : null, status: 'draft' }
   };
 }
 

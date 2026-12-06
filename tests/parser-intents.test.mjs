@@ -14,6 +14,7 @@ test('single create preserves explicit day, start time, duration, and reminder',
     scheduleContext: sampleSchedule
   });
   assert.equal(res.intent, 'create');
+  assert.equal(res.actions[0].type, 'create');
   assert.equal(res.event.dayOfWeek, 3);
   assert.equal(res.event.startTime, '16:15');
   assert.equal(res.event.durationMinutes, 90);
@@ -39,6 +40,7 @@ test('update intent supports move and relative time shift against scheduleContex
     scheduleContext: sampleSchedule
   });
   assert.equal(moved.intent, 'update');
+  assert.equal(moved.actions[0].type, 'update');
   assert.equal(moved.clarificationNeeded, false);
   assert.equal(moved.update.targetId, 'ev-4');
   assert.equal(moved.update.changes.day, 4);

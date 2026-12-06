@@ -1,0 +1,505 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  matchEventsForDeleteCommand,
+  parseDeleteCommand,
+  parseNaturalLanguage,
+  parsePlannerCommand,
+  splitCompoundCommands
+} from '../parser.mjs';
+
+const CURRENT_DATE = '2026-12-06'; // Sunday (weekStart Mon 2026-11-30)
+
+const richSchedule = [
+  { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, repeat: 'Weekly', category: 'classes', startDate: '2026-11-30' },
+  { id: 'ev-2', title: 'Physics class', day: 2, start: 10.5, duration: 1, repeat: 'Weekly', category: 'classes', startDate: '2026-12-02' },
+  { id: 'ev-3', title: 'Chemistry lab', day: 2, start: 14, duration: 2, repeat: 'Weekly', category: 'classes', startDate: '2026-12-02' },
+  { id: 'ev-4', title: 'Gym', day: 3, start: 17.5, duration: 1, repeat: 'Weekly', category: 'exercise', startDate: '2026-12-03' },
+  { id: 'ev-5', title: 'Study session', day: 4, start: 16, duration: 1.5, repeat: 'Weekly', category: 'study', startDate: '2026-12-04' },
+  { id: 'ev-6', title: 'Deep study', day: 1, start: 15, duration: 1, repeat: 'Weekly', category: 'study', startDate: '2026-12-01' },
+  { id: 'ev-7', title: 'Afternoon run', day: 1, start: 15, duration: 1, repeat: 'Weekly', category: 'exercise', startDate: '2026-12-01' }
+];
+
+// ============================================================================
+// Unified actions[] Contract
+// ============================================================================
+
+test('Unified contract: every intent populates non-empty actions[] and mirrors legacy fields', () => {
+  const createRes = parsePlannerCommand('Add Yoga Friday 6pm for 1h', { currentDate: CURRENT_DATE });
+  assert.equal(createRes.intent, 'create');
+  assert.equal(createRes.actions.length, 1);
+  assert.equal(createRes.actions[0].type, 'create');
+  assert.equal(createRes.actions[0].items.length, 1);
+  assert.equal(createRes.event.title, 'Yoga');
+
+  const updateRes = parsePlannerCommand('Move Gym to Friday at 6pm', { currentDate: CURRENT_DATE, scheduleContext: richSchedule });
+  assert.equal(updateRes.intent, 'update');
+  assert.equal(updateRes.actions[0].type, 'update');
+  assert.equal(updateRes.updates.length, 1);
+  assert.deepEqual(updateRes.update, updateRes.updates[0]);
+
+  const deleteRes = parsePlannerCommand('Delete Gym on Thursday', { currentDate: CURRENT_DATE });
+  assert.equal(deleteRes.intent, 'delete');
+  assert.equal(deleteRes.actions[0].type, 'delete');
+  assert.ok(deleteRes.deleteCommand);
+
+  const autoRes = parsePlannerCommand('Find a 60 minute study block on Monday', { currentDate: CURRENT_DATE, scheduleContext: richSchedule });
+  assert.equal(autoRes.intent, 'autofind');
+  assert.equal(autoRes.actions[0].type, 'autofind');
+  assert.ok(autoRes.suggestedSlots.length >= 1);
+
+  const queryRes = parsePlannerCommand('What do I have on Monday?', { currentDate: CURRENT_DATE, scheduleContext: richSchedule });
+  assert.equal(queryRes.intent, 'query');
+  assert.equal(queryRes.actions[0].type, 'query');
+  assert.equal(queryRes.queryType, 'agenda');
+});
+
+// ============================================================================
+// E1: Multi-Type & Shared-Qualifier Delete
+// ============================================================================
+
+test('E1: propagates trailing type noun "events" across coordinated delete clauses', () => {
+  const events = [
+    ...richSchedule,
+    { id: 'ev-yoga', title: 'Yoga', day: 5, start: 10, duration: 1, repeat: 'Weekly', category: 'exercise' }
+  ];
+  const cmd = parseDeleteCommand('delete all gym and study events', { currentDate: CURRENT_DATE });
+  assert.equal(cmd.targets.length, 2);
+  assert.equal(cmd.targets[0].category, 'exercise');
+  assert.equal(cmd.targets[1].category, 'study');
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['ev-4', 'ev-5', 'ev-6', 'ev-7', 'ev-yoga']);
+});
+
+test('E1: propagates trailing "classes" across subject modifiers without matching unrelated classes', () => {
+  const events = [
+    { id: 'c-1', title: 'Math class', day: 0, start: 9, duration: 1, category: 'classes' },
+    { id: 'c-2', title: 'Chemistry lab', day: 2, start: 14, duration: 2, category: 'classes' },
+    { id: 'c-3', title: 'Biology class', day: 3, start: 11, duration: 1, category: 'classes' }
+  ];
+  const cmd = parseDeleteCommand('delete all math and chemistry classes', { currentDate: CURRENT_DATE });
+  assert.equal(cmd.targets.length, 2);
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['c-1', 'c-2']);
+});
+
+test('E1: propagates leading weekday-only clauses sharing trailing title ("delete Monday and Wednesday gym")', () => {
+  const events = [
+    { id: 'g-mon', title: 'Gym', day: 0, start: 18, duration: 1, category: 'exercise' },
+    { id: 'g-wed', title: 'Gym', day: 2, start: 18, duration: 1, category: 'exercise' },
+    { id: 'g-fri', title: 'Gym', day: 4, start: 18, duration: 1, category: 'exercise' }
+  ];
+  const cmd = parseDeleteCommand('delete Monday and Wednesday gym', { currentDate: CURRENT_DATE });
+  assert.equal(cmd.targets.length, 2);
+  assert.equal(cmd.targets[0].dayIndex, 0);
+  assert.equal(cmd.targets[1].dayIndex, 2);
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['g-mon', 'g-wed']);
+});
+
+test('E1: propagates trailing weekday qualifier backward ("delete gym and study on Friday")', () => {
+  const cmd = parseDeleteCommand('delete gym and study on Friday', { currentDate: CURRENT_DATE });
+  assert.equal(cmd.targets.length, 2);
+  assert.equal(cmd.targets[0].dayIndex, 4);
+  assert.equal(cmd.targets[1].dayIndex, 4);
+
+  const res = matchEventsForDeleteCommand(cmd, richSchedule);
+  assert.deepEqual(res.matched.map((e) => e.id), ['ev-5']);
+});
+
+test('E1: trailing weekday-only clause inherits preceding title ("delete gym on Monday and Wednesday")', () => {
+  const cmd = parseDeleteCommand('delete gym on Monday and Wednesday', { currentDate: CURRENT_DATE });
+  assert.equal(cmd.targets.length, 2);
+  assert.equal(cmd.targets[0].title.toLowerCase(), 'gym');
+  assert.equal(cmd.targets[0].dayIndex, 0);
+  assert.equal(cmd.targets[1].title.toLowerCase(), 'gym');
+  assert.equal(cmd.targets[1].dayIndex, 2);
+});
+
+test('E1: bare "delete all gym and all class" matches Gym without matching Yoga', () => {
+  const events = [
+    ...richSchedule,
+    { id: 'ev-yoga', title: 'Yoga', day: 5, start: 10, duration: 1, category: 'exercise' }
+  ];
+  const cmd = parseDeleteCommand('delete all gym and all class', { currentDate: CURRENT_DATE });
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['ev-1', 'ev-2', 'ev-3', 'ev-4']);
+});
+
+// ============================================================================
+// E5: Compound / Chained Commands
+// ============================================================================
+
+test('E5: splitCompoundCommands separates chained actions without breaking multi-target deletes or multi-day creates', () => {
+  assert.equal(splitCompoundCommands('delete all gym and study events').length, 1);
+  assert.equal(splitCompoundCommands('Add Gym Monday at 6pm and Wednesday at 6pm for 1h').length, 1);
+  assert.equal(
+    splitCompoundCommands('Delete Math class Monday and add Study group Monday 9am to 11am').length,
+    2
+  );
+  assert.equal(
+    splitCompoundCommands('Delete all gym and study events except Friday, then add Yoga Friday 6pm for 1h').length,
+    2
+  );
+  assert.equal(
+    splitCompoundCommands('Math Monday 9am to 10am and Physics Wednesday 2pm to 3pm').length,
+    2
+  );
+});
+
+test('E5: mixed delete + create emits intent="compound" with ordered actions[]', () => {
+  const res = parsePlannerCommand(
+    'Delete Math class Monday and add Study group Monday 9am to 11am',
+    { currentDate: CURRENT_DATE, scheduleContext: richSchedule }
+  );
+  assert.equal(res.intent, 'compound');
+  assert.equal(res.actions.length, 2);
+  assert.equal(res.actions[0].type, 'delete');
+  assert.equal(res.actions[0].deleteCommand.targets[0].dayIndex, 0);
+  assert.equal(res.actions[1].type, 'create');
+  assert.equal(res.actions[1].items[0].title, 'Study group');
+  assert.equal(res.actions[1].items[0].startTime, '09:00');
+  assert.equal(res.actions[1].items[0].durationMinutes, 120);
+  // Legacy top-level fields reflect actions[0]
+  assert.ok(res.deleteCommand);
+});
+
+test('E5: delete-with-exception followed by ", then add ..." parses both steps cleanly', () => {
+  const res = parsePlannerCommand(
+    'Delete all gym and study events except Friday, then add Yoga Friday 6pm for 1h',
+    { currentDate: CURRENT_DATE, scheduleContext: richSchedule }
+  );
+  assert.equal(res.intent, 'compound');
+  assert.equal(res.actions.length, 2);
+  assert.equal(res.actions[0].type, 'delete');
+  assert.deepEqual(res.actions[0].deleteCommand.excludeDays, [4]);
+  assert.equal(res.actions[1].type, 'create');
+  assert.equal(res.actions[1].items[0].title, 'Yoga');
+  assert.equal(res.actions[1].items[0].dayOfWeek, 4);
+  assert.equal(res.actions[1].items[0].startTime, '18:00');
+});
+
+test('E5: multiple chained create clauses collapse into intent="create" with events[]', () => {
+  const res = parsePlannerCommand(
+    'Add Math Monday 9am for 1h and Gym Wednesday 6pm for 1h',
+    { currentDate: CURRENT_DATE }
+  );
+  assert.equal(res.intent, 'create');
+  assert.equal(res.actions.length, 1);
+  assert.equal(res.actions[0].type, 'create');
+  assert.equal(res.events.length, 2);
+  assert.equal(res.events[0].title, 'Math');
+  assert.equal(res.events[1].title, 'Gym');
+});
+
+test('E5: multiple update clauses emit intent="compound" with ordered update actions', () => {
+  const res = parsePlannerCommand(
+    'Move Gym to Friday 7pm, then move Math class to 10am',
+    { currentDate: CURRENT_DATE, scheduleContext: richSchedule }
+  );
+  assert.equal(res.intent, 'compound');
+  assert.equal(res.actions.length, 2);
+  assert.equal(res.actions[0].type, 'update');
+  assert.equal(res.actions[1].type, 'update');
+  assert.equal(res.actions[0].updates[0].targetId, 'ev-4');
+  assert.equal(res.actions[1].updates[0].targetId, 'ev-1');
+});
+
+// ============================================================================
+// E6 & E13: Bulk Edit / Move / Shift, single-occurrence & Cross-Week Context
+// ============================================================================
+
+test('E6: bulk move filters by time-of-day ("all morning classes to 11am")', () => {
+  const res = parsePlannerCommand('Move all morning classes to 11am', {
+    currentDate: CURRENT_DATE,
+    scheduleContext: richSchedule
+  });
+  assert.equal(res.intent, 'update');
+  assert.equal(res.updates.length, 2);
+  assert.deepEqual(res.updates.map((u) => u.targetId), ['ev-1', 'ev-2']);
+  assert.equal(res.updates[0].changes.start, 11);
+  assert.equal(res.updates[1].changes.start, 11);
+  assert.equal(res.update.targetId, 'ev-1');
+});
+
+test('E6: bulk shift filters by plural category + weekday ("Push all Tuesday study sessions 30 minutes later")', () => {
+  const res = parsePlannerCommand('Push all Tuesday study sessions 30 minutes later', {
+    currentDate: CURRENT_DATE,
+    scheduleContext: richSchedule
+  });
+  assert.equal(res.intent, 'update');
+  assert.equal(res.updates.length, 1);
+  assert.equal(res.updates[0].targetId, 'ev-6');
+  assert.equal(res.updates[0].changes.start, 15.5);
+});
+
+test('E6: bulk move filters afternoon workouts ("Move all afternoon workouts to Friday")', () => {
+  const res = parsePlannerCommand('Move all afternoon workouts to Friday', {
+    currentDate: CURRENT_DATE,
+    scheduleContext: richSchedule
+  });
+  assert.equal(res.intent, 'update');
+  assert.equal(res.updates.length, 1);
+  assert.equal(res.updates[0].targetId, 'ev-7');
+  assert.equal(res.updates[0].changes.day, 4);
+});
+
+test('E6: "Move only this Thursday\'s Gym to 7pm" emits scope="single-occurrence" with occurrenceDate', () => {
+  const res = parsePlannerCommand("Move only this Thursday's Gym to 7pm", {
+    currentDate: CURRENT_DATE,
+    scheduleContext: richSchedule
+  });
+  assert.equal(res.intent, 'update');
+  assert.equal(res.updates.length, 1);
+  assert.equal(res.updates[0].targetId, 'ev-4');
+  assert.equal(res.updates[0].scope, 'single-occurrence');
+  assert.equal(res.updates[0].occurrenceDate, '2026-12-03');
+  assert.equal(res.updates[0].changes.start, 19);
+});
+
+test('E13: matches future Once events in savedEventsContext and deduplicates by id across contexts', () => {
+  const savedEvents = [
+    ...richSchedule,
+    { id: 'ev-future', title: 'Dentist', day: 3, start: 10, duration: 1, repeat: 'Once', startDate: '2026-12-17', category: 'appointments' }
+  ];
+  const duplicatedSchedule = [
+    ...richSchedule,
+    { id: 'ev-daily', title: 'Standup', day: 0, start: 9.5, duration: 0.5, repeat: 'Daily', category: 'work' },
+    { id: 'ev-daily', title: 'Standup', day: 1, start: 9.5, duration: 0.5, repeat: 'Daily', category: 'work' }
+  ];
+  const futureMove = parsePlannerCommand('Move Dentist to 2pm', {
+    currentDate: CURRENT_DATE,
+    scheduleContext: duplicatedSchedule,
+    savedEventsContext: savedEvents
+  });
+  assert.equal(futureMove.intent, 'update');
+  assert.equal(futureMove.update.targetId, 'ev-future');
+  assert.equal(futureMove.update.scope, 'single');
+  assert.equal(futureMove.update.changes.start, 14);
+
+  const dedupedBulk = parsePlannerCommand('Move all morning events to 10am', {
+    currentDate: CURRENT_DATE,
+    scheduleContext: duplicatedSchedule,
+    savedEventsContext: [...savedEvents, { id: 'ev-daily', title: 'Standup', day: 0, start: 9.5, duration: 0.5, repeat: 'Daily', category: 'work' }]
+  });
+  const standups = dedupedBulk.updates.filter((u) => u.targetId === 'ev-daily');
+  assert.equal(standups.length, 1);
+
+  const futureQuery = parsePlannerCommand('What do I have on 2026-12-17?', {
+    currentDate: CURRENT_DATE,
+    scheduleContext: duplicatedSchedule,
+    savedEventsContext: savedEvents
+  });
+  assert.equal(futureQuery.intent, 'query');
+  assert.ok(futureQuery.matchedEvents.some((e) => e.id === 'ev-future'));
+});
+
+// ============================================================================
+// E7: Recurring Exceptions & Date-Scoped Deletes
+// ============================================================================
+
+test('E7: "Delete all gym and study events except Friday" excludes Weekly Friday and keeps Daily', () => {
+  const events = [
+    { id: 'd-gym', title: 'Daily Gym', day: 0, start: 18, duration: 1, repeat: 'Daily', category: 'exercise', startDate: '2026-11-30' },
+    { id: 'w-study-fri', title: 'Study session', day: 4, start: 16, duration: 1.5, repeat: 'Weekly', category: 'study', startDate: '2026-12-04' },
+    { id: 'w-study-tue', title: 'Deep study', day: 1, start: 15, duration: 1, repeat: 'Weekly', category: 'study', startDate: '2026-12-01' }
+  ];
+  const cmd = parseDeleteCommand('Delete all gym and study events except Friday', { currentDate: CURRENT_DATE });
+  assert.deepEqual(cmd.excludeDays, [4]);
+  assert.equal(cmd.mode, 'series');
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['d-gym', 'w-study-tue']);
+});
+
+test('E7: "Delete all events except Monday and Wednesday" keeps Daily/Weekdays while skipping Mon/Wed Weekly/Once', () => {
+  const events = [
+    { id: 'e-wd', title: 'Standup', day: 0, start: 9, duration: 0.5, repeat: 'Weekdays', category: 'work', startDate: '2026-11-30' },
+    { id: 'e-mon', title: 'Math', day: 0, start: 10, duration: 1, repeat: 'Weekly', category: 'classes', startDate: '2026-11-30' },
+    { id: 'e-thu', title: 'Gym', day: 3, start: 17, duration: 1, repeat: 'Weekly', category: 'exercise', startDate: '2026-12-03' }
+  ];
+  const cmd = parseDeleteCommand('Delete all events except Monday and Wednesday', { currentDate: CURRENT_DATE });
+  assert.deepEqual(cmd.excludeDays, [0, 2]);
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['e-wd', 'e-thu']);
+});
+
+test('E7: "Delete all events excluding 2026-12-10" skips Once on that ISO date and keeps others', () => {
+  const events = [
+    { id: 'o-10', title: 'Doctor', day: 3, start: 10, duration: 1, repeat: 'Once', startDate: '2026-12-10' },
+    { id: 'o-11', title: 'Lunch', day: 4, start: 12, duration: 1, repeat: 'Once', startDate: '2026-12-11' },
+    { id: 'w-thu', title: 'Gym', day: 3, start: 17, duration: 1, repeat: 'Weekly', category: 'exercise', startDate: '2026-12-03' }
+  ];
+  const cmd = parseDeleteCommand('Delete all events excluding 2026-12-10', { currentDate: CURRENT_DATE });
+  assert.deepEqual(cmd.excludeDates, ['2026-12-10']);
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['o-11', 'w-thu']);
+});
+
+test('E7: "Delete Gym today" and "Skip only this Thursday\'s Gym" set mode="single-occurrence" and filter via doesEventOccurOnDate', () => {
+  const events = [
+    { id: 'd-gym', title: 'Gym', day: 0, start: 18, duration: 1, repeat: 'Daily', category: 'exercise', startDate: '2026-11-30' },
+    { id: 'w-gym', title: 'Gym', day: 3, start: 17.5, duration: 1, repeat: 'Weekly', category: 'exercise', startDate: '2026-12-03' }
+  ];
+
+  const cmdToday = parseDeleteCommand('Delete Gym today', { currentDate: CURRENT_DATE });
+  assert.equal(cmdToday.mode, 'single-occurrence');
+  assert.equal(cmdToday.occurrenceDate, '2026-12-06');
+  const resToday = matchEventsForDeleteCommand(cmdToday, events);
+  assert.deepEqual(resToday.matched.map((e) => e.id), ['d-gym']);
+
+  const cmdSkipThu = parseDeleteCommand("Skip only this Thursday's Gym", { currentDate: CURRENT_DATE });
+  assert.equal(cmdSkipThu.mode, 'single-occurrence');
+  assert.equal(cmdSkipThu.occurrenceDate, '2026-12-03');
+  const resSkipThu = matchEventsForDeleteCommand(cmdSkipThu, events);
+  assert.deepEqual(resSkipThu.matched.map((e) => e.id), ['d-gym', 'w-gym']);
+
+  const cmdIso = parseDeleteCommand('Delete Gym on 2026-12-10', { currentDate: CURRENT_DATE });
+  assert.equal(cmdIso.mode, 'single-occurrence');
+  assert.equal(cmdIso.occurrenceDate, '2026-12-10');
+});
+
+test('E7: weekday delete without occurrenceDate matches Daily and Weekdays events', () => {
+  const events = [
+    { id: 'd-1', title: 'Gym', day: 0, start: 18, duration: 1, repeat: 'Daily', category: 'exercise' },
+    { id: 'wd-1', title: 'Gym', day: 0, start: 8, duration: 1, repeat: 'Weekdays', category: 'exercise' },
+    { id: 'w-fri', title: 'Gym', day: 4, start: 18, duration: 1, repeat: 'Weekly', category: 'exercise' }
+  ];
+  const cmd = parseDeleteCommand('Delete all gym on Wednesday', { currentDate: CURRENT_DATE });
+  assert.equal(cmd.mode, 'series');
+  assert.equal(cmd.occurrenceDate, null);
+  const res = matchEventsForDeleteCommand(cmd, events);
+  assert.deepEqual(res.matched.map((e) => e.id), ['d-1', 'wd-1']);
+});
+
+// ============================================================================
+// E9: Midnight-Crossing & Clock Edge Cases
+// ============================================================================
+
+test('E9: noon, midnight, midnight-crossing overflowMinutes, and smart range disambiguation', () => {
+  const noon = parseNaturalLanguage('Add Lunch at noon on Friday for 1h', CURRENT_DATE);
+  assert.equal(noon.startTime, '12:00');
+  assert.equal(noon.endTime, '13:00');
+  assert.equal(noon.durationMinutes, 60);
+  assert.equal(noon.crossesMidnight, false);
+  assert.equal(noon.overflowMinutes, 0);
+
+  const toMidnight = parseNaturalLanguage('Add Night Shift Friday 10pm to midnight', CURRENT_DATE);
+  assert.equal(toMidnight.startTime, '22:00');
+  assert.equal(toMidnight.endTime, '00:00');
+  assert.equal(toMidnight.durationMinutes, 120);
+  assert.equal(toMidnight.overflowMinutes, 0);
+  assert.equal(toMidnight.crossesMidnight, false);
+
+  const pastMidnight = parseNaturalLanguage('Add Night Shift Friday 10pm to 2am at Lab 3', CURRENT_DATE);
+  assert.equal(pastMidnight.title, 'Night Shift');
+  assert.equal(pastMidnight.location, 'Lab 3');
+  assert.equal(pastMidnight.startTime, '22:00');
+  assert.equal(pastMidnight.endTime, '02:00');
+  assert.equal(pastMidnight.durationMinutes, 240);
+  assert.equal(pastMidnight.overflowMinutes, 120);
+  assert.equal(pastMidnight.crossesMidnight, true);
+
+  const late2355 = parseNaturalLanguage('Add Late deploy Friday at 23:55 for 30m', CURRENT_DATE);
+  assert.equal(late2355.startTime, '23:55');
+  assert.equal(late2355.endTime, '00:25');
+  assert.equal(late2355.durationMinutes, 30);
+  assert.equal(late2355.overflowMinutes, 25);
+  assert.equal(late2355.crossesMidnight, true);
+
+  const sevenToNine = parseNaturalLanguage('Add Morning run Monday 7 to 9', CURRENT_DATE);
+  assert.equal(sevenToNine.startTime, '07:00');
+  assert.equal(sevenToNine.endTime, '09:00');
+  assert.equal(sevenToNine.durationMinutes, 120);
+});
+
+test('E9: expanded number words and time-of-day hints', () => {
+  const ninety = parseNaturalLanguage('Study Monday at 3pm for ninety minutes', CURRENT_DATE);
+  assert.equal(ninety.durationMinutes, 90);
+  assert.equal(ninety.endTime, '16:30');
+
+  const fortyFive = parseNaturalLanguage('Standup Tuesday at 9am for forty-five minutes', CURRENT_DATE);
+  assert.equal(fortyFive.durationMinutes, 45);
+
+  const halfHour = parseNaturalLanguage('Coffee Wednesday at 2pm for half an hour', CURRENT_DATE);
+  assert.equal(halfHour.durationMinutes, 30);
+
+  const quarterHour = parseNaturalLanguage('Sync Thursday at 10am for a quarter hour', CURRENT_DATE);
+  assert.equal(quarterHour.durationMinutes, 15);
+
+  const tonight = parseNaturalLanguage('Dinner at 7 tonight for 1h', CURRENT_DATE);
+  assert.equal(tonight.startTime, '19:00');
+  assert.equal(tonight.date, CURRENT_DATE);
+
+  const morning = parseNaturalLanguage('Run at 8 in the morning on Monday for 1h', CURRENT_DATE);
+  assert.equal(morning.startTime, '08:00');
+});
+
+// ============================================================================
+// E10: Unicode, Leading-Only Verb Stripping, & Location Extraction
+// ============================================================================
+
+test('E10: preserves Unicode titles, internal "Book"/"block", and extracts non-clock location', () => {
+  const bookClub = parseNaturalLanguage('Add Café Book Club Friday at 4pm for 1h', CURRENT_DATE);
+  assert.equal(bookClub.title, 'Café Book Club');
+  assert.equal(bookClub.location, null);
+
+  const cjk = parseNaturalLanguage('Add 中文课 Monday 9am for 1h at Room 305', CURRENT_DATE);
+  assert.equal(cjk.title, '中文课');
+  assert.equal(cjk.location, 'Room 305');
+  assert.equal(cjk.category, 'classes');
+
+  const focusBlock = parseNaturalLanguage('Schedule 1-on-1 Focus block Wednesday 2pm for 45m in Library Pod 3', CURRENT_DATE);
+  assert.equal(focusBlock.title, '1-on-1 Focus block');
+  assert.equal(focusBlock.location, 'Library Pod 3');
+
+  const relNoLoc = parseNaturalLanguage('Add Team sync in 2 days at 3pm for 30m', CURRENT_DATE);
+  assert.equal(relNoLoc.title, 'Team sync');
+  assert.equal(relNoLoc.location, null);
+
+  const morningNoLoc = parseNaturalLanguage('Add Yoga in the morning on Friday for 1h', CURRENT_DATE);
+  assert.equal(morningNoLoc.title, 'Yoga');
+  assert.equal(morningNoLoc.location, null);
+  assert.equal(morningNoLoc.startTime, '09:00');
+});
+
+// ============================================================================
+// E11: Relative Dates & Multi-Day Once dates[]
+// ============================================================================
+
+test('E11: resolves relative dates, month names, MM/DD, and multi-day Once dates[]', () => {
+  const midWeek = '2026-12-02'; // Wednesday
+
+  const dat = parseNaturalLanguage('Team sync day after tomorrow at 3pm for 30m', CURRENT_DATE);
+  assert.equal(dat.date, '2026-12-08');
+  assert.equal(dat.dayOfWeek, 1);
+
+  const in3 = parseNaturalLanguage('Dentist in 3 days at 10am for 1h', CURRENT_DATE);
+  assert.equal(in3.date, '2026-12-09');
+  assert.equal(in3.dayOfWeek, 2);
+
+  const thisWknd = parseNaturalLanguage('Hiking this weekend at 9am for 3h', midWeek);
+  assert.deepEqual(thisWknd.recurrenceDays, [5, 6]);
+  assert.deepEqual(thisWknd.dates, ['2026-12-05', '2026-12-06']);
+  assert.equal(thisWknd.clarificationNeeded, false);
+
+  const nextWknd = parseNaturalLanguage('Hiking next weekend at 9am for 3h', midWeek);
+  assert.deepEqual(nextWknd.recurrenceDays, [5, 6]);
+  assert.deepEqual(nextWknd.dates, ['2026-12-12', '2026-12-13']);
+  assert.equal(nextWknd.clarificationNeeded, false);
+
+  const thisFri = parseNaturalLanguage('Review this Friday at 2pm for 1h', midWeek);
+  const nextFri = parseNaturalLanguage('Review next Friday at 2pm for 1h', midWeek);
+  assert.equal(thisFri.date, '2026-12-04');
+  assert.equal(nextFri.date, '2026-12-11');
+
+  const monthDay = parseNaturalLanguage('Exam Dec 15 at 9am for 2h', CURRENT_DATE);
+  assert.equal(monthDay.date, '2026-12-15');
+  assert.equal(monthDay.dayOfWeek, 1);
+
+  const slashDate = parseNaturalLanguage('Flight 12/18 at 8am for 2h', CURRENT_DATE);
+  assert.equal(slashDate.date, '2026-12-18');
+  assert.equal(slashDate.dayOfWeek, 4);
+
+  const rolloverDate = parseNaturalLanguage('Kickoff 01/05 at 10am for 1h', CURRENT_DATE);
+  assert.equal(rolloverDate.date, '2027-01-05');
+});

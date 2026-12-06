@@ -1,22 +1,46 @@
-import { onRequestPost } from './functions/api/parse.js';
+import { executeParseRequest } from './ai-providers.mjs';
+import { onRequestGet as onModelsGet } from './functions/api/models.js';
+import { onRequestPost as onParsePost } from './functions/api/parse.js';
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname !== '/api/parse') {
-      return env.ASSETS.fetch(request);
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/models') {
+      if (request.method !== 'GET') {
+        return Response.json({ error: 'Use GET.' }, {
+          status: 405,
+          headers: { Allow: 'GET' }
+        });
+      }
+      return onModelsGet({ request, env });
     }
 
-    if (request.method !== 'POST') {
-      return Response.json({ error: 'Use POST.' }, {
-        status: 405,
-        headers: { Allow: 'POST' }
-      });
+    if (url.pathname === '/api/parse') {
+      if (request.method !== 'POST') {
+        return Response.json({ error: 'Use POST.' }, {
+          status: 405,
+          headers: { Allow: 'POST' }
+        });
+      }
+      try {
+        return await onParsePost({ request, env });
+      } catch (err) {
+        const fallback = await executeParseRequest({ prompt: '' }, {}, url.origin).catch(() => ({
+          intent: 'create',
+          actions: [],
+          source: 'local-rules',
+          modelId: 'local/rules',
+          provider: 'local',
+          latencyMs: 0,
+          fallbackUsed: true,
+          fallbackReason: 'provider_error',
+          warning: err?.message || 'Fallback to local rules due to unexpected worker error.'
+        }));
+        return Response.json(fallback, { status: 200 });
+      }
     }
 
-    try {
-      return await onRequestPost({ request, env });
-    } catch {
-      return Response.json({ error: 'The OpenRouter parser is unavailable.' }, { status: 502 });
-    }
+    return env.ASSETS.fetch(request);
   }
 };

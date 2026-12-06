@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import {
   AUTO_CASCADE_ORDER,
   FREE_MODEL_CATALOG,
+  buildEnvelopeFromActions,
   cleanEnvModelOverride,
   executeParseRequest,
   extractJsonFromText,
@@ -16,6 +17,7 @@ import {
   isPlaceholderSecret,
   reconcileActionWithRules
 } from '../ai-providers.mjs';
+import { matchEventsForDeleteCommand } from '../parser.mjs';
 import { onRequestGet as cfModelsGet } from '../functions/api/models.js';
 import { onRequestPost as cfParsePost } from '../functions/api/parse.js';
 import worker from '../worker.mjs';
@@ -150,6 +152,17 @@ test('extractJsonFromText strips <think> tags (closed & unclosed), fences, and e
 
   const unclosedThink = `<think>started reasoning without closing...`;
   assert.throws(() => extractJsonFromText(unclosedThink));
+
+  // Bug 4a: prose containing `{...}` before the actual JSON object
+  const proseBeforeJson = 'Here is the {schedule} you requested:\n{"intent":"create","actions":[{"type":"create","items":[]}]}';
+  const extractedAfterProse = extractJsonFromText(proseBeforeJson);
+  assert.equal(extractedAfterProse.intent, 'create');
+  assert.deepEqual(extractedAfterProse.actions, [{ type: 'create', items: [] }]);
+
+  // Also handle unbalanced `{` or JSON array before the actual JSON object
+  const unbalancedProseBeforeJson = 'Note {broken and [1,2] before {"intent":"query","actions":[{"type":"query","queryType":"agenda","answer":"Clear"}]}';
+  const extractedAfterUnbalanced = extractJsonFromText(unbalancedProseBeforeJson);
+  assert.equal(extractedAfterUnbalanced.intent, 'query');
 });
 
 test('Gemini Interactions API sends Api-Revision 2026-05-20, store:false, thinking_level:low on 4-hydrogen, and reads steps & outputs', async () => {
@@ -665,4 +678,207 @@ test('worker.mjs and CJS api/models.js + api/parse.js execute cleanly under root
     'sambanova/gpt-oss-120b',
     'local/rules'
   ]);
+});
+
+test('buildEnvelopeFromActions and reconcileActionWithRules collapse multi-create actions into create while preserving compound for mixed intents', () => {
+  const collapsedEnvelope = buildEnvelopeFromActions([
+    { type: 'create', items: [{ title: 'Math', dayOfWeek: 0, startTime: '09:00', durationMinutes: 60 }] },
+    { type: 'create', items: [{ title: 'Gym', dayOfWeek: 2, startTime: '18:00', durationMinutes: 60 }] }
+  ], 'compound');
+  assert.equal(collapsedEnvelope.intent, 'create');
+  assert.equal(collapsedEnvelope.actions.length, 1);
+  assert.equal(collapsedEnvelope.actions[0].type, 'create');
+  assert.deepEqual(collapsedEnvelope.actions[0].items.map((i) => i.title), ['Math', 'Gym']);
+  assert.deepEqual(collapsedEnvelope.events.map((i) => i.title), ['Math', 'Gym']);
+  assert.equal(collapsedEnvelope.event.title, 'Math');
+
+  const reconciledMultiCreate = reconcileActionWithRules(
+    {
+      intent: 'compound',
+      actions: [
+        { type: 'create', items: [{ title: 'Math', dayOfWeek: 0, startTime: '09:00', durationMinutes: 60, category: 'classes' }] },
+        { type: 'create', items: [{ title: 'Gym', dayOfWeek: 2, startTime: '18:00', durationMinutes: 60, category: 'exercise' }] }
+      ]
+    },
+    { intent: 'create', actions: [] },
+    'Add Math Monday 9am and add Gym Wednesday 6pm',
+    { currentDate: '2026-12-06' }
+  );
+  assert.equal(reconciledMultiCreate.intent, 'create');
+  assert.equal(reconciledMultiCreate.actions.length, 1);
+  assert.equal(reconciledMultiCreate.events.length, 2);
+  assert.deepEqual(reconciledMultiCreate.events.map((i) => i.title), ['Math', 'Gym']);
+
+  const mixedCompound = reconcileActionWithRules(
+    {
+      intent: 'compound',
+      actions: [
+        { type: 'delete', deleteCommand: { title: 'Gym', all: true, targets: [{ title: 'Gym', all: true }] } },
+        { type: 'create', items: [{ title: 'Yoga', dayOfWeek: 4, startTime: '18:00', durationMinutes: 60, category: 'exercise' }] }
+      ]
+    },
+    { intent: 'compound', actions: [] },
+    'Delete Gym and add Yoga Friday 6pm for 1h',
+    { currentDate: '2026-12-06' }
+  );
+  assert.equal(mixedCompound.intent, 'compound');
+  assert.equal(mixedCompound.actions.length, 2);
+  assert.equal(mixedCompound.actions[0].type, 'delete');
+  assert.equal(mixedCompound.actions[1].type, 'create');
+});
+
+test('normalizeAutofindAction clears startTime/endTime when no slots are available despite time-of-day hints', () => {
+  const fullWeekSchedule = [0, 1, 2, 3, 4, 5, 6].map((day, idx) => ({
+    id: `full-${idx}`,
+    title: 'Busy block',
+    day,
+    start: 8,
+    duration: 12,
+    repeat: 'Once',
+    category: 'work'
+  }));
+
+  const res = reconcileActionWithRules(
+    {
+      intent: 'autofind',
+      actions: [{
+        type: 'autofind',
+        autofind: {
+          title: 'Study',
+          durationMinutes: 60,
+          category: 'study'
+        }
+      }]
+    },
+    { intent: 'autofind', actions: [] },
+    'Find time for study in the morning',
+    {
+      currentDate: '2026-12-06',
+      startHour: 8,
+      endHour: 20,
+      scheduleContext: fullWeekSchedule
+    }
+  );
+
+  assert.equal(res.intent, 'autofind');
+  assert.equal(res.autofind.suggestedSlots.length, 0);
+  assert.equal(res.event.startTime, null);
+  assert.equal(res.event.endTime, null);
+  assert.equal(res.event.clarificationNeeded, true);
+  assert.ok(res.event.clarificationQuestion);
+});
+
+test('worker.mjs /api/parse unexpected error catch returns 200 OK with fallbackReason provider_error', async () => {
+  const brokenEnv = {};
+  Object.defineProperty(brokenEnv, 'GEMINI_API_KEY', {
+    enumerable: true,
+    get() {
+      throw new Error('Unexpected worker env failure');
+    }
+  });
+
+  const wErr = await worker.fetch(
+    new Request('http://localhost/api/parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Gym Monday 6pm for 1h', currentDate: '2026-12-06' })
+    }),
+    brokenEnv
+  );
+  assert.equal(wErr.status, 200);
+  const wErrJson = await wErr.json();
+  assert.equal(wErrJson.source, 'local-rules');
+  assert.equal(wErrJson.fallbackUsed, true);
+  assert.equal(wErrJson.fallbackReason, 'provider_error');
+  assert.match(wErrJson.warning, /Unexpected worker env failure/);
+});
+
+test('reconcileActionWithRules coerces English number-word durationMinutes (e.g. "ninety", "forty-five") in multi-item create without detItem', () => {
+  const reconciled = reconcileActionWithRules(
+    {
+      intent: 'create',
+      actions: [{
+        type: 'create',
+        items: [
+          { title: 'Deep Work', dayOfWeek: 0, startTime: '09:00', durationMinutes: 'ninety', category: 'study' },
+          { title: 'Yoga', dayOfWeek: 2, startTime: '18:00', durationMinutes: 'forty-five', category: 'exercise' },
+          { title: 'Standup', dayOfWeek: 4, startTime: '10:00', durationMinutes: 'thirty', category: 'work' }
+        ]
+      }]
+    },
+    { intent: 'create', actions: [] },
+    'Add Deep Work Monday 9am for ninety minutes, Yoga Wednesday 6pm for forty-five minutes, and Standup Friday 10am for thirty minutes',
+    { currentDate: '2026-12-06' }
+  );
+
+  assert.equal(reconciled.intent, 'create');
+  assert.equal(reconciled.events.length, 3);
+  assert.equal(reconciled.events[0].durationMinutes, 90);
+  assert.equal(reconciled.events[0].endTime, '10:30');
+  assert.equal(reconciled.events[0].clarificationNeeded, false);
+  assert.equal(reconciled.events[1].durationMinutes, 45);
+  assert.equal(reconciled.events[1].endTime, '18:45');
+  assert.equal(reconciled.events[2].durationMinutes, 30);
+  assert.equal(reconciled.events[2].endTime, '10:30');
+});
+
+test('reconcileActionWithRules inherits delete timeOfDay from parseDeleteCommand and forces all:true on exclusions', () => {
+  const savedEvents = [
+    { id: 'w1', title: 'Morning Standup', day: 0, start: 9.5, duration: 0.5, repeat: 'Weekly', category: 'work' },
+    { id: 'w2', title: 'Team Sync', day: 1, start: 14, duration: 1, repeat: 'Weekly', category: 'work' },
+    { id: 'w3', title: 'Client Review', day: 3, start: 15.5, duration: 1, repeat: 'Weekly', category: 'work' },
+    { id: 'w4', title: 'Evening Retrospective', day: 4, start: 18, duration: 1, repeat: 'Weekly', category: 'work' }
+  ];
+
+  // LLM omits timeOfDay and sets all:false on "cancel my afternoon meetings"
+  const afternoonDelete = reconcileActionWithRules(
+    {
+      intent: 'delete',
+      actions: [{
+        type: 'delete',
+        deleteCommand: {
+          title: 'meetings',
+          all: false,
+          targets: [{ title: 'meetings', all: false, category: 'work' }]
+        }
+      }]
+    },
+    { intent: 'delete', actions: [] },
+    'cancel my afternoon meetings',
+    { currentDate: '2026-12-06', savedEventsContext: savedEvents }
+  );
+
+  assert.equal(afternoonDelete.intent, 'delete');
+  assert.equal(afternoonDelete.deleteCommand.timeOfDay, 'afternoon');
+  assert.equal(afternoonDelete.deleteCommand.targets[0].timeOfDay, 'afternoon');
+  assert.equal(afternoonDelete.deleteCommand.all, true);
+  assert.equal(afternoonDelete.deleteCommand.targets[0].all, true);
+
+  const matchResult = matchEventsForDeleteCommand(afternoonDelete.deleteCommand, savedEvents);
+  assert.deepEqual(matchResult.matched.map((e) => e.id), ['w2', 'w3']);
+  assert.equal(matchResult.selectAll, true);
+
+  // LLM emits excludeDays with all:false -> forced to all:true
+  const excludedDelete = reconcileActionWithRules(
+    {
+      intent: 'delete',
+      actions: [{
+        type: 'delete',
+        deleteCommand: {
+          title: 'gym',
+          all: false,
+          excludeDays: ['Monday', 'Wednesday'],
+          targets: [{ title: 'gym', all: false, category: 'exercise' }]
+        }
+      }]
+    },
+    { intent: 'delete', actions: [] },
+    'delete gym except Monday and Wednesday',
+    { currentDate: '2026-12-06' }
+  );
+
+  assert.equal(excludedDelete.deleteCommand.all, true);
+  assert.equal(excludedDelete.deleteCommand.targets[0].all, true);
+  assert.deepEqual(excludedDelete.deleteCommand.excludeDays, [0, 2]);
+  assert.deepEqual(excludedDelete.deleteCommand.targets[0].excludeDays, [0, 2]);
 });

@@ -2200,6 +2200,7 @@ function parsedToDraft(parsed) {
 
   const rawStart = parsed.startTime ? timeInputToFloat(parsed.startTime) : null;
   const start = rawStart !== null ? Math.min(23.75, snap15(rawStart)) : null;
+  const isClampedStart = rawStart !== null && rawStart > 23.75;
   const durationMinutes = Math.max(15, Math.round((parsed.durationMinutes || 60) / 15) * 15);
   const dates = Array.isArray(parsed.dates)
     ? parsed.dates.filter(isValidIsoDate)
@@ -2209,7 +2210,9 @@ function parsedToDraft(parsed) {
     ? Math.round((start + durationMinutes / 60 - 24) * 60)
     : 0;
   const parsedOverflow = Number(parsed.overflowMinutes) > 0 ? Number(parsed.overflowMinutes) : 0;
-  const overflowMinutes = Math.max(computedOverflow, parsed.crossesMidnight ? parsedOverflow : 0);
+  const overflowMinutes = computedOverflow > 0
+    ? computedOverflow
+    : (!isClampedStart && parsed.crossesMidnight ? parsedOverflow : 0);
   const crossesMidnight = overflowMinutes > 0;
 
   return {
@@ -2235,6 +2238,8 @@ function mergeFollowUpDraft(pending, parsed) {
   const next = parsedToDraft(parsed);
   const hasNewDays = next.days.length > 0;
   const hasNewStart = next.start !== null;
+  const rawNextStart = parsed.startTime ? timeInputToFloat(parsed.startTime) : null;
+  const isClampedStart = rawNextStart !== null && rawNextStart > 23.75;
   const meaningfulTitle = parsed.title && parsed.title.toLowerCase() !== 'new event' && parsed.title.trim().length > 1;
   const mergedStart = hasNewStart ? Math.min(23.75, next.start) : pending.start;
   const mergedDurationMinutes = parsed.durationMinutes ? next.durationMinutes : pending.durationMinutes;
@@ -2242,9 +2247,13 @@ function mergeFollowUpDraft(pending, parsed) {
   const computedOverflow = mergedStart !== null && mergedStart + mergedDurationMinutes / 60 > 24.001
     ? Math.round((mergedStart + mergedDurationMinutes / 60 - 24) * 60)
     : 0;
-  const overflowMinutes = parsed.durationMinutes || hasNewStart
-    ? Math.max(computedOverflow, next.overflowMinutes || 0)
-    : (pending.overflowMinutes || computedOverflow);
+  const overflowMinutes = (parsed.durationMinutes || hasNewStart)
+    ? (computedOverflow > 0
+        ? computedOverflow
+        : (!isClampedStart && parsed.durationMinutes && parsed.crossesMidnight && next.overflowMinutes > 0
+            ? next.overflowMinutes
+            : 0))
+    : (computedOverflow > 0 ? computedOverflow : (pending.overflowMinutes || 0));
 
   return {
     ...pending,

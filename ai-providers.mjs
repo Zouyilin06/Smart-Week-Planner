@@ -326,7 +326,7 @@ Rules:
 5. ALWAYS emit a non-empty "actions" array with ordered steps:
    - { "type": "create", "items": [{ title, dayOfWeek, date, dates, startTime, endTime, durationMinutes, crossesMidnight, overflowMinutes, recurrence, recurrenceDays, excludeDays, exdates, startDate, endDate, location, notes, category, reminderMinutes, clarificationNeeded, clarificationQuestion, issues }] }
    - { "type": "update", "updates": [{ targetId, targetTitle, scope, occurrenceDate, before, changes }], clarificationNeeded, clarificationQuestion }
-   - { "type": "delete", "deleteCommand": { title, all, mode, occurrenceDate, excludeDays, excludeDates, dayIndex, startMinutes, targets: [{ title, all, matchAllEvents, category, dayIndex, startMinutes, occurrenceDate, excludeDays, excludeDates }], question } }
+   - { "type": "delete", "deleteCommand": { title, all, mode, occurrenceDate, excludeDays, excludeDates, dayIndex, startMinutes, timeOfDay: "morning|afternoon|evening|night|null", targets: [{ title, all, matchAllEvents, category, dayIndex, startMinutes, timeOfDay: "morning|afternoon|evening|night|null", occurrenceDate, excludeDays, excludeDates }], question } }
    - { "type": "autofind", "autofind": { title, durationMinutes, category, preferredDays, suggestedSlots }, event }
    - { "type": "query", "queryType": "agenda | free-slots | summary", "answer", "suggestedSlots", "matchedEvents" }
 6. Categories must be one of: "classes", "study", "work", "exercise", "appointments", "personal".
@@ -402,42 +402,53 @@ export function extractJsonFromText(rawInput) {
     // Fall through to balanced brace scanner
   }
 
-  // Extract first balanced {...} JSON object
-  const firstOpen = text.indexOf('{');
-  if (firstOpen === -1) throw new Error('No JSON object found in model output');
+  // Extract first balanced {...} JSON object that parses as a non-array object
+  let searchFrom = 0;
+  let sawOpenBrace = false;
+  while (searchFrom < text.length) {
+    const openIdx = text.indexOf('{', searchFrom);
+    if (openIdx === -1) break;
+    sawOpenBrace = true;
 
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let i = firstOpen; i < text.length; i++) {
-    const ch = text[i];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === '\\') {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-    } else if (ch === '{') {
-      depth += 1;
-    } else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        const candidate = text.slice(firstOpen, i + 1);
-        const parsed = JSON.parse(candidate);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          return parsed;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = openIdx; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
         }
-        throw new Error('Extracted JSON was not an object');
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === '{') {
+        depth += 1;
+      } else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          const candidate = text.slice(openIdx, i + 1);
+          try {
+            const parsed = JSON.parse(candidate);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              return parsed;
+            }
+          } catch {
+            // Invalid JSON candidate (e.g. prose `{schedule}`), advance past openIdx
+          }
+          break;
+        }
       }
     }
+    searchFrom = openIdx + 1;
   }
 
+  if (!sawOpenBrace) throw new Error('No JSON object found in model output');
   throw new Error('Unbalanced JSON object in model output');
 }
 
@@ -500,11 +511,46 @@ function coerceClockHHmm(val) {
   return mins === null ? null : formatMinutesHHmm(mins);
 }
 
+const POSITIVE_NUMBER_UNITS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19
+};
+
+const POSITIVE_NUMBER_TENS = {
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90
+};
+
+function parseEnglishPositiveIntWord(str) {
+  const s = str.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!s) return null;
+  if (s in POSITIVE_NUMBER_UNITS) return POSITIVE_NUMBER_UNITS[s];
+  if (s in POSITIVE_NUMBER_TENS) return POSITIVE_NUMBER_TENS[s];
+  const compound = s.match(/^([a-z]+)[\s-]+([a-z]+)$/);
+  if (compound && compound[1] in POSITIVE_NUMBER_TENS && compound[2] in POSITIVE_NUMBER_UNITS) {
+    const unitVal = POSITIVE_NUMBER_UNITS[compound[2]];
+    if (unitVal < 10) return POSITIVE_NUMBER_TENS[compound[1]] + unitVal;
+  }
+  const hundredMatch = s.match(/^(?:(one|two|three|four|five|six|seven|eight|nine)\s+)?hundred(?:\s+(?:and\s+)?(.+))?$/);
+  if (hundredMatch) {
+    const hundreds = hundredMatch[1] ? POSITIVE_NUMBER_UNITS[hundredMatch[1]] * 100 : 100;
+    if (!hundredMatch[2]) return hundreds;
+    const rem = parseEnglishPositiveIntWord(hundredMatch[2]);
+    if (rem !== null && rem < 100) return hundreds + rem;
+  }
+  return null;
+}
+
 function coercePositiveInt(val) {
   if (val === null || val === undefined || val === '') return null;
   const num = Number(val);
-  if (!Number.isFinite(num) || num <= 0) return null;
-  return Math.round(num);
+  if (Number.isFinite(num)) {
+    return num > 0 ? Math.round(num) : null;
+  }
+  if (typeof val === 'string') {
+    return parseEnglishPositiveIntWord(val);
+  }
+  return null;
 }
 
 function coerceNonNegativeInt(val) {
@@ -544,6 +590,14 @@ function coerceRecurrence(val) {
   if (typeof val !== 'string') return null;
   const lower = val.trim().toLowerCase();
   return VALID_RECURRENCES.includes(lower) ? lower : null;
+}
+
+const VALID_TIMES_OF_DAY = ['morning', 'afternoon', 'evening', 'night'];
+
+function coerceTimeOfDay(val) {
+  if (typeof val !== 'string') return null;
+  const lower = val.trim().toLowerCase();
+  return VALID_TIMES_OF_DAY.includes(lower) ? lower : null;
 }
 
 function dedupeEventsContext(scheduleContext = [], savedEventsContext = []) {
@@ -836,6 +890,7 @@ function normalizeDeleteTarget(raw = {}, detTarget = null) {
   if (startMinutes === null && detTarget?.startMinutes !== undefined) {
     startMinutes = detTarget.startMinutes;
   }
+  const timeOfDay = coerceTimeOfDay(raw.timeOfDay) ?? coerceTimeOfDay(detTarget?.timeOfDay) ?? null;
   const occurrenceDate = coerceIsoDate(raw.occurrenceDate) ?? coerceIsoDate(detTarget?.occurrenceDate) ?? null;
   const llmExcludeDays = coerceDaysArray(raw.excludeDays);
   const excludeDays = llmExcludeDays.length
@@ -850,13 +905,18 @@ function normalizeDeleteTarget(raw = {}, detTarget = null) {
     ? raw.matchAllEvents
     : Boolean(detTarget?.matchAllEvents || /^(?:everything|all events|events)$/i.test(title));
 
+  const hasExclusions = excludeDays.length > 0 || excludeDates.length > 0;
+  const all = hasExclusions
+    || (typeof raw.all === 'boolean' ? (raw.all || Boolean(detTarget?.all && timeOfDay)) : Boolean(detTarget?.all || matchAllEvents));
+
   return {
     title: title || (category || 'events'),
-    all: typeof raw.all === 'boolean' ? raw.all : Boolean(detTarget?.all || matchAllEvents),
+    all,
     matchAllEvents,
     category,
     dayIndex,
     startMinutes,
+    timeOfDay,
     occurrenceDate,
     excludeDays,
     excludeDates
@@ -880,6 +940,7 @@ function normalizeDeleteAction(llmAction = {}, detAction = null, prompt = '', co
         excludeDates: [],
         dayIndex: -1,
         startMinutes: null,
+        timeOfDay: null,
         targets: [],
         question: llmCmd.question
       }
@@ -907,6 +968,7 @@ function normalizeDeleteAction(llmAction = {}, detAction = null, prompt = '', co
         excludeDates: [],
         dayIndex: -1,
         startMinutes: null,
+        timeOfDay: null,
         targets: [],
         question: detCmd?.question || 'Which event should I remove? Give me its title, for example “Delete all Gym events”.'
       }
@@ -929,29 +991,38 @@ function normalizeDeleteAction(llmAction = {}, detAction = null, prompt = '', co
     targets.find((t) => t.occurrenceDate)?.occurrenceDate ??
     null;
 
+  const timeOfDay =
+    coerceTimeOfDay(llmCmd?.timeOfDay) ??
+    coerceTimeOfDay(validDetCmd?.timeOfDay) ??
+    targets.find((t) => t.timeOfDay)?.timeOfDay ??
+    null;
+
   const mode =
     llmCmd?.mode === 'single-occurrence' || validDetCmd?.mode === 'single-occurrence' || occurrenceDate
       ? 'single-occurrence'
       : 'series';
 
-  // Propagate top-level excludeDays/excludeDates/occurrenceDate to targets that omitted them
+  // Propagate top-level excludeDays/excludeDates/occurrenceDate/timeOfDay to targets that omitted them
   for (const t of targets) {
     if (!t.excludeDays.length && excludeDays.length) t.excludeDays = [...excludeDays];
     if (!t.excludeDates.length && excludeDates.length) t.excludeDates = [...excludeDates];
     if (!t.occurrenceDate && occurrenceDate) t.occurrenceDate = occurrenceDate;
+    if (!t.timeOfDay && timeOfDay) t.timeOfDay = timeOfDay;
+    if (t.excludeDays.length > 0 || t.excludeDates.length > 0) t.all = true;
   }
 
   return {
     type: 'delete',
     deleteCommand: {
       title: targets.map((t) => t.title).join(', '),
-      all: targets.length > 1 || targets.some((t) => t.all) || Boolean(llmCmd?.all),
+      all: targets.length > 1 || targets.some((t) => t.all) || Boolean(llmCmd?.all) || excludeDays.length > 0 || excludeDates.length > 0,
       mode,
       occurrenceDate,
       excludeDays,
       excludeDates,
       dayIndex: targets[0].dayIndex,
       startMinutes: targets[0].startMinutes,
+      timeOfDay,
       targets,
       question: null
     }
@@ -1009,6 +1080,10 @@ function normalizeAutofindAction(llmAction = {}, detAction = null, prompt = '', 
     },
     detEvent
   );
+  if (!best) {
+    event.startTime = null;
+    event.endTime = null;
+  }
   event.clarificationNeeded = !best;
   event.clarificationQuestion = best ? null : `No open ${durationMinutes}-minute slot found for those days.`;
 
@@ -1147,20 +1222,25 @@ function toDeterministicEnvelope(cmdResult, prompt, context) {
 
 export function buildEnvelopeFromActions(actions, explicitIntent = null, representativeEvent = null) {
   const safeActions = Array.isArray(actions) && actions.length ? actions : [{ type: 'create', items: [] }];
+  let finalActions = safeActions;
   let intent = explicitIntent;
-  if (!intent || !['create', 'update', 'delete', 'autofind', 'query', 'compound'].includes(intent)) {
-    if (safeActions.length > 1) {
-      intent = 'compound';
-    } else {
-      intent = safeActions[0].type || 'create';
-    }
-  }
-  if (safeActions.length > 1) intent = 'compound';
 
-  const first = safeActions[0];
+  if (safeActions.length > 1) {
+    const allCreate = safeActions.every((a) => a.type === 'create');
+    if (allCreate) {
+      finalActions = [{ type: 'create', items: safeActions.flatMap((a) => (Array.isArray(a.items) ? a.items : [])) }];
+      intent = 'create';
+    } else {
+      intent = 'compound';
+    }
+  } else if (!intent || !['create', 'update', 'delete', 'autofind', 'query', 'compound'].includes(intent)) {
+    intent = safeActions[0].type || 'create';
+  }
+
+  const first = finalActions[0];
   const envelope = {
     intent,
-    actions: safeActions,
+    actions: finalActions,
     event: representativeEvent || null,
     events: [],
     update: null,
@@ -1294,9 +1374,10 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
     return deterministicEnvelope;
   }
 
+  const allCreate = reconciledActions.every((a) => a.type === 'create');
   return buildEnvelopeFromActions(
     reconciledActions,
-    reconciledActions.length > 1 ? 'compound' : reconciledActions[0].type
+    allCreate ? 'create' : (reconciledActions.length > 1 ? 'compound' : reconciledActions[0].type)
   );
 }
 

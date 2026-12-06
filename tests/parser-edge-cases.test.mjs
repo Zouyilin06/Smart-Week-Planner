@@ -503,3 +503,174 @@ test('E11: resolves relative dates, month names, MM/DD, and multi-day Once dates
   const rolloverDate = parseNaturalLanguage('Kickoff 01/05 at 10am for 1h', CURRENT_DATE);
   assert.equal(rolloverDate.date, '2027-01-05');
 });
+
+// ============================================================================
+// Gate 2 Regression Tests: Bug 1 (extractLocation), Bug 2 (delete timeOfDay/except), Bug 3 (title words)
+// ============================================================================
+
+test('Bug 1 regression: extractLocation never swallows "at <time> <duration>" or "at <time> at <place>"', () => {
+  const cases = [
+    {
+      prompt: 'Dentist day after tomorrow at 3pm 1h',
+      title: 'Dentist',
+      date: '2026-12-08',
+      startTime: '15:00',
+      durationMinutes: 60,
+      location: null
+    },
+    {
+      prompt: 'Review in 3 days at 10am 45m',
+      title: 'Review',
+      date: '2026-12-09',
+      startTime: '10:00',
+      durationMinutes: 45,
+      location: null
+    },
+    {
+      prompt: 'Hiking this weekend at 9am 3h',
+      title: 'Hiking',
+      startTime: '09:00',
+      durationMinutes: 180,
+      location: null
+    },
+    {
+      prompt: 'Conference Dec 15 at 2pm 2h',
+      title: 'Conference',
+      date: '2026-12-15',
+      startTime: '14:00',
+      durationMinutes: 120,
+      location: null
+    },
+    {
+      prompt: 'Yoga Tuesday at 6pm 1h',
+      title: 'Yoga',
+      dayOfWeek: 1,
+      startTime: '18:00',
+      durationMinutes: 60,
+      location: null
+    },
+    {
+      prompt: 'Study at 10:30am 90m Friday',
+      title: 'Study',
+      dayOfWeek: 4,
+      startTime: '10:30',
+      durationMinutes: 90,
+      location: null
+    },
+    {
+      prompt: 'Gym at 6pm at Campus Rec Monday',
+      title: 'Gym',
+      dayOfWeek: 0,
+      startTime: '18:00',
+      location: 'Campus Rec'
+    },
+    {
+      prompt: 'Standup at 14:00 1h Monday',
+      title: 'Standup',
+      dayOfWeek: 0,
+      startTime: '14:00',
+      durationMinutes: 60,
+      location: null
+    },
+    {
+      prompt: 'Lunch at noon 1h Friday',
+      title: 'Lunch',
+      dayOfWeek: 4,
+      startTime: '12:00',
+      durationMinutes: 60,
+      location: null
+    }
+  ];
+
+  for (const tc of cases) {
+    const res = parseNaturalLanguage(tc.prompt, CURRENT_DATE);
+    assert.equal(res.title, tc.title, `title mismatch for "${tc.prompt}"`);
+    assert.equal(res.location, tc.location, `location mismatch for "${tc.prompt}"`);
+    assert.equal(res.startTime, tc.startTime, `startTime mismatch for "${tc.prompt}"`);
+    if (tc.durationMinutes !== undefined) {
+      assert.equal(res.durationMinutes, tc.durationMinutes, `duration mismatch for "${tc.prompt}"`);
+    }
+    if (tc.date !== undefined) {
+      assert.equal(res.date, tc.date, `date mismatch for "${tc.prompt}"`);
+    }
+    if (tc.dayOfWeek !== undefined) {
+      assert.equal(res.dayOfWeek, tc.dayOfWeek, `dayOfWeek mismatch for "${tc.prompt}"`);
+    }
+  }
+});
+
+test('Bug 2 regression: delete supports time-of-day qualifiers, preserves literal titles, and sets all=true for exclusions', () => {
+  const workEvents = [
+    { id: 'w1', title: 'Morning Standup', day: 0, start: 9.5, duration: 0.5, repeat: 'Weekly', category: 'work' },
+    { id: 'w2', title: 'Team Sync', day: 1, start: 14, duration: 1, repeat: 'Weekly', category: 'work' },
+    { id: 'w3', title: 'Client Review', day: 3, start: 15.5, duration: 1, repeat: 'Weekly', category: 'work' },
+    { id: 'w4', title: 'Evening Deploy', day: 4, start: 19, duration: 1, repeat: 'Weekly', category: 'work' }
+  ];
+
+  const cmdAfternoon = parseDeleteCommand('cancel my afternoon meetings', { currentDate: CURRENT_DATE });
+  assert.equal(cmdAfternoon.all, true);
+  assert.equal(cmdAfternoon.targets[0].timeOfDay, 'afternoon');
+  assert.equal(cmdAfternoon.targets[0].category, 'work');
+  assert.equal(cmdAfternoon.targets[0].all, true);
+  const resAfternoon = matchEventsForDeleteCommand(cmdAfternoon, workEvents);
+  assert.equal(resAfternoon.selectAll, true);
+  assert.deepEqual(resAfternoon.matched.map((e) => e.id), ['w2', 'w3']);
+
+  const cmdLiteral = parseDeleteCommand('delete Morning Standup', { currentDate: CURRENT_DATE });
+  assert.equal(cmdLiteral.targets[0].timeOfDay, null);
+  assert.equal(cmdLiteral.targets[0].title, 'Morning Standup');
+  const resLiteral = matchEventsForDeleteCommand(cmdLiteral, workEvents);
+  assert.deepEqual(resLiteral.matched.map((e) => e.id), ['w1']);
+
+  const cmdEvening = parseDeleteCommand('delete work events in the evening', { currentDate: CURRENT_DATE });
+  assert.equal(cmdEvening.targets[0].timeOfDay, 'evening');
+  const resEvening = matchEventsForDeleteCommand(cmdEvening, workEvents);
+  assert.deepEqual(resEvening.matched.map((e) => e.id), ['w4']);
+
+  const cmdMultiTod = parseDeleteCommand('delete gym and study events in the afternoon', { currentDate: CURRENT_DATE });
+  assert.equal(cmdMultiTod.targets.length, 2);
+  assert.equal(cmdMultiTod.targets[0].timeOfDay, 'afternoon');
+  assert.equal(cmdMultiTod.targets[1].timeOfDay, 'afternoon');
+
+  const gymEvents = [
+    { id: 'g1', title: 'Gym', day: 0, start: 18, duration: 1, repeat: 'Weekly', category: 'exercise' },
+    { id: 'g2', title: 'Gym', day: 2, start: 18, duration: 1, repeat: 'Weekly', category: 'exercise' },
+    { id: 'g3', title: 'Gym', day: 3, start: 18, duration: 1, repeat: 'Weekly', category: 'exercise' },
+    { id: 'g4', title: 'Gym', day: 4, start: 18, duration: 1, repeat: 'Weekly', category: 'exercise' }
+  ];
+  const cmdExcept = parseDeleteCommand('delete gym except Monday and Wednesday', { currentDate: CURRENT_DATE });
+  assert.equal(cmdExcept.all, true);
+  assert.equal(cmdExcept.targets[0].all, true);
+  assert.deepEqual(cmdExcept.excludeDays, [0, 2]);
+  const resExcept = matchEventsForDeleteCommand(cmdExcept, gymEvents);
+  assert.equal(resExcept.selectAll, true);
+  assert.deepEqual(resExcept.matched.map((e) => e.id), ['g3', 'g4']);
+});
+
+test('Bug 3 regression: preserves Morning/Afternoon/Evening/Midnight in titles when explicit time is present', () => {
+  const midnightSnack = parseNaturalLanguage('Midnight snack Saturday at midnight for 30m', CURRENT_DATE);
+  assert.equal(midnightSnack.title, 'Midnight snack');
+  assert.equal(midnightSnack.startTime, '00:00');
+  assert.equal(midnightSnack.durationMinutes, 30);
+  assert.equal(midnightSnack.dayOfWeek, 5);
+
+  const midnightBare = parseNaturalLanguage('Midnight snack at midnight', CURRENT_DATE);
+  assert.equal(midnightBare.title, 'Midnight snack');
+  assert.equal(midnightBare.startTime, '00:00');
+
+  const morningWalk = parseNaturalLanguage('Morning walk Tuesday 7 to 9', CURRENT_DATE);
+  assert.equal(morningWalk.title, 'Morning walk');
+  assert.equal(morningWalk.startTime, '07:00');
+  assert.equal(morningWalk.endTime, '09:00');
+  assert.equal(morningWalk.durationMinutes, 120);
+
+  const afternoonTea = parseNaturalLanguage('Afternoon tea Friday at 3pm for 1h', CURRENT_DATE);
+  assert.equal(afternoonTea.title, 'Afternoon tea');
+  assert.equal(afternoonTea.startTime, '15:00');
+  assert.equal(afternoonTea.durationMinutes, 60);
+
+  const eveningRun = parseNaturalLanguage('Evening run Monday at 6pm for 45m', CURRENT_DATE);
+  assert.equal(eveningRun.title, 'Evening run');
+  assert.equal(eveningRun.startTime, '18:00');
+  assert.equal(eveningRun.durationMinutes, 45);
+});

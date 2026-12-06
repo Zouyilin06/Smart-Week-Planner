@@ -26,7 +26,7 @@ export default {
       try {
         return await onParsePost({ request, env });
       } catch (err) {
-        const fallback = await executeParseRequest({ prompt: '' }, {}, url.origin).catch(() => ({
+        const fallback = await executeParseRequest({ prompt: '', modelId: 'local/rules' }, {}, url.origin).catch(() => ({
           intent: 'create',
           actions: [],
           source: 'local-rules',
@@ -37,6 +37,9 @@ export default {
           fallbackReason: 'provider_error',
           warning: err?.message || 'Fallback to local rules due to unexpected worker error.'
         }));
+        fallback.fallbackUsed = true;
+        fallback.fallbackReason = 'provider_error';
+        fallback.warning = err?.message || 'Fallback to local rules due to unexpected worker error.';
         return Response.json(fallback, { status: 200 });
       }
     }

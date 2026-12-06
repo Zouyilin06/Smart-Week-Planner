@@ -196,12 +196,13 @@ function extractTimeRange(text, { allowVagueTimeOfDay = false } = {}) {
   }
 
   // Single explicit time with am/pm, 24h HH:MM, or named noon/midnight, or "at/around <hour> [morning/tonight]"
-  const namedSingle = text.match(/(?:^|\s)(?:(?:at|around|by|from|starting\s+at|start\s+at)\s+)?(noon|midday|midnight)\b/i);
+  const namedPrepSingle = text.match(/(?:^|\s)(?:at|around|by|from|starting\s+at|start\s+at)\s+(noon|midday|midnight)\b/i);
+  const namedBareSingle = text.match(/(?:^|\s)(noon|midday|midnight)\b/i);
   const amPmSingle = text.match(/(?:^|\s|[^\d:])(?:(?:at|around|by|from|starting\s+at|start\s+at)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
   const colon24Single = text.match(/(?:^|\s|[^\d:])(?:(?:at|around|by|from|starting\s+at|start\s+at)\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/i);
   const bareAtSingle = text.match(/\b(?:at|around)\s+(\d{1,2})(?::(\d{2}))?(?=\s*(?:on|for|in\s+the|tonight|at\s+night|$))/i);
 
-  const single = amPmSingle || colon24Single || namedSingle || bareAtSingle;
+  const single = amPmSingle || colon24Single || namedPrepSingle || bareAtSingle || namedBareSingle;
   if (single) {
     const token = single[1];
     const min = single[2] && /^\d{2}$/.test(single[2]) ? single[2] : '0';
@@ -430,9 +431,12 @@ function isNonLocationPhrase(candidate) {
   const c = String(candidate || '').trim().toLowerCase();
   if (!c) return true;
   if (/^\d{1,2}(?::\d{0,2})?\s*(?:am|pm)?$/.test(c)) return true;
+  if (/^\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/.test(c)) return true;
+  if (/^(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(c)) return true;
   if (/^\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:-|–|—|to|until)\s*/.test(c)) return true;
-  if (/^\d{1,2}\s*(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night|tonight)$/.test(c)) return true;
-  if (/^(?:noon|midday|midnight|start|on\s+time|the\s+moment|night|morning|afternoon|evening)$/.test(c)) return true;
+  if (/^(?:noon|midday|midnight)\b/.test(c)) return true;
+  if (/^\d{1,2}\s*(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night|tonight)\b/.test(c)) return true;
+  if (/^(?:start|on\s+time|the\s+moment|night|morning|afternoon|evening)$/.test(c)) return true;
   if (/^(?:the\s+)?(?:morning|afternoon|evening|night|weekend|future|end|beginning)$/.test(c)) return true;
   if (/^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a|an|half|quarter)\s+(?:minutes?|mins?|m|hours?|hrs?|h|days?|weeks?|months?)$/.test(c)) return true;
   if (/^(?:a|an)\s+(?:\d+|half|quarter|hour|minute|day|week)\b/.test(c)) return true;
@@ -446,6 +450,7 @@ function isNonLocationPhrase(candidate) {
 function extractLocation(text) {
   const wordStops = [
     `\\b(?:on|from|for|until|to|every|each|weekly|daily|biweekly|weekdays?|today|tomorrow|tonight|yesterday|this|next|with|remind(?:er)?|alert|notification|${DAYS.join('|')}|${SHORT_DAYS.join('|')}|${Object.keys(MONTHS).join('|')})\\b`,
+    `\\b(?:${DURATION_NUM_PATTERN})\\s*(?:hours?|hrs?|h|minutes?|mins?|m)\\b`,
     '\\b(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b',
     '\\b\\d{1,2}:\\d{2}\\b',
     '\\b(?:at\\s+)?(?:noon|midday|midnight)\\b',
@@ -454,11 +459,13 @@ function extractLocation(text) {
   ].join('|');
 
   const locRegex = new RegExp(`(?:^|\\s)(?:@|\\b(?:at|in))\\s+(.+?)(?=\\s*(?:,|;|\\n|$)|\\s+(?:${wordStops}))`, 'giu');
-  for (const m of text.matchAll(locRegex)) {
+  let m;
+  while ((m = locRegex.exec(text)) !== null) {
     const prefixStart = m.index;
     const before = text.slice(0, prefixStart).trim().toLowerCase();
     // Skip phrasal verbs like "slot in X" or "fit in X" or "fill in X"
     if (/(?:^|\s)(?:slot|fit|fill|put)\s*$/i.test(before) && /\bin\s+/i.test(m[0])) {
+      locRegex.lastIndex = m.index + 1;
       continue;
     }
     const candidate = m[1].trim().replace(/^["“]|["”]$/g, '').trim();
@@ -470,6 +477,7 @@ function extractLocation(text) {
         remainingText: `${text.slice(0, spanStart)} ${text.slice(spanStart + fullSpan.length)}`.replace(/\s+/g, ' ').trim()
       };
     }
+    locRegex.lastIndex = m.index + 1;
   }
   return { location: null, remainingText: text };
 }
@@ -526,8 +534,10 @@ function stripEventTitle(text, { timeMatch = '', consumedDateSpans = [], locatio
   const dayNames = `${DAYS.join('|')}|${SHORT_DAYS.join('|')}`;
   out = out
     .replace(new RegExp(`\\b(?:on\\s+)?(?:(?:this|next|every|each)\\s+)?(?:${dayNames})(?:'s|’s)?\\b`, 'gi'), ' ')
-    .replace(/\b(?:this|next)\s+week\b/gi, ' ')
-    .replace(/\b(?:in\s+the\s+)?(?:morning|afternoon|evening)\b/gi, ' ');
+    .replace(/\b(?:this|next)\s+week\b/gi, ' ');
+  if (!timeMatch || /^(?:morning|afternoon|evening)$/i.test(timeMatch.trim())) {
+    out = out.replace(/\b(?:in\s+the\s+)?(?:morning|afternoon|evening)\b/gi, ' ');
+  }
 
   // Unicode-aware character preservation (E10)
   out = out.replace(/[^\p{L}\p{N}&+'#/\-.:]+/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -842,7 +852,7 @@ function matchesTimeOfDay(evStart, filter) {
   if (!filter) return true;
   if (filter === 'morning') return evStart < 12;
   if (filter === 'afternoon') return evStart >= 12 && evStart < 17;
-  if (filter === 'evening') return evStart >= 17;
+  if (filter === 'evening' || filter === 'night') return evStart >= 17;
   return true;
 }
 
@@ -1261,10 +1271,19 @@ function isWeekdayOnlyClause(clause) {
   return findWeekdayTokenIndex(clean) >= 0;
 }
 
+function isRecognizedDeleteRemainder(rem) {
+  const r = String(rem || '').trim().toLowerCase().replace(/^["“]|["”]$/g, '');
+  if (!r) return false;
+  if (DELETE_CATEGORY_ALIASES[r]) return true;
+  if (/^(?:everything|events?|items|entries|schedule)$/i.test(r)) return true;
+  if (TRAILING_TYPE_NOUNS.includes(r)) return true;
+  if (/^.+\s+(?:events?|items|entries|classes|courses|lectures|sessions|meetings)$/i.test(r)) return true;
+  return false;
+}
+
 function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Date(), forceSingleOccurrence = false, globalExclusions = { excludeDays: [], excludeDates: [] } } = {}) {
   let target = String(rawClause || '').replace(/\s+/g, ' ').replace(/[.!?]+$/, '').replace(/\s+please$/i, '').trim();
   const hasAll = /^(?:all|every)(?:\s|$)/i.test(target);
-  const all = inheritedAll || hasAll;
   if (hasAll) target = target.replace(/^(?:all|every)(?:\s+of(?=\s|$))?\s*/i, '');
   const hasOnlyThis = /^(?:only\s+this|just\s+this)\s+/i.test(target);
   target = target.replace(/^(?:only\s+this|just\s+this|my|the)\s+/i, '');
@@ -1278,6 +1297,9 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
     for (const dt of parsed.excludeDates) if (!localExclusions.excludeDates.includes(dt)) localExclusions.excludeDates.push(dt);
     target = target.slice(0, exclMatch.index).trim();
   }
+
+  const hasExclusions = localExclusions.excludeDays.length > 0 || localExclusions.excludeDates.length > 0;
+  const all = inheritedAll || hasAll || hasExclusions;
 
   let startMinutes = null;
   const time = target.match(/\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
@@ -1298,9 +1320,20 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
   // Extract date / occurrenceDate / dayIndex
   let dayIndex = -1;
   let occurrenceDate = null;
+  let timeOfDay = null;
+  let trailingTimeOfDay = false;
   const todayIso = toIsoDate(now);
   const weekStartIso = toIsoDate(getStartOfWeek(now, 'mon'));
   const monthNamesPat = Object.keys(MONTHS).join('|');
+
+  // Check explicit "in the <tod>" or "this <tod>['s]" before weekday extraction
+  const explicitTodMatch = target.match(/(?:^|\s)(?:in\s+the|this)\s+(morning|afternoon|evening|night)(?:'s|’s)?(?=\s|$)/i);
+  if (explicitTodMatch) {
+    timeOfDay = explicitTodMatch[1].toLowerCase();
+    const afterSpan = target.slice(explicitTodMatch.index + explicitTodMatch[0].length).trim();
+    trailingTimeOfDay = explicitTodMatch.index > 0 && !afterSpan;
+    target = `${target.slice(0, explicitTodMatch.index)} ${afterSpan}`.replace(/\s+/g, ' ').trim();
+  }
 
   // Check explicit trailing/leading ISO date, MM/DD, Month D, today, tomorrow, day after tomorrow
   const relDatePatterns = [
@@ -1332,6 +1365,25 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
       occurrenceDate = leadRel[1].toLowerCase() === 'tomorrow' ? addDaysIso(todayIso, 1) : todayIso;
       dayIndex = getMondayIndex(parseIsoDate(occurrenceDate));
       target = leadRel[2].trim();
+    }
+  }
+
+  // Check trailing "<weekday> <morning|afternoon|evening|night>" when preceded by a recognized noun/category
+  if (dayIndex < 0 && !timeOfDay) {
+    const dayTodRegex = new RegExp(`^(.+?)\\s+(?:on\\s+)?(?:(this|next)\\s+)?(${DAYS.join('|')}|${SHORT_DAYS.join('|')})\\s+(morning|afternoon|evening|night)$`, 'i');
+    const dayTodMatch = target.match(dayTodRegex);
+    if (dayTodMatch && isRecognizedDeleteRemainder(dayTodMatch[1])) {
+      const idx = findWeekdayTokenIndex(dayTodMatch[3]);
+      if (idx >= 0) {
+        dayIndex = idx;
+        if (dayTodMatch[2] || hasOnlyThis || forceSingleOccurrence) {
+          const offset = dayTodMatch[2]?.toLowerCase() === 'next' ? 7 + idx : idx;
+          occurrenceDate = addDaysIso(weekStartIso, offset);
+        }
+        timeOfDay = dayTodMatch[4].toLowerCase();
+        trailingTimeOfDay = true;
+        target = dayTodMatch[1].trim();
+      }
     }
   }
 
@@ -1383,6 +1435,22 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
     }
   }
 
+  // Bare time-of-day qualifier when stripping it leaves a recognized category/plural type noun
+  if (!timeOfDay) {
+    const leadBareTod = target.match(/^(morning|afternoon|evening|night)(?:'s|’s)?\s+(.+)$/i);
+    if (leadBareTod && isRecognizedDeleteRemainder(leadBareTod[2])) {
+      timeOfDay = leadBareTod[1].toLowerCase();
+      target = leadBareTod[2].trim();
+    } else {
+      const trailBareTod = target.match(/^(.+?)\s+(morning|afternoon|evening|night)$/i);
+      if (trailBareTod && isRecognizedDeleteRemainder(trailBareTod[1])) {
+        timeOfDay = trailBareTod[2].toLowerCase();
+        trailingTimeOfDay = true;
+        target = trailBareTod[1].trim();
+      }
+    }
+  }
+
   // Bare weekday only? (Handled in parseDeleteCommand propagation, or returns question if standalone)
   if (dayIndex < 0 && isWeekdayOnlyClause(target)) {
     const mod = target.match(/^(?:this|next)\s+/i)?.[0]?.trim().toLowerCase() || '';
@@ -1394,13 +1462,14 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
         ? addDaysIso(weekStartIso, mod === 'next' ? 7 + idx : idx)
         : null,
       startMinutes,
+      timeOfDay,
       all,
       excludeDays: localExclusions.excludeDays,
       excludeDates: localExclusions.excludeDates
     };
   }
 
-  if (/^everything$/i.test(target.trim()) || (all && /^(?:events?|everything|entries|items|schedule)$/i.test(target.trim()))) {
+  if (/^everything$/i.test(target.trim()) || ((all || Boolean(timeOfDay)) && /^(?:events?|everything|entries|items|schedule)$/i.test(target.trim()))) {
     return {
       title: target.trim() || 'events',
       all: true,
@@ -1408,9 +1477,11 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
       category: null,
       dayIndex,
       startMinutes,
+      timeOfDay,
       occurrenceDate,
       excludeDays: localExclusions.excludeDays,
-      excludeDates: localExclusions.excludeDates
+      excludeDates: localExclusions.excludeDates,
+      _trailingTimeOfDay: trailingTimeOfDay
     };
   }
 
@@ -1438,17 +1509,26 @@ function parseSingleDeleteClause(rawClause, inheritedAll = false, { now = new Da
     category = 'exercise';
   }
 
+  const isPluralOrCategoryTod = Boolean(timeOfDay) && (
+    Boolean(category)
+    || qualifiedWithEvents
+    || Boolean(trailingNounFound)
+    || /^(?:events?|meetings|classes|courses|lectures|sessions|workouts|appointments|exercises)$/i.test(lowerTitle)
+  );
+
   return {
     title: cleaned,
-    all,
+    all: all || isPluralOrCategoryTod,
     matchAllEvents: false,
     category,
     dayIndex,
     startMinutes,
+    timeOfDay,
     occurrenceDate,
     excludeDays: localExclusions.excludeDays,
     excludeDates: localExclusions.excludeDates,
-    _trailingNoun: qualifiedWithEvents ? 'events' : trailingNounFound
+    _trailingNoun: qualifiedWithEvents ? 'events' : trailingNounFound,
+    _trailingTimeOfDay: trailingTimeOfDay
   };
 }
 
@@ -1483,7 +1563,7 @@ export function parseDeleteCommand(text, context = {}) {
 
   // Check if final clause has a trailing type noun (events/classes/courses/lectures/sessions/meetings) to propagate (E1)
   const lastRaw = rawClauses[rawClauses.length - 1];
-  const trailingNounRegex = new RegExp(`\\b(${TRAILING_TYPE_NOUNS.join('|')})(?=\\s*(?:on\\s+|at\\s+|$))`, 'i');
+  const trailingNounRegex = new RegExp(`\\b(${TRAILING_TYPE_NOUNS.join('|')})(?=\\s*(?:on\\s+|at\\s+|in\\s+the\\s+|this\\s+|$))`, 'i');
   const lastNounMatch = lastRaw.match(trailingNounRegex);
   const sharedTrailingNoun = lastNounMatch ? lastNounMatch[1].toLowerCase() : null;
 
@@ -1494,8 +1574,8 @@ export function parseDeleteCommand(text, context = {}) {
     if (sharedTrailingNoun && i < rawClauses.length - 1 && !isWeekdayOnlyClause(clauseText)) {
       const hasOwnNoun = /\b(?:event|events|class|classes|course|courses|lecture|lectures|session|sessions|meeting|meetings|everything|entries|items)\b/i.test(clauseText);
       if (!hasOwnNoun) {
-        // Insert before trailing "on <day>" / "at <time>" if present, else append
-        const qualIdx = clauseText.search(/\s+(?:on|at)\s+/i);
+        // Insert before trailing "on <day>" / "at <time>" / "in the <tod>" if present, else append
+        const qualIdx = clauseText.search(/\s+(?:(?:on|at)\s+|(?:in\s+the|this)\s+(?:morning|afternoon|evening|night)\b)/i);
         clauseText = qualIdx >= 0
           ? `${clauseText.slice(0, qualIdx)} ${sharedTrailingNoun}${clauseText.slice(qualIdx)}`
           : `${clauseText} ${sharedTrailingNoun}`;
@@ -1525,18 +1605,21 @@ export function parseDeleteCommand(text, context = {}) {
         category: template.category,
         dayIndex: cur.dayIndex,
         startMinutes: cur.startMinutes ?? template.startMinutes,
+        timeOfDay: cur.timeOfDay || template.timeOfDay || null,
         occurrenceDate: cur.occurrenceDate || template.occurrenceDate,
         excludeDays: cur.excludeDays.length ? cur.excludeDays : template.excludeDays,
         excludeDates: cur.excludeDates.length ? cur.excludeDates : template.excludeDates
       });
     } else {
-      const { _trailingNoun, ...cleanTarget } = cur;
+      const { _trailingNoun, _trailingTimeOfDay, ...cleanTarget } = cur;
       void _trailingNoun;
+      void _trailingTimeOfDay;
       resolvedTargets.push(cleanTarget);
     }
   }
 
-  // Propagate trailing dayIndex / occurrenceDate / startMinutes backward to earlier targets that lack them ("delete gym and study on Friday")
+  // Propagate trailing dayIndex / occurrenceDate / startMinutes / timeOfDay backward to earlier targets that lack them ("delete gym and study on Friday")
+  const lastClause = parsedClauses[parsedClauses.length - 1];
   const lastTarget = resolvedTargets[resolvedTargets.length - 1];
   if (resolvedTargets.length > 1 && lastTarget) {
     for (let i = 0; i < resolvedTargets.length - 1; i++) {
@@ -1549,6 +1632,9 @@ export function parseDeleteCommand(text, context = {}) {
       if (resolvedTargets[i].startMinutes === null && lastTarget.startMinutes !== null) {
         resolvedTargets[i].startMinutes = lastTarget.startMinutes;
       }
+      if (!resolvedTargets[i].timeOfDay && lastTarget.timeOfDay && lastClause?._trailingTimeOfDay) {
+        resolvedTargets[i].timeOfDay = lastTarget.timeOfDay;
+      }
     }
   }
 
@@ -1556,16 +1642,20 @@ export function parseDeleteCommand(text, context = {}) {
   const anySingleOcc = forceSingleOccurrence || resolvedTargets.some((t) => Boolean(t.occurrenceDate));
   const mode = anySingleOcc ? 'single-occurrence' : 'series';
   const uniqueTitles = [...new Set(resolvedTargets.map((t) => t.title))];
+  const hasExclusions = globalExclusions.excludeDays.length > 0
+    || globalExclusions.excludeDates.length > 0
+    || resolvedTargets.some((t) => (t.excludeDays?.length || 0) > 0 || (t.excludeDates?.length || 0) > 0);
 
   return {
     title: uniqueTitles.join(', '),
-    all: resolvedTargets.length > 1 || resolvedTargets.some((t) => t.all),
+    all: resolvedTargets.length > 1 || resolvedTargets.some((t) => t.all) || hasExclusions,
     mode,
     occurrenceDate: first.occurrenceDate || resolvedTargets.find((t) => t.occurrenceDate)?.occurrenceDate || null,
     excludeDays: globalExclusions.excludeDays.length ? globalExclusions.excludeDays : (first.excludeDays || []),
     excludeDates: globalExclusions.excludeDates.length ? globalExclusions.excludeDates : (first.excludeDates || []),
     dayIndex: first.dayIndex,
     startMinutes: first.startMinutes,
+    timeOfDay: first.timeOfDay || null,
     targets: resolvedTargets,
     question: null
   };
@@ -1575,6 +1665,10 @@ function passesDeleteScheduleFilters(event, target) {
   const repeat = normalizeRepeatLabel(event.repeat);
   const excludeDays = Array.isArray(target.excludeDays) ? target.excludeDays : [];
   const excludeDates = Array.isArray(target.excludeDates) ? target.excludeDates : [];
+
+  if (target.timeOfDay) {
+    if (!matchesTimeOfDay(event.start, target.timeOfDay)) return false;
+  }
 
   if (target.startMinutes !== null && target.startMinutes !== undefined) {
     if (Math.round(event.start * 60) !== target.startMinutes) return false;
@@ -1646,6 +1740,7 @@ export function matchEventsForDeleteCommand(command, events = []) {
   for (const target of targets) {
     const normalizedTarget = {
       ...target,
+      timeOfDay: target.timeOfDay !== undefined ? target.timeOfDay : (command?.timeOfDay ?? null),
       occurrenceDate: target.occurrenceDate ?? command?.occurrenceDate ?? null,
       excludeDays: target.excludeDays ?? command?.excludeDays ?? [],
       excludeDates: target.excludeDates ?? command?.excludeDates ?? []

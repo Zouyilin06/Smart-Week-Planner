@@ -740,3 +740,74 @@ test('Generative random batch prompts generate N non-overlapping varied events c
   assert.equal(literalRandom.event.dayOfWeek, 4);
   assert.equal(literalRandom.event.startTime, '15:00');
 });
+
+test('Generative K types x M weekly occurrences with random time and length produces K*M non-overlapping events', () => {
+  const res = parsePlannerCommand(
+    'generate 3 random type of event and spread them accross with random time and length, each event occurs 10 time a week',
+    {
+      currentDate: '2026-12-07',
+      weekStart: '2026-12-07',
+      startHour: 8,
+      endHour: 20,
+      scheduleContext: [
+        { id: 'ex-1', title: 'Math class', day: 0, start: 9, duration: 1.5, repeat: 'Weekly', category: 'classes' }
+      ]
+    }
+  );
+
+  assert.equal(res.intent, 'create');
+  assert.equal(res.events.length, 30);
+  assert.equal(res.clarificationNeeded, false);
+
+  const titleCounts = new Map();
+  const durations = new Set();
+  const days = new Set();
+  const slots = [];
+
+  for (const ev of res.events) {
+    assert.equal(ev.clarificationNeeded, false);
+    assert.ok(ev.title && !/^generate\s/i.test(ev.title), `Unexpected title: ${ev.title}`);
+    assert.match(ev.startTime, /^\d{2}:\d{2}$/);
+    assert.ok(ev.durationMinutes >= 30 && ev.durationMinutes <= 120);
+    titleCounts.set(ev.title, (titleCounts.get(ev.title) || 0) + 1);
+    durations.add(ev.durationMinutes);
+    days.add(ev.dayOfWeek);
+
+    const [hh, mm] = ev.startTime.split(':').map(Number);
+    const start = hh + mm / 60;
+    slots.push({ day: ev.dayOfWeek, start, end: start + ev.durationMinutes / 60 });
+  }
+
+  assert.equal(titleCounts.size, 3, `Expected 3 distinct event types, got ${titleCounts.size}`);
+  for (const [title, count] of titleCounts.entries()) {
+    assert.equal(count, 10, `Expected 10 occurrences for "${title}", got ${count}`);
+  }
+  assert.ok(durations.size >= 3, `Expected varied random lengths, got ${durations.size}`);
+  assert.ok(days.size >= 6, `Expected spread across the week (>=6 days), got ${days.size}`);
+
+  // Zero collision with existing Monday class and zero pairwise overlaps across all 30 events
+  for (const s of slots) {
+    if (s.day === 0) {
+      assert.ok(s.end <= 9 + 0.001 || s.start >= 10.5 - 0.001, 'Collided with existing Monday class');
+    }
+  }
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length; j++) {
+      if (slots[i].day === slots[j].day) {
+        const overlaps = slots[i].start < slots[j].end - 0.001 && slots[i].end > slots[j].start + 0.001;
+        assert.equal(overlaps, false, `Generated events ${i} and ${j} overlap on day ${slots[i].day}`);
+      }
+    }
+  }
+
+  // Non-random explicit command starting with "Generate" must strip "Generate" from title
+  const explicitGen = parsePlannerCommand('Generate design review Friday at 3pm for 45m', {
+    currentDate: '2026-12-07'
+  });
+  assert.equal(explicitGen.intent, 'create');
+  assert.equal(explicitGen.events.length, 1);
+  assert.equal(explicitGen.event.title.toLowerCase(), 'design review');
+  assert.equal(explicitGen.event.dayOfWeek, 4);
+  assert.equal(explicitGen.event.startTime, '15:00');
+  assert.equal(explicitGen.event.durationMinutes, 45);
+});

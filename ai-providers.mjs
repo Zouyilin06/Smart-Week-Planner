@@ -1,5 +1,13 @@
-import { findOpenSlots, snap15 } from './calendar-engine.mjs';
 import {
+  addDaysIso,
+  findOpenSlots,
+  getStartOfWeek,
+  parseIsoDate,
+  snap15,
+  toIsoDate
+} from './calendar-engine.mjs';
+import {
+  isGenerativeRandomPrompt,
   matchEventsForDeleteCommand,
   parseDeleteCommand,
   parseNaturalLanguage,
@@ -320,7 +328,7 @@ const PLANNER_SYSTEM_PROMPT = `You are a deterministic calendar command parser f
 Parse the user's natural-language request into strict JSON matching the unified multi-intent contract.
 Rules:
 1. Monday is dayOfWeek 0, Tuesday is 1, Wednesday is 2, Thursday is 3, Friday is 4, Saturday is 5, Sunday is 6.
-2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion. EXCEPTION: When the user EXPLICITLY asks to generate random, sample, mock, or arbitrary events or asks you to pick/assign random days and times (e.g. "create 10 type random event and assign random days and time", "generate 5 random study sessions"), generate the requested count (1..20) of realistic, varied, non-overlapping events in one create action's items[] across startHour..endHour and days 0..6 (avoiding scheduleContext conflicts) with clarificationNeeded: false.
+2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion. EXCEPTION: When the user EXPLICITLY asks to generate random, sample, mock, or arbitrary events or asks for random days/times/lengths (e.g. "create 10 type random event and assign random days and time", or "generate 3 random type of event and spread them across with random time and length, each event occurs 10 time a week"), emit the full requested total count K*M (up to 60) of distinct, varied, non-overlapping items in one create action's items[] across days 0..6 and startHour..endHour (using compact keys { title, dayOfWeek, startTime, durationMinutes, category, recurrence, location }, varied durationMinutes like 30/45/60/75/90 when random length is asked, and clarificationNeeded: false). NEVER refuse or copy the prompt sentence as an event title.
 3. Preserve explicit user facts (Unicode titles, locations, "noon" -> "12:00", "midnight" -> "00:00", relative dates resolved from currentDate, overnight spans like "10pm to 2am" -> crossesMidnight: true, overflowMinutes: 120).
 4. Supported intents: "create", "update", "delete", "autofind", "query", "compound".
 5. ALWAYS emit a non-empty "actions" array with ordered steps:
@@ -640,7 +648,35 @@ function findMatchingEventRecord(targetId, targetTitle, preferredDay, allEvents)
   return best;
 }
 
-function normalizeCreateItem(llmItem = {}, detItem = null) {
+function resolveAnchorMondayIso(context = {}) {
+  const weekDate = typeof context.weekStart === 'string' ? parseIsoDate(context.weekStart) : null;
+  if (weekDate) return toIsoDate(getStartOfWeek(weekDate, 'mon'));
+  const curDate = typeof context.currentDate === 'string' ? parseIsoDate(context.currentDate) : null;
+  if (curDate) return toIsoDate(getStartOfWeek(curDate, 'mon'));
+  return null;
+}
+
+function assertRecognizedLlmPayload(llmPayload) {
+  if (!llmPayload || typeof llmPayload !== 'object' || Array.isArray(llmPayload)) {
+    throw new Error('Model returned non-object JSON payload');
+  }
+  const hasKnownShape = Array.isArray(llmPayload.actions)
+    || (typeof llmPayload.intent === 'string' && llmPayload.intent.trim().length > 0)
+    || Array.isArray(llmPayload.events)
+    || (llmPayload.event && typeof llmPayload.event === 'object')
+    || llmPayload.deleteCommand !== undefined
+    || llmPayload.updates !== undefined
+    || llmPayload.update !== undefined
+    || llmPayload.autofind !== undefined
+    || llmPayload.answer !== undefined
+    || typeof llmPayload.title === 'string';
+  if (!hasKnownShape) {
+    throw new Error('LLM JSON missing planner action fields');
+  }
+  return llmPayload;
+}
+
+function normalizeCreateItem(llmItem = {}, detItem = null, anchorMondayIso = null) {
   const base = detItem && typeof detItem === 'object' ? detItem : {};
   const rawTitle = typeof llmItem.title === 'string' ? llmItem.title.trim() : '';
   const hasValidLlmTitle = Boolean(rawTitle) && !/^(?:new event|untitled(?: event)?)$/i.test(rawTitle);
@@ -684,7 +720,12 @@ function normalizeCreateItem(llmItem = {}, detItem = null) {
       : (llmDate ? [llmDate] : (sameDayAsBase && base.date ? [base.date] : [])));
 
   const date = llmDate ?? (dates.length === 1 ? dates[0] : (sameDayAsBase ? (base.date ?? null) : null));
-  const startDate = llmStartDate ?? date ?? (sameDayAsBase ? (base.startDate ?? null) : null);
+  const inferredIso = (!date && !dates.length && anchorMondayIso && dayOfWeek !== null)
+    ? addDaysIso(anchorMondayIso, dayOfWeek)
+    : null;
+  const resolvedDates = dates.length ? dates : (inferredIso ? [inferredIso] : []);
+  const resolvedDate = date ?? inferredIso;
+  const startDate = llmStartDate ?? resolvedDate ?? (sameDayAsBase ? (base.startDate ?? null) : null);
   const endDate = llmEndDate ?? base.endDate ?? null;
   const startTime = llmStartTime ?? base.startTime ?? null;
 
@@ -734,8 +775,8 @@ function normalizeCreateItem(llmItem = {}, detItem = null) {
   const issues = [];
   if (!title || /^(?:new event|untitled(?: event)?)$/i.test(title)) issues.push('title');
   if (!startTime) issues.push('start time');
-  if (dayOfWeek === null && !recurrenceDays.length && !date && !dates.length) issues.push('day or date');
-  if (recurrenceDays.length > 1 && recurrence === 'once' && dates.length <= 1) {
+  if (dayOfWeek === null && !recurrenceDays.length && !resolvedDate && !resolvedDates.length) issues.push('day or date');
+  if (recurrenceDays.length > 1 && recurrence === 'once' && resolvedDates.length <= 1) {
     issues.push('whether this applies to all listed days');
   }
   if (durationMinutes === null) issues.push('duration or end time');
@@ -743,8 +784,8 @@ function normalizeCreateItem(llmItem = {}, detItem = null) {
   return {
     title,
     dayOfWeek,
-    date,
-    dates,
+    date: resolvedDate,
+    dates: resolvedDates,
     startTime,
     endTime,
     durationMinutes,
@@ -1311,6 +1352,7 @@ export function buildEnvelopeFromActions(actions, explicitIntent = null, represe
 export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prompt = '', context = {}) {
   const allEvents = dedupeEventsContext(context.scheduleContext, context.savedEventsContext);
   const detActions = Array.isArray(deterministicEnvelope?.actions) ? deterministicEnvelope.actions : [];
+  const anchorMondayIso = resolveAnchorMondayIso(context);
 
   // Accept either new { intent, actions } shape or legacy flat LLM object
   let rawActions = [];
@@ -1339,7 +1381,11 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
     rawActions = [{ type: 'create', items: llmPayload.events }];
   } else if (llmPayload?.event && typeof llmPayload.event === 'object') {
     rawActions = [{ type: 'create', items: [llmPayload.event] }];
-  } else if (llmPayload && typeof llmPayload === 'object') {
+  } else if (
+    llmPayload &&
+    typeof llmPayload === 'object' &&
+    (typeof llmPayload.title === 'string' || llmPayload.startTime !== undefined || llmPayload.dayOfWeek !== undefined)
+  ) {
     rawActions = [{ type: 'create', items: [llmPayload] }];
   }
 
@@ -1363,11 +1409,14 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
       const detItems = Array.isArray(matchingDet?.items) ? matchingDet.items : [];
       const fallbackSingle = detItems.length === 1 && llmItems.length === 1
         ? detItems[0]
-        : (rawActions.length === 1 && llmItems.length === 1 ? parseNaturalLanguage(prompt, context.currentDate) : null);
+        : (rawActions.length === 1 && llmItems.length === 1 && detItems.length <= 1
+          ? parseNaturalLanguage(prompt, context.currentDate)
+          : null);
       const items = llmItems.map((item, idx) =>
         normalizeCreateItem(
           item,
-          detItems.length === llmItems.length ? detItems[idx] : (llmItems.length === 1 ? fallbackSingle : null)
+          detItems.length === llmItems.length ? detItems[idx] : (llmItems.length === 1 ? fallbackSingle : null),
+          anchorMondayIso
         )
       );
       reconciledActions.push({ type: 'create', items });
@@ -1391,6 +1440,106 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
     reconciledActions,
     allCreate ? 'create' : (reconciledActions.length > 1 ? 'compound' : reconciledActions[0].type)
   );
+}
+
+function hasBatchOverlap(items, scheduleContext = []) {
+  const occupied = Array.isArray(scheduleContext)
+    ? scheduleContext
+      .filter((ev) => Number.isInteger(ev?.day) && Number.isFinite(Number(ev?.start)))
+      .map((ev) => ({
+        day: ev.day,
+        startMin: Math.round(Number(ev.start) * 60),
+        endMin: Math.round((Number(ev.start) + (Number(ev.duration) || 1)) * 60)
+      }))
+    : [];
+  for (const item of items) {
+    const day = item?.dayOfWeek;
+    const startMin = parseClockStringToMinutes(item?.startTime);
+    const durMins = item?.durationMinutes;
+    if (!Number.isInteger(day) || day < 0 || day > 6 || startMin === null || !Number.isFinite(durMins) || durMins <= 0) {
+      return true;
+    }
+    const endMin = startMin + durMins;
+    if (occupied.some((o) => o.day === day && o.startMin < endMin && o.endMin > startMin)) {
+      return true;
+    }
+    occupied.push({ day, startMin, endMin });
+  }
+  return false;
+}
+
+function finalizeGenerativeRandomEnvelope(reconciled, deterministicEnvelope, prompt = '', context = {}) {
+  if (!isGenerativeRandomPrompt(prompt)) return reconciled;
+  const detItems = Array.isArray(deterministicEnvelope?.events) ? deterministicEnvelope.events : [];
+  if (deterministicEnvelope?.intent !== 'create' || !detItems.length || detItems.some((d) => d.clarificationNeeded)) {
+    return reconciled;
+  }
+  if (reconciled?.intent !== 'create') {
+    throw new Error('Model returned invalid intent for generative random prompt');
+  }
+
+  const normalizedPrompt = prompt.trim().toLowerCase().replace(/\s+/g, ' ');
+  const validLlmItems = (Array.isArray(reconciled.events) ? reconciled.events : []).filter((ev) => {
+    if (!ev || ev.clarificationNeeded) return false;
+    const t = String(ev.title || '').trim();
+    if (!t || /^(?:new event|untitled(?: event)?)$/i.test(t)) return false;
+    if (t.toLowerCase().replace(/\s+/g, ' ') === normalizedPrompt) return false;
+    if (/^(?:please\s+)?(?:add|create|generate|make|populate|fill|build)\b.*\brandom\b/i.test(t)) return false;
+    return true;
+  });
+
+  if (!validLlmItems.length) {
+    throw new Error('Model returned incomplete or unscheduled JSON for generative random prompt');
+  }
+
+  if (validLlmItems.length >= detItems.length && !hasBatchOverlap(validLlmItems, context.scheduleContext)) {
+    return buildEnvelopeFromActions([{ type: 'create', items: validLlmItems }], 'create');
+  }
+
+  // LLM supplied partial creative types (e.g. 3 event titles without expanding K*M) or overlapping times:
+  // map the LLM's creative event types onto deterministicEnvelope's conflict-free slots.
+  const uniqueLlmTemplates = [];
+  const seenLlmTitles = new Set();
+  for (const ev of validLlmItems) {
+    const key = String(ev.title).trim().toLowerCase();
+    if (seenLlmTitles.has(key)) continue;
+    seenLlmTitles.add(key);
+    uniqueLlmTemplates.push({
+      title: String(ev.title).trim(),
+      category: ev.category || 'personal',
+      location: ev.location || null,
+      notes: ev.notes || null
+    });
+  }
+
+  const detGroupOrder = [];
+  const detGroupMap = new Map();
+  for (const det of detItems) {
+    const gKey = `${det.title}|${det.category}`;
+    if (!detGroupMap.has(gKey)) {
+      detGroupMap.set(gKey, detGroupOrder.length);
+      detGroupOrder.push(gKey);
+    }
+  }
+
+  const mergedItems = detItems.map((det) => {
+    const gKey = `${det.title}|${det.category}`;
+    const gIdx = detGroupMap.get(gKey) ?? 0;
+    const llmTpl = gIdx < uniqueLlmTemplates.length
+      ? uniqueLlmTemplates[gIdx]
+      : (detGroupOrder.length <= uniqueLlmTemplates.length ? uniqueLlmTemplates[gIdx % uniqueLlmTemplates.length] : null);
+    if (!llmTpl) return det;
+    return {
+      ...det,
+      title: llmTpl.title,
+      category: llmTpl.category || det.category,
+      location: llmTpl.location ?? det.location,
+      notes: llmTpl.notes ?? det.notes
+    };
+  });
+
+  mergedItems.sort((a, b) => a.dayOfWeek - b.dayOfWeek || String(a.startTime).localeCompare(String(b.startTime)));
+  return buildEnvelopeFromActions([{ type: 'create', items: mergedItems }], 'create');
 }
 
 function buildUserContextPayload(prompt, context) {
@@ -1526,6 +1675,7 @@ async function callOpenAICompatible(entry, userContent, env, origin, fetchFn) {
     const payload = {
       model: entry.model,
       temperature: 0,
+      max_tokens: 4096,
       messages
     };
     if (withResponseFormat) {
@@ -1600,6 +1750,7 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
       const out = await runWithTimeout(
         env.AI.run(entry.model, {
           messages,
+          max_tokens: 4096,
           response_format: { type: 'json_object' }
         }),
         PROVIDER_TIMEOUT_MS
@@ -1609,7 +1760,7 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
       const msg = String(err?.message || '').toLowerCase();
       if (err?.name === 'TimeoutError') throw err;
       if (msg.includes('response_format') || msg.includes('json_object') || msg.includes('schema') || msg.includes('invalid')) {
-        const out = await runWithTimeout(env.AI.run(entry.model, { messages }), PROVIDER_TIMEOUT_MS);
+        const out = await runWithTimeout(env.AI.run(entry.model, { messages, max_tokens: 4096 }), PROVIDER_TIMEOUT_MS);
         return parseWorkersAiPayload(out);
       }
       throw err;
@@ -1622,8 +1773,8 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
 
   const makeRestCall = async (withResponseFormat) => {
     const body = withResponseFormat
-      ? { messages, response_format: { type: 'json_object' } }
-      : { messages };
+      ? { messages, max_tokens: 4096, response_format: { type: 'json_object' } }
+      : { messages, max_tokens: 4096 };
     const response = await fetchFn(restUrl, {
       method: 'POST',
       headers: {
@@ -1653,16 +1804,17 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
 }
 
 async function invokeModelEntry(entry, userContent, env, origin, fetchFn) {
+  let result;
   if (entry.provider === 'gemini') {
-    return callGeminiInteractions(entry, userContent, env, fetchFn);
+    result = await callGeminiInteractions(entry, userContent, env, fetchFn);
+  } else if (entry.provider === 'workers-ai') {
+    result = await callWorkersAi(entry, userContent, env, fetchFn);
+  } else if (entry.provider === 'groq' || entry.provider === 'openrouter' || entry.provider === 'sambanova') {
+    result = await callOpenAICompatible(entry, userContent, env, origin, fetchFn);
+  } else {
+    throw new Error(`Unsupported provider: ${entry.provider}`);
   }
-  if (entry.provider === 'workers-ai') {
-    return callWorkersAi(entry, userContent, env, fetchFn);
-  }
-  if (entry.provider === 'groq' || entry.provider === 'openrouter' || entry.provider === 'sambanova') {
-    return callOpenAICompatible(entry, userContent, env, origin, fetchFn);
-  }
-  throw new Error(`Unsupported provider: ${entry.provider}`);
+  return assertRecognizedLlmPayload(result);
 }
 
 function buildFallbackWarning(reason, requestedModelId, detail = '') {
@@ -1815,7 +1967,8 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
     const userContent = buildUserContextPayload(prompt, context);
     try {
       const llmJson = await invokeModelEntry(entry, userContent, env, origin, fetchFn);
-      const reconciled = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+      const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+      const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
       return {
         ...reconciled,
         source: PROVIDER_SOURCE_MAP[entry.provider],
@@ -1832,7 +1985,8 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
       for (const backupEntry of backupEntries) {
         try {
           const llmJson = await invokeModelEntry(backupEntry, userContent, env, origin, fetchFn);
-          const reconciled = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+          const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+          const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
           return {
             ...reconciled,
             source: PROVIDER_SOURCE_MAP[backupEntry.provider],
@@ -1886,7 +2040,8 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
     lastModelId = entry.id;
     try {
       const llmJson = await invokeModelEntry(entry, userContent, env, origin, fetchFn);
-      const reconciled = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+      const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+      const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
       return {
         ...reconciled,
         source: PROVIDER_SOURCE_MAP[entry.provider],

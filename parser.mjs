@@ -487,7 +487,7 @@ function stripEventTitle(text, { timeMatch = '', consumedDateSpans = [], locatio
 
   // Strip leading command verb(s) ONLY at the start of the clause
   out = out.replace(
-    /^(?:(?:please|can you|could you|would you|help me)\s+)*(?:add|create|schedule|book(?!\s+club\b)|find|auto[-\s]?schedule|plan|put)\s+(?:(?:a|an|the|my)\s+)?/iu,
+    /^(?:(?:please|can you|could you|would you|help me)\s+)*(?:add|create|generate|make|populate|fill|build|set\s+up|schedule|book(?!\s+club\b)|find|auto[-\s]?schedule|plan|put)\s+(?:(?:a|an|the|my)\s+)?/iu,
     ''
   );
 
@@ -1132,7 +1132,7 @@ function handleAutofindIntent(text, now, context) {
 }
 
 const ACTION_VERBS_PATTERN = [
-  'add', 'create', 'schedule', 'book(?!\\s+club\\b)',
+  'add', 'create', 'generate', 'schedule', 'book(?!\\s+club\\b)',
   'delete', 'remove', 'cancel', 'skip',
   'move', 'reschedule', 'shift', 'push', 'delay', 'pull', 'bring', 'change', 'extend', 'shorten', 'rename',
   'find', 'auto[-\\s]?schedule',
@@ -1173,14 +1173,14 @@ export function splitCompoundCommands(text, now = new Date()) {
   );
 
   // 3. ", and <action-verb>" or " and <action-verb>"
-  const verbSplitRegex = new RegExp(`(?:,\\s*and|\\s+and|\\s*,)\\s+(?=(?:${ACTION_VERBS_PATTERN})\\b)`, 'i');
+  const verbSplitRegex = new RegExp(`(?:,\\s*and|\\s+and|\\s*,)\\s+(?!schedule\\s+(?:them|it|those|each)\\b)(?=(?:${ACTION_VERBS_PATTERN})\\b)`, 'i');
   segments = segments.flatMap((seg) =>
     seg.split(verbSplitRegex).map((s) => s.trim()).filter(Boolean)
   );
 
   // 4. " and " or ", " separating two COMPLETE day+time+title create clauses (only if segment is NOT delete/query/update)
   segments = segments.flatMap((seg) => {
-    if (isDeleteClauseText(seg) || isQueryClauseText(seg) || isUpdateClauseText(seg)) return [seg];
+    if (isDeleteClauseText(seg) || isQueryClauseText(seg) || isUpdateClauseText(seg) || isGenerativeRandomPrompt(seg)) return [seg];
     const parts = seg.split(/\s+and\s+|,\s*/i).map((s) => s.trim()).filter(Boolean);
     if (parts.length <= 1) return [seg];
     const allCompleteCreates = parts.every((p) => {
@@ -1761,15 +1761,24 @@ export function matchEventsForDeleteCommand(command, events = []) {
   return { matched, unmatchedLabels, selectAll };
 }
 
-function isGenerativeRandomPrompt(text) {
+export function isGenerativeRandomPrompt(text) {
   const s = String(text || '').trim();
-  if (!s || extractTimeRange(s).start !== null) return false;
+  if (!s) return false;
   if (!/\b(?:random|randomly|arbitrary|mock|dummy|sample)\b/i.test(s)) return false;
+  if (
+    extractTimeRange(s).start !== null &&
+    !/\brandom(?:ly)?\s+(?:assigned\s+|chosen\s+|picked\s+)?(?:days?|dates?|times?|slots?|hours?|lengths?|durations?|events?|types?|kinds?)\b/i.test(s)
+  ) {
+    return false;
+  }
 
-  const hasTypedCount = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(?:types?|kinds?)\s+(?:of\s+)?)?(?:different\s+|various\s+|random\s+|sample\s+|mock\s+|dummy\s+)*(?:[a-z]+\s+)?(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i.test(s);
-  const hasRandomAssign = /\b(?:assign|pick|choose|give|set|with|on|at)\s+random\s+(?:days?|dates?|times?|slots?|hours?|schedule)\b/i.test(s);
-  const hasGenerateRandomVerb = /^(?:(?:please|can you|could you|would you)\s+)*(?:add|create|generate|make|schedule|populate|fill|build)\b.*\b(?:random|sample|mock|dummy)\s+(?:events?|schedule|week|timetable|calendar)\b/i.test(s);
-  return hasTypedCount || hasRandomAssign || hasGenerateRandomVerb;
+  const hasTypedCount = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:(?:random|different|various|distinct|unique|sample|mock|dummy|types?|kinds?|category|categories|of|[a-z]+)\s+){0,5}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i.test(s);
+  const hasRandomDimension = /\brandom(?:ly)?\s+(?:assigned\s+|chosen\s+|picked\s+|spread\s+)?(?:days?|dates?|times?|slots?|hours?|schedules?|lengths?|durations?)\b/i.test(s)
+    || /\brandom\s+time\s+and\s+lengths?\b/i.test(s);
+  const hasSpreadRandom = /\b(?:spread|scatter|distribute)\b[\s\S]*\brandom\b/i.test(s)
+    || /\brandom\b[\s\S]*\b(?:spread|scatter|distribute)\b/i.test(s);
+  const hasGenerateRandomVerb = /^(?:(?:please|can you|could you|would you)\s+)*(?:add|create|generate|make|schedule|populate|fill|build)\b.*\b(?:random|sample|mock|dummy)\s+(?:(?:types?|kinds?)\s+(?:of\s+)?)?(?:events?|schedule|week|timetable|calendar|activities|sessions?|blocks?|tasks?)\b/i.test(s);
+  return hasTypedCount || hasRandomDimension || hasSpreadRandom || hasGenerateRandomVerb;
 }
 
 const RANDOM_EVENT_TEMPLATES = {
@@ -1824,18 +1833,68 @@ function detectRandomRequestedCategories(lower) {
   return found.length ? found : ALL_PLANNER_CATEGORIES;
 }
 
+function shuffleWithRng(list, rng) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function parseFrequencyToken(token) {
+  const lower = String(token || '').trim().toLowerCase();
+  if (lower === 'once') return 1;
+  if (lower === 'twice') return 2;
+  if (lower === 'thrice') return 3;
+  const n = Math.round(numberValue(lower));
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
 function handleGenerativeRandomCreate(text, now, context = {}) {
   const lower = text.toLowerCase();
-  const countRegex = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?!minutes?|mins?|hours?|hrs?|days?|weeks?\b)(?:(?:types?|kinds?)\s+(?:of\s+)?)?(?:[a-z]+\s+){0,3}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i;
-  const countMatch = text.match(countRegex);
-  const parsedCount = countMatch ? Math.round(numberValue(countMatch[1])) : 5;
-  const count = Math.max(1, Math.min(20, Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 5));
+  const rng = typeof context.randomFn === 'function' ? context.randomFn : Math.random;
+
+  // 1. Extract per-event weekly multiplier (e.g. "each event occurs 10 time a week") BEFORE extracting typeCount
+  const freqNumPat = '(\\d+|once|twice|thrice|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)';
+  const freqPatterns = [
+    new RegExp(`\\beach(?:\\s+(?:event|type|kind|item|activity|one|of\\s+them))?\\s+(?:(?:occurs?|happens?|repeats?|scheduled|appears?|runs?|is)\\s+)?${freqNumPat}\\s*(?:x|times?)\\b(?:\\s*(?:a|per|each|every|in\\s+a|this)\\s+week)?`, 'i'),
+    new RegExp(`\\b${freqNumPat}\\s*(?:x|times?)\\s*(?:(?:a|per|each|every)\\s+week\\s+)?(?:each|per\\s+(?:event|type|kind|activity))\\b`, 'i'),
+    /\beach(?:\s+(?:event|type|kind|item|activity|one))?\s+(?:(?:occurs?|happens?|repeats?)\s+)?(once|twice|thrice)\b(?:\s*(?:a|per|each|every)\s+week)?/i
+  ];
+  let perEventOccurrences = 1;
+  let textForTypeCount = text;
+  for (const pat of freqPatterns) {
+    const fm = text.match(pat);
+    if (fm) {
+      perEventOccurrences = Math.max(1, Math.min(21, parseFrequencyToken(fm[1])));
+      textForTypeCount = text.replace(fm[0], ' ').replace(/\s+/g, ' ').trim();
+      break;
+    }
+  }
+
+  // 2. Extract number of distinct event types (K) from remaining text
+  const countRegex = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?!minutes?|mins?|hours?|hrs?|days?|weeks?|times?\b)(?:(?:random|different|various|distinct|unique|sample|mock|dummy|types?|kinds?|categories|category|of|[a-z]+)\s+){0,5}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i;
+  const countMatch = textForTypeCount.match(countRegex);
+  const parsedCount = countMatch ? Math.round(numberValue(countMatch[1])) : (perEventOccurrences > 1 ? 3 : 5);
+  const typeCount = Math.max(1, Math.min(30, Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 5));
+
+  const MAX_GENERATIVE_ITEMS = 60;
+  if (typeCount * perEventOccurrences > MAX_GENERATIVE_ITEMS) {
+    perEventOccurrences = Math.max(1, Math.floor(MAX_GENERATIVE_ITEMS / typeCount));
+  }
+  const totalCount = typeCount * perEventOccurrences;
 
   const categories = detectRandomRequestedCategories(lower);
   const dateInfo = extractDateAndDayInfo(text, now);
   const candidateDays = dateInfo.days.length ? dateInfo.days : [0, 1, 2, 3, 4, 5, 6];
   const explicitDuration = extractDuration(text);
-  const recurrence = extractRecurrence(text, null);
+  const wantsRandomDuration = !explicitDuration && (
+    /\brandom(?:ly)?\s+(?:[a-z]+\s+(?:and|&)\s+)?(?:lengths?|durations?|spans?)\b/i.test(text)
+    || /\b(?:varied|different|varying|arbitrary)\s+(?:lengths?|durations?)\b/i.test(text)
+    || /\btime\s+and\s+lengths?\b/i.test(text)
+  );
+  const recurrence = perEventOccurrences > 1 ? 'once' : extractRecurrence(text, null);
 
   const startHour = Number.isFinite(Number(context.startHour)) ? Number(context.startHour) : 8;
   const endHour = Number.isFinite(Number(context.endHour)) ? Number(context.endHour) : 20;
@@ -1847,114 +1906,167 @@ function handleGenerativeRandomCreate(text, now, context = {}) {
     ? context.scheduleContext.map((ev) => ({
       day: ev.day,
       start: Number(ev.start),
-      duration: Number(ev.duration) || 1
+      duration: Number(ev.duration) || 1,
+      templateIdx: -1
     }))
     : [];
 
-  // Spread preferred days & hours deterministically using a golden-ratio style permutation
-  const preferredStartHours = [9.0, 14.0, 11.0, 16.5, 10.0, 15.0, 18.0, 8.5, 13.0, 17.5, 12.0, 19.0];
-  const catCursor = Object.fromEntries(ALL_PLANNER_CATEGORIES.map((c) => [c, 0]));
-  const items = [];
-
-  for (let i = 0; i < count; i++) {
-    const category = categories[i % categories.length];
-    const pool = RANDOM_EVENT_TEMPLATES[category] || RANDOM_EVENT_TEMPLATES.personal;
-    const tplIdx = catCursor[category] % pool.length;
-    const tpl = pool[tplIdx];
-    catCursor[category] += 1;
-
-    const suffix = tplIdx >= pool.length ? ` #${Math.floor(tplIdx / pool.length) + 1}` : '';
-    const durMins = explicitDuration || tpl.durationMinutes || 60;
-    const durHours = Math.max(0.25, snap15(durMins / 60));
-
-    // Rotate candidate days cleanly across the week
-    const startDayOffset = (i * 3 + Math.floor(i / candidateDays.length)) % candidateDays.length;
-    const rotatedDays = [
-      ...candidateDays.slice(startDayOffset),
-      ...candidateDays.slice(0, startDayOffset)
-    ];
-
-    let pickedDay = rotatedDays[0];
-    let pickedStart = null;
-    const prefHr = preferredStartHours[(i * 5 + tplIdx) % preferredStartHours.length];
-
-    // 1. Try the preferred varied start hour across rotated days without conflicts
-    for (const d of rotatedDays) {
-      const candStart = snap15(Math.max(startHour, Math.min(endHour - durHours, prefHr)));
-      if (candStart + durHours > endHour + 0.001) continue;
-      const clashes = workingBusy.some(
-        (b) => b.day === d && b.start < candStart + durHours - 0.001 && b.start + b.duration > candStart + 0.001
-      );
-      if (!clashes) {
-        pickedDay = d;
-        pickedStart = candStart;
-        break;
-      }
-    }
-
-    // 2. Fallback to findOpenSlots within startHour..endHour
-    if (pickedStart === null) {
-      const slots = findOpenSlots(workingBusy, {
-        preferredDays: rotatedDays,
-        startHour,
-        endHour,
-        durationHours: durHours,
-        maxResults: 1
-      });
-      if (slots[0]) {
-        pickedDay = slots[0].day;
-        pickedStart = slots[0].start;
-      }
-    }
-
-    // 3. Last resort widen bounds 7..22 so dense weeks still fit all N items cleanly
-    if (pickedStart === null) {
-      const wideSlots = findOpenSlots(workingBusy, {
-        preferredDays: rotatedDays,
-        startHour: Math.min(7, startHour),
-        endHour: Math.max(22, endHour),
-        durationHours: durHours,
-        maxResults: 1
-      });
-      if (wideSlots[0]) {
-        pickedDay = wideSlots[0].day;
-        pickedStart = wideSlots[0].start;
-      } else {
-        pickedDay = rotatedDays[0];
-        pickedStart = Math.max(0, Math.min(23.75 - durHours, startHour));
-      }
-    }
-
-    workingBusy.push({ day: pickedDay, start: pickedStart, duration: durHours });
-    const startMinutes = Math.round(pickedStart * 60);
-    const endMinutes = startMinutes + durMins;
-    const dateIso = addDaysIso(mondayIso, pickedDay);
-
-    items.push({
-      title: `${tpl.title}${suffix}`,
-      dayOfWeek: pickedDay,
-      date: dateIso,
-      dates: [dateIso],
-      startTime: formatClock(startMinutes),
-      endTime: formatClock(endMinutes),
-      durationMinutes: durMins,
-      crossesMidnight: startMinutes + durMins > 1440,
-      overflowMinutes: Math.max(0, startMinutes + durMins - 1440),
-      recurrence,
-      recurrenceDays: [pickedDay],
-      excludeDays: [],
-      exdates: [],
-      startDate: dateIso,
-      endDate: null,
-      location: tpl.location,
-      notes: null,
-      category,
-      reminderMinutes: null,
-      clarificationNeeded: false,
-      clarificationQuestion: null,
-      issues: []
+  // Select K distinct event templates across requested/shuffled categories
+  const shuffledCats = shuffleWithRng(categories, rng);
+  const shuffledPools = Object.fromEntries(
+    shuffledCats.map((cat) => [cat, shuffleWithRng(RANDOM_EVENT_TEMPLATES[cat] || RANDOM_EVENT_TEMPLATES.personal, rng)])
+  );
+  const catCursor = Object.fromEntries(shuffledCats.map((c) => [c, 0]));
+  const selectedTemplates = [];
+  for (let k = 0; k < typeCount; k++) {
+    const category = shuffledCats[k % shuffledCats.length];
+    const pool = shuffledPools[category];
+    const idx = catCursor[category];
+    const baseTpl = pool[idx % pool.length];
+    catCursor[category] = idx + 1;
+    const suffix = idx >= pool.length ? ` #${Math.floor(idx / pool.length) + 1}` : '';
+    selectedTemplates.push({
+      title: `${baseTpl.title}${suffix}`,
+      durationMinutes: baseTpl.durationMinutes || 60,
+      location: baseTpl.location,
+      category
     });
   }
+
+  const baseDurPool = totalCount >= 20 ? [30, 45, 60, 75, 90] : [30, 45, 60, 75, 90, 105, 120];
+  const shuffledDurs = shuffleWithRng(baseDurPool, rng);
+
+  const perTemplateDayCounts = Array.from({ length: typeCount }, () => Array(7).fill(0));
+  const dayBusyHours = Array(7).fill(0);
+  for (const b of workingBusy) {
+    if (b.day >= 0 && b.day < 7) dayBusyHours[b.day] += b.duration;
+  }
+
+  const pickRandomOpenStart = (day, boundStart, boundEnd, durHours, templateIdx) => {
+    const first = snap15(boundStart);
+    const last = snap15(boundEnd - durHours);
+    if (last < first - 0.001) return null;
+
+    const allFree = [];
+    const spacedFromSameType = [];
+    for (let s = first; s <= last + 0.001; s = Number((s + 0.25).toFixed(2))) {
+      const clashes = workingBusy.some(
+        (b) => b.day === day && b.start < s + durHours - 0.001 && b.start + b.duration > s + 0.001
+      );
+      if (clashes) continue;
+      allFree.push(s);
+      const sameTypeClose = workingBusy.some(
+        (b) => b.day === day && b.templateIdx === templateIdx
+          && b.start < s + durHours + 0.249 && b.start + b.duration > s - 0.249
+      );
+      if (!sameTypeClose) spacedFromSameType.push(s);
+    }
+
+    const candidates = spacedFromSameType.length ? spacedFromSameType : allFree;
+    if (!candidates.length) return null;
+    return candidates[Math.floor(rng() * candidates.length)];
+  };
+
+  const items = [];
+  for (let m = 0; m < perEventOccurrences; m++) {
+    for (let k = 0; k < typeCount; k++) {
+      const tpl = selectedTemplates[k];
+      const durMins = explicitDuration
+        || (wantsRandomDuration
+          ? shuffledDurs[(k * 2 + m + Math.floor(rng() * 2)) % shuffledDurs.length]
+          : tpl.durationMinutes);
+      const durHours = Math.max(0.25, snap15(durMins / 60));
+
+      const dayOrder = candidateDays
+        .map((d) => ({
+          day: d,
+          sameTpl: perTemplateDayCounts[k][d],
+          load: dayBusyHours[d],
+          jitter: rng()
+        }))
+        .sort((a, b) => (a.sameTpl - b.sameTpl) || (a.load - b.load) || (a.jitter - b.jitter))
+        .map((x) => x.day);
+
+      let pickedDay = dayOrder[0];
+      let pickedStart = null;
+
+      // 1. Try user day bounds [startHour, endHour] with balanced day distribution
+      for (const d of dayOrder) {
+        const s = pickRandomOpenStart(d, startHour, endHour, durHours, k);
+        if (s !== null) {
+          pickedDay = d;
+          pickedStart = s;
+          break;
+        }
+      }
+
+      // 2. Widen bounds [7, 22] so high-count weeks (e.g. 30+ events) stay overlap-free
+      if (pickedStart === null) {
+        const wideStart = Math.min(7, startHour);
+        const wideEnd = Math.max(22, endHour);
+        for (const d of dayOrder) {
+          const s = pickRandomOpenStart(d, wideStart, wideEnd, durHours, k);
+          if (s !== null) {
+            pickedDay = d;
+            pickedStart = s;
+            break;
+          }
+        }
+      }
+
+      // 3. Full 24h fallback [0, 23.75]
+      if (pickedStart === null) {
+        for (const d of dayOrder) {
+          const s = pickRandomOpenStart(d, 0, 23.75, durHours, k);
+          if (s !== null) {
+            pickedDay = d;
+            pickedStart = s;
+            break;
+          }
+        }
+      }
+
+      if (pickedStart === null) {
+        pickedDay = dayOrder[0];
+        pickedStart = Math.max(0, Math.min(23.75 - durHours, startHour));
+      }
+
+      workingBusy.push({ day: pickedDay, start: pickedStart, duration: durHours, templateIdx: k });
+      perTemplateDayCounts[k][pickedDay] += 1;
+      dayBusyHours[pickedDay] += durHours;
+
+      const startMinutes = Math.round(pickedStart * 60);
+      const endMinutes = startMinutes + durMins;
+      const dateIso = addDaysIso(mondayIso, pickedDay);
+
+      items.push({
+        title: tpl.title,
+        dayOfWeek: pickedDay,
+        date: dateIso,
+        dates: [dateIso],
+        startTime: formatClock(startMinutes),
+        endTime: formatClock(endMinutes),
+        durationMinutes: durMins,
+        crossesMidnight: startMinutes + durMins > 1440,
+        overflowMinutes: Math.max(0, startMinutes + durMins - 1440),
+        recurrence,
+        recurrenceDays: [pickedDay],
+        excludeDays: [],
+        exdates: [],
+        startDate: dateIso,
+        endDate: null,
+        location: tpl.location,
+        notes: null,
+        category: tpl.category,
+        reminderMinutes: null,
+        clarificationNeeded: false,
+        clarificationQuestion: null,
+        issues: []
+      });
+    }
+  }
+
+  items.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
 
   return {
     action: { type: 'create', items },

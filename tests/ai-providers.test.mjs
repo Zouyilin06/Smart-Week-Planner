@@ -956,3 +956,109 @@ test('explicit free model fails over to healthy cloud backup (openrouter/free or
   assert.match(resWorkersBackup.warning, /automatically switched to Llama/);
   assert.equal(resWorkersBackup.event.title, 'Gym');
 });
+
+test('Workers AI passes max_tokens 4096 and generative random batch never degrades into a NEEDS DETAILS stub card', async () => {
+  const prompt = 'generate 3 random type of event and spread them accross with random time and length, each event occurs 10 time a week';
+
+  // Case A: OpenRouter returns 429 and Workers AI returns a broken 1-item clarification stub
+  // -> must reject the stub and return the full 30-event non-overlapping batch from deterministic rules
+  let seenMaxTokens = null;
+  const resStubFallback = await executeParseRequest(
+    {
+      prompt,
+      modelId: 'openrouter/baidu/ernie-5.5-flash-preview:free',
+      currentDate: '2026-12-07',
+      weekStart: '2026-12-07'
+    },
+    {
+      OPENROUTER_API_KEY: 'sk-or-valid',
+      AI: {
+        async run(_model, input) {
+          seenMaxTokens = input.max_tokens;
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'create',
+                items: [{
+                  title: '',
+                  dayOfWeek: null,
+                  startTime: null,
+                  clarificationNeeded: true,
+                  clarificationQuestion: 'Which day and time?'
+                }]
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({ error: { message: 'Rate limit exceeded' } }), { status: 429 })
+    }
+  );
+
+  assert.equal(seenMaxTokens, 4096);
+  assert.equal(resStubFallback.source, 'local-rules');
+  assert.equal(resStubFallback.intent, 'create');
+  assert.equal(resStubFallback.events.length, 30);
+  assert.equal(resStubFallback.clarificationNeeded, false);
+  for (const ev of resStubFallback.events) {
+    assert.equal(ev.clarificationNeeded, false);
+    assert.equal(/generate 3 random type/i.test(ev.title), false);
+  }
+
+  // Case B: OpenRouter returns 429 and Workers AI returns 3 creative event types without K*M expansion
+  // -> must expand those 3 creative titles onto 30 conflict-free, varied-length slots across the week
+  const resCreativeMerged = await executeParseRequest(
+    {
+      prompt,
+      modelId: 'openrouter/baidu/ernie-5.5-flash-preview:free',
+      currentDate: '2026-12-07',
+      weekStart: '2026-12-07'
+    },
+    {
+      OPENROUTER_API_KEY: 'sk-or-valid',
+      AI: {
+        async run(_model, input) {
+          assert.equal(input.max_tokens, 4096);
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'create',
+                items: [
+                  { title: 'Pottery Workshop', dayOfWeek: 0, startTime: '10:00', durationMinutes: 60, category: 'personal', location: 'Clay Studio' },
+                  { title: 'Trail Run', dayOfWeek: 2, startTime: '17:00', durationMinutes: 45, category: 'exercise', location: 'Pine Loop' },
+                  { title: 'Rust Systems', dayOfWeek: 4, startTime: '14:00', durationMinutes: 90, category: 'study', location: 'Desk' }
+                ]
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({ error: { message: 'Rate limit exceeded' } }), { status: 429 })
+    }
+  );
+
+  assert.equal(resCreativeMerged.source, 'workers-ai+rules');
+  assert.equal(resCreativeMerged.fallbackUsed, true);
+  assert.equal(resCreativeMerged.events.length, 30);
+  assert.equal(resCreativeMerged.clarificationNeeded, false);
+
+  const creativeCounts = new Map();
+  for (const ev of resCreativeMerged.events) {
+    creativeCounts.set(ev.title, (creativeCounts.get(ev.title) || 0) + 1);
+  }
+  assert.deepEqual(
+    [...creativeCounts.keys()].sort(),
+    ['Pottery Workshop', 'Rust Systems', 'Trail Run']
+  );
+  for (const count of creativeCounts.values()) {
+    assert.equal(count, 10);
+  }
+});

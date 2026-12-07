@@ -674,3 +674,69 @@ test('Bug 3 regression: preserves Morning/Afternoon/Evening/Midnight in titles w
   assert.equal(eveningRun.startTime, '18:00');
   assert.equal(eveningRun.durationMinutes, 45);
 });
+
+test('Generative random batch prompts generate N non-overlapping varied events cleanly', () => {
+  const res10 = parsePlannerCommand('create 10 type random event ad assign random days and time', {
+    currentDate: '2026-12-07',
+    weekStart: '2026-12-07',
+    startHour: 8,
+    endHour: 20,
+    scheduleContext: [
+      { id: 'ex-1', title: 'Existing Monday morning', day: 0, start: 9, duration: 1.5, repeat: 'Weekly', category: 'classes' }
+    ]
+  });
+
+  assert.equal(res10.intent, 'create');
+  assert.equal(res10.events.length, 10);
+  assert.equal(res10.clarificationNeeded, false);
+
+  const distinctCats = new Set(res10.events.map((e) => e.category));
+  const distinctDays = new Set(res10.events.map((e) => e.dayOfWeek));
+  assert.ok(distinctCats.size >= 4, `Expected >= 4 categories, got ${distinctCats.size}`);
+  assert.ok(distinctDays.size >= 4, `Expected >= 4 weekdays, got ${distinctDays.size}`);
+
+  // Verify zero pairwise overlap among all 10 events and no collision with ex-1 (Mon 9:00-10:30)
+  const slots = res10.events.map((e) => {
+    assert.ok(e.title && e.title !== 'New event');
+    assert.match(e.startTime, /^\d{2}:\d{2}$/);
+    assert.ok(e.durationMinutes >= 30);
+    assert.equal(e.clarificationNeeded, false);
+    const [hh, mm] = e.startTime.split(':').map(Number);
+    const start = hh + mm / 60;
+    return { day: e.dayOfWeek, start, end: start + e.durationMinutes / 60 };
+  });
+
+  for (const s of slots) {
+    if (s.day === 0) {
+      assert.ok(s.end <= 9 + 0.001 || s.start >= 10.5 - 0.001, 'Collided with existing Monday class');
+    }
+  }
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length; j++) {
+      if (slots[i].day === slots[j].day) {
+        const overlaps = slots[i].start < slots[j].end - 0.001 && slots[i].end > slots[j].start + 0.001;
+        assert.equal(overlaps, false, `Generated events ${i} and ${j} overlap on day ${slots[i].day}`);
+      }
+    }
+  }
+
+  // Category-constrained random events ("4 random study sessions")
+  const resStudy4 = parsePlannerCommand('generate 4 random study sessions', {
+    currentDate: '2026-12-07',
+    weekStart: '2026-12-07'
+  });
+  assert.equal(resStudy4.intent, 'create');
+  assert.equal(resStudy4.events.length, 4);
+  assert.equal(resStudy4.clarificationNeeded, false);
+  for (const ev of resStudy4.events) {
+    assert.equal(ev.category, 'study');
+  }
+
+  // Specific event with "Random" in its title and an explicit clock time must NOT trigger random batch generation
+  const literalRandom = parsePlannerCommand('Add Random coffee catch-up Friday at 3pm for 1h', {
+    currentDate: '2026-12-07'
+  });
+  assert.equal(literalRandom.events.length, 1);
+  assert.equal(literalRandom.event.dayOfWeek, 4);
+  assert.equal(literalRandom.event.startTime, '15:00');
+});

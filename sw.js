@@ -1,32 +1,32 @@
-const CACHE_NAME = 'smart-planner-v12';
+const CACHE_NAME = 'smart-planner-v13';
 
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=12',
+  './styles.css?v=13',
   './calendar-engine.mjs',
   './ics-codec.mjs',
   './parser.mjs',
-  './app.js?v=12',
+  './app.js?v=13',
   './manifest.webmanifest',
   './icon.svg',
-  './worlds/registry.js?v=12',
-  './worlds/world-e.css?v=12',
-  './worlds/world-e.js?v=12',
-  './worlds/world-f.css?v=12',
-  './worlds/world-f.js?v=12',
-  './worlds/world-g.css?v=12',
-  './worlds/world-g.js?v=12',
-  './worlds/world-h.css?v=12',
-  './worlds/world-h.js?v=12',
-  './worlds/world-i.css?v=12',
-  './worlds/world-i.js?v=12',
-  './worlds/world-j.css?v=12',
-  './worlds/world-j.js?v=12',
-  './worlds/world-k.css?v=12',
-  './worlds/world-k.js?v=12',
-  './worlds/world-l.css?v=12',
-  './worlds/world-l.js?v=12'
+  './worlds/registry.js?v=13',
+  './worlds/world-e.css?v=13',
+  './worlds/world-e.js?v=13',
+  './worlds/world-f.css?v=13',
+  './worlds/world-f.js?v=13',
+  './worlds/world-g.css?v=13',
+  './worlds/world-g.js?v=13',
+  './worlds/world-h.css?v=13',
+  './worlds/world-h.js?v=13',
+  './worlds/world-i.css?v=13',
+  './worlds/world-i.js?v=13',
+  './worlds/world-j.css?v=13',
+  './worlds/world-j.js?v=13',
+  './worlds/world-k.css?v=13',
+  './worlds/world-k.js?v=13',
+  './worlds/world-l.css?v=13',
+  './worlds/world-l.js?v=13'
 ];
 
 self.addEventListener('install', (event) => {

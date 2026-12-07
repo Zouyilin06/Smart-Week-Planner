@@ -1761,8 +1761,212 @@ export function matchEventsForDeleteCommand(command, events = []) {
   return { matched, unmatchedLabels, selectAll };
 }
 
+function isGenerativeRandomPrompt(text) {
+  const s = String(text || '').trim();
+  if (!s || extractTimeRange(s).start !== null) return false;
+  if (!/\b(?:random|randomly|arbitrary|mock|dummy|sample)\b/i.test(s)) return false;
+
+  const hasTypedCount = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(?:types?|kinds?)\s+(?:of\s+)?)?(?:different\s+|various\s+|random\s+|sample\s+|mock\s+|dummy\s+)*(?:[a-z]+\s+)?(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i.test(s);
+  const hasRandomAssign = /\b(?:assign|pick|choose|give|set|with|on|at)\s+random\s+(?:days?|dates?|times?|slots?|hours?|schedule)\b/i.test(s);
+  const hasGenerateRandomVerb = /^(?:(?:please|can you|could you|would you)\s+)*(?:add|create|generate|make|schedule|populate|fill|build)\b.*\b(?:random|sample|mock|dummy)\s+(?:events?|schedule|week|timetable|calendar)\b/i.test(s);
+  return hasTypedCount || hasRandomAssign || hasGenerateRandomVerb;
+}
+
+const RANDOM_EVENT_TEMPLATES = {
+  classes: [
+    { title: 'Calculus lecture', durationMinutes: 75, location: 'Hall B · 204' },
+    { title: 'Chemistry lab', durationMinutes: 90, location: 'Science Wing 110' },
+    { title: 'History seminar', durationMinutes: 60, location: 'Humanities 105' },
+    { title: 'Computer architecture', durationMinutes: 75, location: 'Eng Room 302' }
+  ],
+  study: [
+    { title: 'Deep study session', durationMinutes: 90, location: 'Quiet Desk' },
+    { title: 'Flashcard review', durationMinutes: 45, location: 'Library Pod 2' },
+    { title: 'Problem set practice', durationMinutes: 60, location: 'Study Lounge' },
+    { title: 'Reading & notes', durationMinutes: 60, location: 'Desk' }
+  ],
+  work: [
+    { title: 'Project sprint sync', durationMinutes: 45, location: 'Room 4B' },
+    { title: 'Client deliverables', durationMinutes: 90, location: 'Studio' },
+    { title: 'Design review', durationMinutes: 60, location: 'Boardroom' },
+    { title: 'Inbox & planning', durationMinutes: 30, location: 'Workspace' }
+  ],
+  exercise: [
+    { title: 'Strength & gym', durationMinutes: 60, location: 'Campus Rec' },
+    { title: 'Evening run', durationMinutes: 45, location: 'River Trail' },
+    { title: 'Mobility & yoga', durationMinutes: 45, location: 'Studio A' },
+    { title: 'Lap swim', durationMinutes: 60, location: 'Aquatics Center' }
+  ],
+  appointments: [
+    { title: 'Dental checkup', durationMinutes: 45, location: 'Health Clinic' },
+    { title: 'Advisor check-in', durationMinutes: 30, location: 'Office 210' },
+    { title: 'Optometrist visit', durationMinutes: 45, location: 'Downtown Care' },
+    { title: 'Mentorship coffee', durationMinutes: 45, location: 'Campus Cafe' }
+  ],
+  personal: [
+    { title: 'Grocery run & prep', durationMinutes: 60, location: 'Fresh Market' },
+    { title: 'Reading break', durationMinutes: 45, location: 'Sunroom' },
+    { title: 'Dinner with friends', durationMinutes: 90, location: 'Oak Bistro' },
+    { title: 'Weekly reset', durationMinutes: 45, location: 'Home' }
+  ]
+};
+
+const ALL_PLANNER_CATEGORIES = ['classes', 'study', 'work', 'exercise', 'appointments', 'personal'];
+
+function detectRandomRequestedCategories(lower) {
+  const found = [];
+  if (/\b(?:class|classes|lecture|lectures|course|courses|lab|labs)\b/i.test(lower)) found.push('classes');
+  if (/\b(?:study|studying|homework|revision|reading|focus)\b/i.test(lower)) found.push('study');
+  if (/\b(?:work|meeting|meetings|shift|project|sync)\b/i.test(lower)) found.push('work');
+  if (/\b(?:gym|workout|workouts|exercise|exercises|run|yoga|sport|sports)\b/i.test(lower)) found.push('exercise');
+  if (/\b(?:appointment|appointments|doctor|dentist|clinic)\b/i.test(lower)) found.push('appointments');
+  if (/\bpersonal\b/i.test(lower)) found.push('personal');
+  return found.length ? found : ALL_PLANNER_CATEGORIES;
+}
+
+function handleGenerativeRandomCreate(text, now, context = {}) {
+  const lower = text.toLowerCase();
+  const countRegex = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?!minutes?|mins?|hours?|hrs?|days?|weeks?\b)(?:(?:types?|kinds?)\s+(?:of\s+)?)?(?:[a-z]+\s+){0,3}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i;
+  const countMatch = text.match(countRegex);
+  const parsedCount = countMatch ? Math.round(numberValue(countMatch[1])) : 5;
+  const count = Math.max(1, Math.min(20, Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 5));
+
+  const categories = detectRandomRequestedCategories(lower);
+  const dateInfo = extractDateAndDayInfo(text, now);
+  const candidateDays = dateInfo.days.length ? dateInfo.days : [0, 1, 2, 3, 4, 5, 6];
+  const explicitDuration = extractDuration(text);
+  const recurrence = extractRecurrence(text, null);
+
+  const startHour = Number.isFinite(Number(context.startHour)) ? Number(context.startHour) : 8;
+  const endHour = Number.isFinite(Number(context.endHour)) ? Number(context.endHour) : 20;
+  const anchorWeekObj = (typeof context.weekStart === 'string' && parseIsoDate(context.weekStart)) || getStartOfWeek(now, 'mon');
+  const mondayIso = toIsoDate(getStartOfWeek(anchorWeekObj, 'mon'));
+
+  // Seed working busy schedule from existing occurrences so generated items never collide
+  const workingBusy = Array.isArray(context.scheduleContext)
+    ? context.scheduleContext.map((ev) => ({
+      day: ev.day,
+      start: Number(ev.start),
+      duration: Number(ev.duration) || 1
+    }))
+    : [];
+
+  // Spread preferred days & hours deterministically using a golden-ratio style permutation
+  const preferredStartHours = [9.0, 14.0, 11.0, 16.5, 10.0, 15.0, 18.0, 8.5, 13.0, 17.5, 12.0, 19.0];
+  const catCursor = Object.fromEntries(ALL_PLANNER_CATEGORIES.map((c) => [c, 0]));
+  const items = [];
+
+  for (let i = 0; i < count; i++) {
+    const category = categories[i % categories.length];
+    const pool = RANDOM_EVENT_TEMPLATES[category] || RANDOM_EVENT_TEMPLATES.personal;
+    const tplIdx = catCursor[category] % pool.length;
+    const tpl = pool[tplIdx];
+    catCursor[category] += 1;
+
+    const suffix = tplIdx >= pool.length ? ` #${Math.floor(tplIdx / pool.length) + 1}` : '';
+    const durMins = explicitDuration || tpl.durationMinutes || 60;
+    const durHours = Math.max(0.25, snap15(durMins / 60));
+
+    // Rotate candidate days cleanly across the week
+    const startDayOffset = (i * 3 + Math.floor(i / candidateDays.length)) % candidateDays.length;
+    const rotatedDays = [
+      ...candidateDays.slice(startDayOffset),
+      ...candidateDays.slice(0, startDayOffset)
+    ];
+
+    let pickedDay = rotatedDays[0];
+    let pickedStart = null;
+    const prefHr = preferredStartHours[(i * 5 + tplIdx) % preferredStartHours.length];
+
+    // 1. Try the preferred varied start hour across rotated days without conflicts
+    for (const d of rotatedDays) {
+      const candStart = snap15(Math.max(startHour, Math.min(endHour - durHours, prefHr)));
+      if (candStart + durHours > endHour + 0.001) continue;
+      const clashes = workingBusy.some(
+        (b) => b.day === d && b.start < candStart + durHours - 0.001 && b.start + b.duration > candStart + 0.001
+      );
+      if (!clashes) {
+        pickedDay = d;
+        pickedStart = candStart;
+        break;
+      }
+    }
+
+    // 2. Fallback to findOpenSlots within startHour..endHour
+    if (pickedStart === null) {
+      const slots = findOpenSlots(workingBusy, {
+        preferredDays: rotatedDays,
+        startHour,
+        endHour,
+        durationHours: durHours,
+        maxResults: 1
+      });
+      if (slots[0]) {
+        pickedDay = slots[0].day;
+        pickedStart = slots[0].start;
+      }
+    }
+
+    // 3. Last resort widen bounds 7..22 so dense weeks still fit all N items cleanly
+    if (pickedStart === null) {
+      const wideSlots = findOpenSlots(workingBusy, {
+        preferredDays: rotatedDays,
+        startHour: Math.min(7, startHour),
+        endHour: Math.max(22, endHour),
+        durationHours: durHours,
+        maxResults: 1
+      });
+      if (wideSlots[0]) {
+        pickedDay = wideSlots[0].day;
+        pickedStart = wideSlots[0].start;
+      } else {
+        pickedDay = rotatedDays[0];
+        pickedStart = Math.max(0, Math.min(23.75 - durHours, startHour));
+      }
+    }
+
+    workingBusy.push({ day: pickedDay, start: pickedStart, duration: durHours });
+    const startMinutes = Math.round(pickedStart * 60);
+    const endMinutes = startMinutes + durMins;
+    const dateIso = addDaysIso(mondayIso, pickedDay);
+
+    items.push({
+      title: `${tpl.title}${suffix}`,
+      dayOfWeek: pickedDay,
+      date: dateIso,
+      dates: [dateIso],
+      startTime: formatClock(startMinutes),
+      endTime: formatClock(endMinutes),
+      durationMinutes: durMins,
+      crossesMidnight: startMinutes + durMins > 1440,
+      overflowMinutes: Math.max(0, startMinutes + durMins - 1440),
+      recurrence,
+      recurrenceDays: [pickedDay],
+      excludeDays: [],
+      exdates: [],
+      startDate: dateIso,
+      endDate: null,
+      location: tpl.location,
+      notes: null,
+      category,
+      reminderMinutes: null,
+      clarificationNeeded: false,
+      clarificationQuestion: null,
+      issues: []
+    });
+  }
+
+  return {
+    action: { type: 'create', items },
+    fallbackEvent: items[0] || null
+  };
+}
+
 function parseSingleCommandClause(clause, now, context) {
   const text = String(clause || '').trim();
+  if (isGenerativeRandomPrompt(text)) {
+    return handleGenerativeRandomCreate(text, now, context);
+  }
   const fallbackEvent = parseNaturalLanguage(text, now);
 
   if (isDeleteClauseText(text)) {

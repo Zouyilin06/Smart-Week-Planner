@@ -882,3 +882,77 @@ test('reconcileActionWithRules inherits delete timeOfDay from parseDeleteCommand
   assert.deepEqual(excludedDelete.deleteCommand.excludeDays, [0, 2]);
   assert.deepEqual(excludedDelete.deleteCommand.targets[0].excludeDays, [0, 2]);
 });
+
+test('explicit free model fails over to healthy cloud backup (openrouter/free or Workers AI) on 429 rate limit', async () => {
+  // 1. OpenRouter Gemma 4 31B hits 429 -> seamlessly switches to openrouter/free
+  const orCalls = [];
+  const resOrBackup = await executeParseRequest(
+    { prompt: 'create 2 random study events', modelId: 'openrouter/google/gemma-4-31b-it:free', currentDate: '2026-12-07' },
+    { OPENROUTER_API_KEY: 'sk-or-valid' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async (_url, init) => {
+        const payload = JSON.parse(init.body);
+        orCalls.push(payload.model);
+        if (payload.model === 'google/gemma-4-31b-it:free') {
+          return new Response(JSON.stringify({ error: { message: 'Rate limit exceeded' } }), { status: 429 });
+        }
+        return new Response(JSON.stringify({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                intent: 'create',
+                actions: [{
+                  type: 'create',
+                  items: [
+                    { title: 'Deep study', dayOfWeek: 1, startTime: '10:00', durationMinutes: 60, category: 'study' },
+                    { title: 'Problem set', dayOfWeek: 3, startTime: '14:00', durationMinutes: 60, category: 'study' }
+                  ]
+                }]
+              })
+            }
+          }]
+        }), { status: 200 });
+      }
+    }
+  );
+
+  assert.deepEqual(orCalls, ['google/gemma-4-31b-it:free', 'openrouter/free']);
+  assert.equal(resOrBackup.source, 'openrouter+rules');
+  assert.equal(resOrBackup.modelId, 'openrouter/openrouter/free');
+  assert.equal(resOrBackup.fallbackUsed, true);
+  assert.equal(resOrBackup.fallbackReason, 'rate_limited');
+  assert.match(resOrBackup.warning, /automatically switched to OpenRouter Free Auto/);
+  assert.equal(resOrBackup.events.length, 2);
+
+  // 2. All OpenRouter endpoints 429 -> seamlessly switches to Cloudflare Workers AI binding
+  const resWorkersBackup = await executeParseRequest(
+    { prompt: 'Gym Friday 6pm for 1h', modelId: 'openrouter/google/gemma-4-31b-it:free', currentDate: '2026-12-07' },
+    {
+      OPENROUTER_API_KEY: 'sk-or-valid',
+      AI: {
+        async run() {
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'create',
+                items: [{ title: 'Gym', dayOfWeek: 4, startTime: '18:00', durationMinutes: 60, category: 'exercise' }]
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({ error: { message: 'Provider rate-limited' } }), { status: 429 })
+    }
+  );
+
+  assert.equal(resWorkersBackup.source, 'workers-ai+rules');
+  assert.equal(resWorkersBackup.fallbackUsed, true);
+  assert.equal(resWorkersBackup.fallbackReason, 'rate_limited');
+  assert.match(resWorkersBackup.warning, /automatically switched to Llama/);
+  assert.equal(resWorkersBackup.event.title, 'Gym');
+});

@@ -320,7 +320,7 @@ const PLANNER_SYSTEM_PROMPT = `You are a deterministic calendar command parser f
 Parse the user's natural-language request into strict JSON matching the unified multi-intent contract.
 Rules:
 1. Monday is dayOfWeek 0, Tuesday is 1, Wednesday is 2, Thursday is 3, Friday is 4, Saturday is 5, Sunday is 6.
-2. Never invent or guess missing start times, days, or durations. Set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion.
+2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion. EXCEPTION: When the user EXPLICITLY asks to generate random, sample, mock, or arbitrary events or asks you to pick/assign random days and times (e.g. "create 10 type random event and assign random days and time", "generate 5 random study sessions"), generate the requested count (1..20) of realistic, varied, non-overlapping events in one create action's items[] across startHour..endHour and days 0..6 (avoiding scheduleContext conflicts) with clarificationNeeded: false.
 3. Preserve explicit user facts (Unicode titles, locations, "noon" -> "12:00", "midnight" -> "00:00", relative dates resolved from currentDate, overnight spans like "10pm to 2am" -> crossesMidnight: true, overflowMinutes: 120).
 4. Supported intents: "create", "update", "delete", "autofind", "query", "compound".
 5. ALWAYS emit a non-empty "actions" array with ordered steps:
@@ -674,12 +674,17 @@ function normalizeCreateItem(llmItem = {}, detItem = null) {
     ? llmDay
     : (recurrenceDays.length === 1 ? recurrenceDays[0] : (base.dayOfWeek ?? null));
 
+  const sameDayAsBase = (llmDay === null && !llmDays.length)
+    || (base.dayOfWeek !== null && base.dayOfWeek !== undefined && (llmDay === base.dayOfWeek || (llmDays.length === 1 && llmDays[0] === base.dayOfWeek)));
+
   const dates = llmDates.length
     ? llmDates
-    : (Array.isArray(base.dates) && base.dates.length ? [...base.dates] : (llmDate ? [llmDate] : (base.date ? [base.date] : [])));
+    : (sameDayAsBase && Array.isArray(base.dates) && base.dates.length
+      ? [...base.dates]
+      : (llmDate ? [llmDate] : (sameDayAsBase && base.date ? [base.date] : [])));
 
-  const date = llmDate ?? (dates.length === 1 ? dates[0] : (base.date ?? null));
-  const startDate = llmStartDate ?? date ?? base.startDate ?? null;
+  const date = llmDate ?? (dates.length === 1 ? dates[0] : (sameDayAsBase ? (base.date ?? null) : null));
+  const startDate = llmStartDate ?? date ?? (sameDayAsBase ? (base.startDate ?? null) : null);
   const endDate = llmEndDate ?? base.endDate ?? null;
   const startTime = llmStartTime ?? base.startTime ?? null;
 
@@ -1356,8 +1361,15 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
         ? raw.items
         : (raw.event ? [raw.event] : [raw]);
       const detItems = Array.isArray(matchingDet?.items) ? matchingDet.items : [];
-      const fallbackSingle = detItems.length === 1 ? detItems[0] : (rawActions.length === 1 && llmItems.length === 1 ? parseNaturalLanguage(prompt, context.currentDate) : null);
-      const items = llmItems.map((item, idx) => normalizeCreateItem(item, detItems[idx] || (llmItems.length === 1 ? fallbackSingle : null)));
+      const fallbackSingle = detItems.length === 1 && llmItems.length === 1
+        ? detItems[0]
+        : (rawActions.length === 1 && llmItems.length === 1 ? parseNaturalLanguage(prompt, context.currentDate) : null);
+      const items = llmItems.map((item, idx) =>
+        normalizeCreateItem(
+          item,
+          detItems.length === llmItems.length ? detItems[idx] : (llmItems.length === 1 ? fallbackSingle : null)
+        )
+      );
       reconciledActions.push({ type: 'create', items });
     } else if (type === 'update') {
       reconciledActions.push(normalizeUpdateAction(raw, matchingDet, allEvents));
@@ -1672,6 +1684,59 @@ function buildFallbackWarning(reason, requestedModelId, detail = '') {
   return `Upstream AI unavailable (${detail || requestedModelId}); fell back to local rules.`;
 }
 
+function buildBackupCloudCandidates(primaryEntry, configStatus) {
+  const candidateIds = [];
+  if (primaryEntry.provider === 'openrouter') {
+    candidateIds.push('openrouter/openrouter/free', 'openrouter/baidu/ernie-5.5-flash-preview:free');
+  }
+  candidateIds.push(
+    'groq/openai/gpt-oss-20b',
+    'gemini/gemini-3.5-flash-lite',
+    'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    'workers-ai/@cf/meta/llama-3.1-8b-instruct-fast',
+    'openrouter/openrouter/free',
+    'sambanova/gpt-oss-120b'
+  );
+
+  const seen = new Set([primaryEntry.id, 'local/rules']);
+  const backups = [];
+  for (const id of candidateIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const candidate = CATALOG_BY_ID.get(id);
+    if (!candidate || !configStatus[candidate.provider]) continue;
+    // Within OpenRouter we already added openrouter/free + ernie; avoid redundant non-same-provider exclusion
+    backups.push(candidate);
+  }
+  return backups;
+}
+
+function buildAutoCascadeEntries(configStatus) {
+  const orderedIds = [
+    ...AUTO_CASCADE_ORDER.filter((id) => id !== 'local/rules'),
+    'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    'openrouter/baidu/ernie-5.5-flash-preview:free'
+  ];
+  const seen = new Set();
+  const entries = [];
+  for (const id of orderedIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const entry = CATALOG_BY_ID.get(id);
+    if (entry && configStatus[entry.provider]) entries.push(entry);
+  }
+  return entries;
+}
+
+function buildCloudSwitchWarning(primaryEntry, primaryReason, backupEntry) {
+  const reasonLabel = primaryReason === 'rate_limited'
+    ? 'hit a free-tier rate limit'
+    : primaryReason === 'timeout'
+      ? 'timed out'
+      : 'was temporarily unavailable';
+  return `${primaryEntry.label} ${reasonLabel} — automatically switched to ${backupEntry.label}.`;
+}
+
 export async function executeParseRequest(body, env = {}, origin = 'http://localhost:4173', options = {}) {
   const startedAt = Date.now();
   const fetchFn = options.fetchImpl || globalThis.fetch;
@@ -1761,8 +1826,28 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         fallbackReason: null,
         warning: null
       };
-    } catch (err) {
-      const reason = classifyProviderError(err, err?.httpStatus || null);
+    } catch (primaryErr) {
+      const primaryReason = classifyProviderError(primaryErr, primaryErr?.httpStatus || null);
+      const backupEntries = buildBackupCloudCandidates(entry, configStatus);
+      for (const backupEntry of backupEntries) {
+        try {
+          const llmJson = await invokeModelEntry(backupEntry, userContent, env, origin, fetchFn);
+          const reconciled = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+          return {
+            ...reconciled,
+            source: PROVIDER_SOURCE_MAP[backupEntry.provider],
+            modelId: backupEntry.id,
+            provider: backupEntry.provider,
+            latencyMs: Date.now() - startedAt,
+            fallbackUsed: true,
+            fallbackReason: primaryReason,
+            warning: buildCloudSwitchWarning(entry, primaryReason, backupEntry)
+          };
+        } catch {
+          // Try next configured free backup model before falling back to local rules
+        }
+      }
+
       return {
         ...deterministicEnvelope,
         source: 'local-rules',
@@ -1770,17 +1855,14 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         provider: 'local',
         latencyMs: Date.now() - startedAt,
         fallbackUsed: true,
-        fallbackReason: reason,
-        warning: buildFallbackWarning(reason, entry.id, err?.message)
+        fallbackReason: primaryReason,
+        warning: buildFallbackWarning(primaryReason, entry.id, primaryErr?.message)
       };
     }
   }
 
   // "auto" cascade across configured free cloud providers
-  const configuredCascade = AUTO_CASCADE_ORDER
-    .filter((id) => id !== 'local/rules')
-    .map((id) => CATALOG_BY_ID.get(id))
-    .filter((entry) => entry && configStatus[entry.provider]);
+  const configuredCascade = buildAutoCascadeEntries(configStatus);
 
   if (!configuredCascade.length) {
     return {

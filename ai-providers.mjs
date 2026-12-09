@@ -1,11 +1,20 @@
 import {
+  CATEGORY_TO_COLOR,
+  VALID_COLORS,
+  VALID_REPEATS,
   addDaysIso,
   findOpenSlots,
   getStartOfWeek,
+  normalizeRepeatLabel,
   parseIsoDate,
   snap15,
   toIsoDate
 } from './calendar-engine.mjs';
+import {
+  compileGenerateBatch,
+  compileRescheduleBulk,
+  resolveFuzzyEventTarget
+} from './schedule-solver.mjs';
 import {
   isGenerativeRandomPrompt,
   matchEventsForDeleteCommand,
@@ -16,10 +25,15 @@ import {
 
 const VALID_CATEGORIES = ['classes', 'study', 'work', 'exercise', 'appointments', 'personal'];
 const VALID_RECURRENCES = ['once', 'daily', 'weekdays', 'weekly', 'biweekly', 'custom'];
+const VALID_INTENTS = ['create', 'update', 'delete', 'autofind', 'query', 'compound', 'reply', 'task'];
+const VALID_PROPOSAL_KINDS = new Set(['draft', 'batch', 'update', 'delete', 'compound', 'task']);
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const SHORT_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-export const PROVIDER_TIMEOUT_MS = 8000;
+export const PRIMARY_TIMEOUT_MS = 18000;
+export const BACKUP_TIMEOUT_MS = 10000;
+export const TOTAL_REQUEST_BUDGET_MS = 26000;
+export const PROVIDER_TIMEOUT_MS = PRIMARY_TIMEOUT_MS;
 
 export const FALLBACK_REASONS = [
   'unconfigured_key',
@@ -207,6 +221,7 @@ export const FREE_MODEL_CATALOG = [
 export const AUTO_CASCADE_ORDER = [
   'groq/openai/gpt-oss-20b',
   'gemini/gemini-3.5-flash-lite',
+  'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   'workers-ai/@cf/meta/llama-3.1-8b-instruct-fast',
   'openrouter/openrouter/free',
   'sambanova/gpt-oss-120b',
@@ -324,30 +339,53 @@ export function getModelsCatalogResponse(env = {}) {
   };
 }
 
-const PLANNER_SYSTEM_PROMPT = `You are a deterministic calendar command parser for Smart Week Planner.
-Parse the user's natural-language request into strict JSON matching the unified multi-intent contract.
+const PLANNER_SYSTEM_PROMPT = `You are a deterministic multi-turn calendar assistant and command parser for Smart Week Planner.
+Parse the user's natural-language request (with optional conversationHistory, activeProposal, Events #1..#N, Busy Slots, and Tasks) into strict JSON matching the unified multi-intent contract.
+
 Rules:
 1. Monday is dayOfWeek 0, Tuesday is 1, Wednesday is 2, Thursday is 3, Friday is 4, Saturday is 5, Sunday is 6.
-2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion. EXCEPTION: When the user EXPLICITLY asks to generate random, sample, mock, or arbitrary events or asks for random days/times/lengths (e.g. "create 10 type random event and assign random days and time", or "generate 3 random type of event and spread them across with random time and length, each event occurs 10 time a week"), emit the full requested total count K*M (up to 60) of distinct, varied, non-overlapping items in one create action's items[] across days 0..6 and startHour..endHour (using compact keys { title, dayOfWeek, startTime, durationMinutes, category, recurrence, location }, varied durationMinutes like 30/45/60/75/90 when random length is asked, and clarificationNeeded: false). NEVER refuse or copy the prompt sentence as an event title.
-3. Preserve explicit user facts (Unicode titles, locations, "noon" -> "12:00", "midnight" -> "00:00", relative dates resolved from currentDate, overnight spans like "10pm to 2am" -> crossesMidnight: true, overflowMinutes: 120).
-4. Supported intents: "create", "update", "delete", "autofind", "query", "compound".
-5. ALWAYS emit a non-empty "actions" array with ordered steps:
+2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion.
+3. For batch/random/multi-slot scheduling requests ("create 10 random events", "3 types x 10/week", "spread across week"), emit a "generate_batch" action so the deterministic solver places conflict-free slots (never copy the prompt sentence as a title).
+4. For bulk rescheduling ("shift all morning meetings 30m later", "clear Friday afternoon 1-6pm", "pack study into mornings"), emit a "reschedule_bulk" action with selector + strategy.
+5. Preserve explicit user facts (Unicode titles, locations, "noon"->"12:00", "midnight"->"00:00", relative dates from currentDate, overnight spans).
+6. Top-level intents: "create" | "update" | "delete" | "autofind" | "query" | "compound" | "reply" | "task".
+7. ALWAYS emit a non-empty "actions" array using these 9 action types:
    - { "type": "create", "items": [{ title, dayOfWeek, date, dates, startTime, endTime, durationMinutes, crossesMidnight, overflowMinutes, recurrence, recurrenceDays, excludeDays, exdates, startDate, endDate, location, notes, category, reminderMinutes, clarificationNeeded, clarificationQuestion, issues }] }
-   - { "type": "update", "updates": [{ targetId, targetTitle, scope, occurrenceDate, before, changes }], clarificationNeeded, clarificationQuestion }
-   - { "type": "delete", "deleteCommand": { title, all, mode, occurrenceDate, excludeDays, excludeDates, dayIndex, startMinutes, timeOfDay: "morning|afternoon|evening|night|null", targets: [{ title, all, matchAllEvents, category, dayIndex, startMinutes, timeOfDay: "morning|afternoon|evening|night|null", occurrenceDate, excludeDays, excludeDates }], question } }
+   - { "type": "generate_batch", "groups": [{ title, category, location, notes, reminderMinutes, count, durationMinutes }], "days": [0..6], "durationMode": "random|fixed", "durationRange": [30,90], "timeWindow": [8,20], "spreadMode": "balanced|morning|afternoon|evening", "recurrence": "once|weekly", "avoidConflicts": true }
+   - { "type": "reschedule_bulk", "selector": { ids, titles, categories, days, timeOfDay }, "strategy": "shift_delta|move_to_open_slots|pack_morning|pack_afternoon|clear_window", "deltaMinutes": 30, "targetDays": [0..6], "targetWindow": [8,12], "clearWindow": { days, start, end }, "avoidConflicts": true }
+   - { "type": "update", "updates": [{ targetId, targetTitle, scope: "series|single|single-occurrence", occurrenceDate, before, changes: { title, dayOfWeek, startTime, durationMinutes, category, color, location, notes, repeat, reminderMinutes } }], clarificationNeeded, clarificationQuestion }
+   - { "type": "delete", "deleteCommand": { title, all, mode, occurrenceDate, excludeDays, excludeDates, dayIndex, startMinutes, timeOfDay, targets: [{ title, all, matchAllEvents, category, dayIndex, startMinutes, timeOfDay, occurrenceDate, excludeDays, excludeDates }], question } }
    - { "type": "autofind", "autofind": { title, durationMinutes, category, preferredDays, suggestedSlots }, event }
-   - { "type": "query", "queryType": "agenda | free-slots | summary", "answer", "suggestedSlots", "matchedEvents" }
-6. Categories must be one of: "classes", "study", "work", "exercise", "appointments", "personal".
-7. Recurrences must be one of: "once", "daily", "weekdays", "weekly", "biweekly", "custom".
-8. For update/delete/query, match against the supplied scheduleContext and savedEventsContext IDs and titles.
-9. Return ONLY raw JSON with no markdown or commentary.`;
+   - { "type": "query", "queryType": "agenda|free-slots|summary", "answer", "suggestedSlots", "matchedEvents" }
+   - { "type": "reply", "message": "conversational guidance/answer", "suggestions": ["short follow-up 1", "short follow-up 2"] }
+   - { "type": "task", "op": "add|complete|auto_place", "items": [{ id, title, durationMinutes, category }] }
+8. Categories: "classes" | "study" | "work" | "exercise" | "appointments" | "personal".
+   Colors: "mint" | "peach" | "lilac" | "blue" | "rose" | "slate".
+   Recurrences: "once" | "daily" | "weekdays" | "weekly" | "biweekly" | "custom".
+   Update repeat labels: "Once" | "Weekly" | "Biweekly" | "Weekdays" | "Daily".
+9. Reference events by exact id or "#N" alias from Events (#1..#N). In update.changes, OMIT unchanged optional fields (do NOT emit null or "" for unchanged location/notes/color/repeat/reminderMinutes).
+10. Return ONLY raw JSON with no markdown or commentary.
+
+Examples:
+1) Batch generation ("generate 3 random events 10 times a week with random lengths"):
+{"intent":"create","actions":[{"type":"generate_batch","groups":[{"title":"Pottery Studio","category":"personal","count":10,"durationMinutes":null},{"title":"Systems Study","category":"study","count":10,"durationMinutes":null},{"title":"Trail Run","category":"exercise","count":10,"durationMinutes":null}],"days":[0,1,2,3,4,5,6],"durationMode":"random","durationRange":[30,90],"timeWindow":[8,20],"spreadMode":"balanced","recurrence":"once","avoidConflicts":true}]}
+2) Bulk clear window ("clear Friday afternoon 1pm to 6pm and move events earlier in the week"):
+{"intent":"update","actions":[{"type":"reschedule_bulk","selector":{"ids":[],"titles":[],"categories":[],"days":[4],"timeOfDay":"afternoon"},"strategy":"clear_window","targetDays":[0,1,2,3],"targetWindow":[8,20],"clearWindow":{"days":[4],"start":13,"end":18},"avoidConflicts":true}]}
+3) Full-field update using #1 ("move #1 to Room 204, peach color, remind me 30m before"):
+{"intent":"update","actions":[{"type":"update","updates":[{"targetId":"#1","scope":"series","changes":{"location":"Room 204","color":"peach","reminderMinutes":30}}],"clarificationNeeded":false,"clarificationQuestion":null}]}
+4) Multi-target delete with exclusion ("delete all gym and study events except Friday"):
+{"intent":"delete","actions":[{"type":"delete","deleteCommand":{"title":"gym, study","all":true,"mode":"series","excludeDays":[4],"targets":[{"title":"gym","all":true,"category":"exercise","excludeDays":[4]},{"title":"study","all":true,"category":"study","excludeDays":[4]}]}}]}
+5) Follow-up refinement of activeProposal ("make it 90 minutes and move to 4pm"):
+{"intent":"create","actions":[{"type":"create","items":[{"title":"Deep Work","dayOfWeek":1,"startTime":"16:00","durationMinutes":90,"category":"study","recurrence":"once"}]}]}
+6) Conversational guidance ("how should I balance my heavy Tuesday?"):
+{"intent":"reply","actions":[{"type":"reply","message":"Your Tuesday afternoon is packed. You could move one study block to Wednesday morning when you have a 2-hour gap.","suggestions":["Move Tuesday study to Wednesday morning","Show free slots this week","Pack classes in the morning"]}]}`;
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
     intent: {
       type: 'string',
-      enum: ['create', 'update', 'delete', 'autofind', 'query', 'compound']
+      enum: ['create', 'update', 'delete', 'autofind', 'query', 'compound', 'reply', 'task']
     },
     actions: {
       type: 'array',
@@ -356,7 +394,7 @@ const GEMINI_RESPONSE_SCHEMA = {
         properties: {
           type: {
             type: 'string',
-            enum: ['create', 'update', 'delete', 'autofind', 'query']
+            enum: ['create', 'update', 'delete', 'autofind', 'query', 'generate_batch', 'reschedule_bulk', 'reply', 'task']
           },
           items: { type: 'array', items: { type: 'object' } },
           updates: { type: 'array', items: { type: 'object' } },
@@ -367,6 +405,39 @@ const GEMINI_RESPONSE_SCHEMA = {
           answer: { type: 'string' },
           suggestedSlots: { type: 'array', items: { type: 'object' } },
           matchedEvents: { type: 'array', items: { type: 'object' } },
+          message: { type: 'string' },
+          suggestions: { type: 'array', items: { type: 'string' } },
+          op: { type: 'string' },
+          groups: { type: 'array', items: { type: 'object' } },
+          days: { type: 'array', items: { type: 'integer' } },
+          durationMode: { type: 'string' },
+          durationRange: { type: 'array', items: { type: 'integer' } },
+          timeWindow: { type: 'array', items: { type: 'number' } },
+          spreadMode: { type: 'string' },
+          recurrence: { type: 'string' },
+          avoidConflicts: { type: 'boolean' },
+          selector: {
+            type: 'object',
+            properties: {
+              ids: { type: 'array', items: { type: 'string' } },
+              titles: { type: 'array', items: { type: 'string' } },
+              categories: { type: 'array', items: { type: 'string' } },
+              days: { type: 'array', items: { type: 'integer' } },
+              timeOfDay: { type: ['string', 'null'] }
+            }
+          },
+          strategy: { type: 'string' },
+          deltaMinutes: { type: 'number' },
+          targetDays: { type: 'array', items: { type: 'integer' } },
+          targetWindow: { type: 'array', items: { type: 'number' } },
+          clearWindow: {
+            type: 'object',
+            properties: {
+              days: { type: 'array', items: { type: 'integer' } },
+              start: { type: 'number' },
+              end: { type: 'number' }
+            }
+          },
           clarificationNeeded: { type: 'boolean' },
           clarificationQuestion: { type: ['string', 'null'] }
         },
@@ -610,42 +681,45 @@ function coerceTimeOfDay(val) {
 
 function dedupeEventsContext(scheduleContext = [], savedEventsContext = []) {
   const byId = new Map();
-  for (const ev of [...(Array.isArray(scheduleContext) ? scheduleContext : []), ...(Array.isArray(savedEventsContext) ? savedEventsContext : [])]) {
+  const sched = Array.isArray(scheduleContext) ? scheduleContext : [];
+  const saved = Array.isArray(savedEventsContext) ? savedEventsContext : [];
+
+  for (const ev of sched) {
     if (!ev || typeof ev !== 'object') continue;
     const id = ev.id || ev.eventId;
-    if (id && !byId.has(id)) {
-      byId.set(id, ev);
-    } else if (!id) {
-      byId.set(`anon-${byId.size}`, ev);
+    if (id) {
+      if (!byId.has(id)) byId.set(id, { ...ev });
+    } else {
+      byId.set(`anon-${byId.size}`, { ...ev });
     }
   }
+
+  for (const savedEv of saved) {
+    if (!savedEv || typeof savedEv !== 'object') continue;
+    const id = savedEv.id || savedEv.eventId;
+    if (id) {
+      if (byId.has(id)) {
+        byId.set(id, { ...byId.get(id), ...savedEv });
+      } else {
+        byId.set(id, { ...savedEv });
+      }
+    } else {
+      byId.set(`anon-${byId.size}`, { ...savedEv });
+    }
+  }
+
   return [...byId.values()];
 }
 
 function findMatchingEventRecord(targetId, targetTitle, preferredDay, allEvents) {
-  if (targetId) {
-    const byId = allEvents.find((ev) => ev.id === targetId || ev.eventId === targetId);
-    if (byId) return byId;
-  }
-  const q = String(targetTitle || '').trim().toLowerCase();
-  if (!q) return null;
-  let best = null;
-  let bestScore = 0;
-  for (const ev of allEvents) {
-    const title = String(ev.title || '').trim().toLowerCase();
-    let score = 0;
-    if (title === q) score += 100;
-    else if (title.includes(q)) score += 60;
-    else if (q.includes(title) && title.length > 2) score += 45;
-    if (score > 0 && preferredDay !== null && preferredDay !== undefined && ev.day === preferredDay) {
-      score += 30;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = ev;
-    }
-  }
-  return best;
+  return resolveFuzzyEventTarget(
+    {
+      targetId,
+      targetTitle,
+      day: preferredDay
+    },
+    allEvents
+  );
 }
 
 function resolveAnchorMondayIso(context = {}) {
@@ -669,7 +743,12 @@ function assertRecognizedLlmPayload(llmPayload) {
     || llmPayload.update !== undefined
     || llmPayload.autofind !== undefined
     || llmPayload.answer !== undefined
-    || typeof llmPayload.title === 'string';
+    || typeof llmPayload.title === 'string'
+    || typeof llmPayload.message === 'string'
+    || Array.isArray(llmPayload.groups)
+    || llmPayload.selector !== undefined
+    || llmPayload.strategy !== undefined
+    || llmPayload.op !== undefined;
   if (!hasKnownShape) {
     throw new Error('LLM JSON missing planner action fields');
   }
@@ -824,24 +903,32 @@ function normalizeUpdateAction(llmAction = {}, detAction = null, allEvents = [])
     const detU = detUpdates[i] || detUpdates[0] || null;
 
     const rawBeforeDay = coerceWeekday(u.before?.day ?? u.before?.dayOfWeek);
-    const matchedEv = findMatchingEventRecord(
-      u.targetId || detU?.targetId,
-      u.targetTitle || u.before?.title || detU?.targetTitle,
-      rawBeforeDay,
+    const matchedEv = resolveFuzzyEventTarget(
+      {
+        targetId: u.targetId || detU?.targetId,
+        targetTitle: u.targetTitle || u.before?.title || detU?.targetTitle,
+        day: rawBeforeDay
+      },
       allEvents
     );
 
     if (!matchedEv && !detU?.targetId) continue;
 
-    const ev = matchedEv || findMatchingEventRecord(detU.targetId, detU.targetTitle, null, allEvents) || {
-      id: detU.targetId,
-      title: detU.targetTitle,
-      day: detU.before?.day ?? 0,
-      start: detU.before?.start ?? 9,
-      duration: detU.before?.duration ?? 1,
-      repeat: detU.before?.repeat || 'Once',
-      category: detU.before?.category || 'personal'
-    };
+    const ev = matchedEv
+      || resolveFuzzyEventTarget({ targetId: detU.targetId, targetTitle: detU.targetTitle }, allEvents)
+      || {
+        id: detU.targetId,
+        title: detU.targetTitle,
+        day: detU.before?.day ?? 0,
+        start: detU.before?.start ?? 9,
+        duration: detU.before?.duration ?? 1,
+        repeat: detU.before?.repeat || 'Once',
+        category: detU.before?.category || 'personal',
+        color: detU.before?.color,
+        location: detU.before?.location || '',
+        notes: detU.before?.notes || '',
+        reminderMinutes: detU.before?.reminderMinutes ?? null
+      };
 
     const rawChanges = u.changes || {};
     const changes = {};
@@ -849,17 +936,17 @@ function normalizeUpdateAction(llmAction = {}, detAction = null, allEvents = [])
     const coercedDay = coerceWeekday(rawChanges.day ?? rawChanges.dayOfWeek);
     if (coercedDay !== null) changes.day = coercedDay;
 
-    if (rawChanges.startTime !== undefined && rawChanges.startTime !== null) {
+    if (rawChanges.startTime !== undefined && rawChanges.startTime !== null && rawChanges.startTime !== '') {
       const mins = parseClockStringToMinutes(rawChanges.startTime);
       if (mins !== null) changes.start = Math.max(0, Math.min(23.75, snap15(mins / 60)));
-    } else if (rawChanges.start !== undefined && rawChanges.start !== null && Number.isFinite(Number(rawChanges.start))) {
+    } else if (rawChanges.start !== undefined && rawChanges.start !== null && rawChanges.start !== '' && Number.isFinite(Number(rawChanges.start))) {
       changes.start = Math.max(0, Math.min(23.75, snap15(Number(rawChanges.start))));
     }
 
-    if (rawChanges.durationMinutes !== undefined && rawChanges.durationMinutes !== null) {
+    if (rawChanges.durationMinutes !== undefined && rawChanges.durationMinutes !== null && rawChanges.durationMinutes !== '') {
       const durM = coercePositiveInt(rawChanges.durationMinutes);
       if (durM !== null) changes.duration = Math.max(0.25, snap15(durM / 60));
-    } else if (rawChanges.duration !== undefined && rawChanges.duration !== null && Number.isFinite(Number(rawChanges.duration))) {
+    } else if (rawChanges.duration !== undefined && rawChanges.duration !== null && rawChanges.duration !== '' && Number.isFinite(Number(rawChanges.duration))) {
       const dNum = Number(rawChanges.duration);
       if (dNum > 0) changes.duration = Math.max(0.25, snap15(dNum));
     }
@@ -871,6 +958,33 @@ function normalizeUpdateAction(llmAction = {}, detAction = null, allEvents = [])
     const coercedCat = coerceCategory(rawChanges.category);
     if (coercedCat) changes.category = coercedCat;
 
+    // Optional metadata fields: ignore null / "" so unchanged fields are never accidentally wiped
+    if (typeof rawChanges.color === 'string' && rawChanges.color.trim()) {
+      const cLower = rawChanges.color.trim().toLowerCase();
+      if (VALID_COLORS.includes(cLower)) changes.color = cLower;
+    }
+
+    if (typeof rawChanges.location === 'string' && rawChanges.location.trim()) {
+      changes.location = rawChanges.location.trim();
+    }
+
+    if (typeof rawChanges.notes === 'string' && rawChanges.notes.trim()) {
+      changes.notes = rawChanges.notes.trim();
+    }
+
+    if (typeof rawChanges.repeat === 'string' && rawChanges.repeat.trim()) {
+      const trimmedRep = rawChanges.repeat.trim();
+      const normRep = normalizeRepeatLabel(trimmedRep);
+      if (VALID_REPEATS.includes(normRep) && (normRep !== 'Once' || /^once$/i.test(trimmedRep))) {
+        changes.repeat = normRep;
+      }
+    }
+
+    if (rawChanges.reminderMinutes !== undefined && rawChanges.reminderMinutes !== null && rawChanges.reminderMinutes !== '') {
+      const rem = coerceNonNegativeInt(rawChanges.reminderMinutes);
+      if (rem !== null) changes.reminderMinutes = rem;
+    }
+
     // Fallback to deterministic changes if LLM emitted empty changes
     if (Object.keys(changes).length === 0 && detU?.changes) {
       Object.assign(changes, detU.changes);
@@ -878,9 +992,16 @@ function normalizeUpdateAction(llmAction = {}, detAction = null, allEvents = [])
 
     const occurrenceDate = coerceIsoDate(u.occurrenceDate) ?? coerceIsoDate(detU?.occurrenceDate) ?? null;
     const rawScope = typeof u.scope === 'string' ? u.scope.trim().toLowerCase() : '';
+    const beforeRepeat = normalizeRepeatLabel(ev.repeat);
     const scope = ['series', 'single', 'single-occurrence'].includes(rawScope)
       ? rawScope
-      : (occurrenceDate ? 'single-occurrence' : (ev.repeat && ev.repeat !== 'Once' ? 'series' : 'single'));
+      : (occurrenceDate ? 'single-occurrence' : (beforeRepeat !== 'Once' ? 'series' : 'single'));
+
+    const beforeCategory = ev.category || 'personal';
+    const beforeColor = VALID_COLORS.includes(ev.color) ? ev.color : (CATEGORY_TO_COLOR[beforeCategory] || 'mint');
+    const beforeRem = ev.reminderMinutes !== undefined && ev.reminderMinutes !== null && ev.reminderMinutes !== '' && Number.isFinite(Number(ev.reminderMinutes))
+      ? Math.max(0, Math.round(Number(ev.reminderMinutes)))
+      : null;
 
     normalizedUpdates.push({
       targetId: ev.id || ev.eventId,
@@ -892,8 +1013,12 @@ function normalizeUpdateAction(llmAction = {}, detAction = null, allEvents = [])
         start: ev.start,
         duration: ev.duration,
         title: ev.title,
-        repeat: ev.repeat || 'Once',
-        category: ev.category || 'personal'
+        repeat: beforeRepeat,
+        category: beforeCategory,
+        color: beforeColor,
+        location: typeof ev.location === 'string' ? ev.location : '',
+        notes: typeof ev.notes === 'string' ? ev.notes : '',
+        reminderMinutes: beforeRem
       },
       changes
     });
@@ -920,6 +1045,63 @@ function normalizeUpdateAction(llmAction = {}, detAction = null, allEvents = [])
     updates: normalizedUpdates,
     clarificationNeeded,
     clarificationQuestion
+  };
+}
+
+function normalizeReplyAction(raw = {}, llmPayload = {}) {
+  const message = typeof raw.message === 'string' && raw.message.trim()
+    ? raw.message.trim()
+    : (typeof raw.answer === 'string' && raw.answer.trim()
+      ? raw.answer.trim()
+      : (typeof llmPayload?.message === 'string' && llmPayload.message.trim()
+        ? llmPayload.message.trim()
+        : 'Let me know how you would like to adjust your week.'));
+
+  const rawSuggestions = Array.isArray(raw.suggestions)
+    ? raw.suggestions
+    : (Array.isArray(llmPayload?.suggestions) ? llmPayload.suggestions : []);
+
+  const suggestions = [];
+  for (const s of rawSuggestions) {
+    if (typeof s !== 'string') continue;
+    const trimmed = s.trim();
+    if (trimmed && !suggestions.includes(trimmed)) {
+      suggestions.push(trimmed);
+      if (suggestions.length >= 4) break;
+    }
+  }
+
+  return {
+    type: 'reply',
+    message,
+    suggestions
+  };
+}
+
+function normalizeTaskAction(raw = {}, llmPayload = {}) {
+  const rawOp = String(raw.op ?? llmPayload?.op ?? 'add').trim().toLowerCase();
+  const op = ['add', 'complete', 'auto_place'].includes(rawOp) ? rawOp : 'add';
+  const rawItems = Array.isArray(raw.items) && raw.items.length
+    ? raw.items
+    : (Array.isArray(llmPayload?.items) && llmPayload.items.length ? llmPayload.items : []);
+
+  const items = rawItems
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const title = typeof item.title === 'string' ? item.title.trim() : '';
+      const rawDur = coercePositiveInt(item.durationMinutes);
+      const durationMinutes = rawDur ? Math.max(15, Math.round(rawDur / 15) * 15) : 60;
+      const category = coerceCategory(item.category) || 'study';
+      const out = { title, durationMinutes, category };
+      if (typeof item.id === 'string' && item.id.trim()) out.id = item.id.trim();
+      return out;
+    })
+    .filter((item) => item.title.length > 0 || Boolean(item.id));
+
+  return {
+    type: 'task',
+    op,
+    items
   };
 }
 
@@ -1200,22 +1382,7 @@ function normalizeQueryAction(llmAction = {}, detAction = null, prompt = '', con
 function toDeterministicEnvelope(cmdResult, prompt, context) {
   if (!cmdResult || typeof cmdResult !== 'object') {
     const ev = parseNaturalLanguage(prompt, context.currentDate);
-    return {
-      intent: 'create',
-      actions: [{ type: 'create', items: [ev] }],
-      events: [ev],
-      event: ev,
-      update: null,
-      updates: [],
-      deleteCommand: null,
-      autofind: null,
-      answer: null,
-      queryType: null,
-      suggestedSlots: [],
-      matchedEvents: [],
-      clarificationNeeded: Boolean(ev.clarificationNeeded),
-      clarificationQuestion: ev.clarificationQuestion || null
-    };
+    return buildEnvelopeFromActions([{ type: 'create', items: [ev] }], 'create', ev);
   }
 
   if (Array.isArray(cmdResult.actions) && cmdResult.actions.length > 0) {
@@ -1274,12 +1441,17 @@ export function buildEnvelopeFromActions(actions, explicitIntent = null, represe
   if (safeActions.length > 1) {
     const allCreate = safeActions.every((a) => a.type === 'create');
     if (allCreate) {
-      finalActions = [{ type: 'create', items: safeActions.flatMap((a) => (Array.isArray(a.items) ? a.items : [])) }];
+      const hasCompiledBatch = safeActions.some((a) => Boolean(a?._fromGenerateBatch));
+      finalActions = [{
+        type: 'create',
+        items: safeActions.flatMap((a) => (Array.isArray(a.items) ? a.items : [])),
+        ...(hasCompiledBatch ? { _fromGenerateBatch: true } : {})
+      }];
       intent = 'create';
     } else {
       intent = 'compound';
     }
-  } else if (!intent || !['create', 'update', 'delete', 'autofind', 'query', 'compound'].includes(intent)) {
+  } else if (!intent || !VALID_INTENTS.includes(intent)) {
     intent = safeActions[0].type || 'create';
   }
 
@@ -1298,7 +1470,12 @@ export function buildEnvelopeFromActions(actions, explicitIntent = null, represe
     suggestedSlots: [],
     matchedEvents: [],
     clarificationNeeded: false,
-    clarificationQuestion: null
+    clarificationQuestion: null,
+    replyMessage: null,
+    suggestions: [],
+    taskAction: null,
+    compilerNotes: [],
+    attempts: []
   };
 
   if (first.type === 'create') {
@@ -1344,6 +1521,14 @@ export function buildEnvelopeFromActions(actions, explicitIntent = null, represe
     envelope.answer = first.answer || '';
     envelope.suggestedSlots = Array.isArray(first.suggestedSlots) ? first.suggestedSlots : [];
     envelope.matchedEvents = Array.isArray(first.matchedEvents) ? first.matchedEvents : [];
+  } else if (first.type === 'reply') {
+    envelope.replyMessage = typeof first.message === 'string' ? first.message : '';
+    envelope.suggestions = Array.isArray(first.suggestions) ? first.suggestions : [];
+  } else if (first.type === 'task') {
+    envelope.taskAction = {
+      op: first.op || 'add',
+      items: Array.isArray(first.items) ? first.items : []
+    };
   }
 
   return envelope;
@@ -1353,11 +1538,20 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
   const allEvents = dedupeEventsContext(context.scheduleContext, context.savedEventsContext);
   const detActions = Array.isArray(deterministicEnvelope?.actions) ? deterministicEnvelope.actions : [];
   const anchorMondayIso = resolveAnchorMondayIso(context);
+  const compilerNotes = [];
 
-  // Accept either new { intent, actions } shape or legacy flat LLM object
+  // Accept either new { intent, actions } shape or legacy/flat LLM object
   let rawActions = [];
   if (Array.isArray(llmPayload?.actions) && llmPayload.actions.length) {
     rawActions = llmPayload.actions;
+  } else if (llmPayload?.intent === 'reply' || typeof llmPayload?.message === 'string') {
+    rawActions = [{ type: 'reply', message: llmPayload.message, suggestions: llmPayload.suggestions }];
+  } else if (llmPayload?.intent === 'task' || llmPayload?.op) {
+    rawActions = [{ type: 'task', op: llmPayload.op, items: llmPayload.items }];
+  } else if (llmPayload?.intent === 'generate_batch' || Array.isArray(llmPayload?.groups)) {
+    rawActions = [{ ...llmPayload, type: 'generate_batch' }];
+  } else if (llmPayload?.intent === 'reschedule_bulk' || llmPayload?.strategy || llmPayload?.selector) {
+    rawActions = [{ ...llmPayload, type: 'reschedule_bulk' }];
   } else if (llmPayload?.intent === 'delete' || llmPayload?.deleteCommand) {
     rawActions = [{ type: 'delete', deleteCommand: llmPayload.deleteCommand || llmPayload }];
   } else if (llmPayload?.intent === 'update' || llmPayload?.updates || llmPayload?.update) {
@@ -1390,7 +1584,14 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
   }
 
   if (!rawActions.length) {
-    return deterministicEnvelope;
+    return {
+      replyMessage: null,
+      suggestions: [],
+      taskAction: null,
+      compilerNotes: [],
+      attempts: [],
+      ...deterministicEnvelope
+    };
   }
 
   const reconciledActions = [];
@@ -1402,7 +1603,29 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
       ? detActions[i]
       : detActions.find((a) => a.type === type) || null;
 
-    if (type === 'create') {
+    if (type === 'generate_batch') {
+      const compiled = compileGenerateBatch(raw, context);
+      if (compiled?.compilerNote) compilerNotes.push(compiled.compilerNote);
+      reconciledActions.push({
+        type: 'create',
+        items: Array.isArray(compiled?.items) ? compiled.items : [],
+        _fromGenerateBatch: true
+      });
+    } else if (type === 'reschedule_bulk') {
+      const compiled = compileRescheduleBulk(raw, allEvents, context);
+      if (compiled?.compilerNote) compilerNotes.push(compiled.compilerNote);
+      const updates = Array.isArray(compiled?.updates) ? compiled.updates : [];
+      reconciledActions.push({
+        type: 'update',
+        updates,
+        clarificationNeeded: updates.length === 0,
+        clarificationQuestion: updates.length === 0 ? 'No matching events found to reschedule.' : null
+      });
+    } else if (type === 'reply') {
+      reconciledActions.push(normalizeReplyAction(raw, llmPayload));
+    } else if (type === 'task') {
+      reconciledActions.push(normalizeTaskAction(raw, llmPayload));
+    } else if (type === 'create') {
       const llmItems = Array.isArray(raw.items) && raw.items.length
         ? raw.items
         : (raw.event ? [raw.event] : [raw]);
@@ -1432,14 +1655,39 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
   }
 
   if (!reconciledActions.length) {
-    return deterministicEnvelope;
+    return {
+      replyMessage: null,
+      suggestions: [],
+      taskAction: null,
+      compilerNotes: [],
+      attempts: [],
+      ...deterministicEnvelope
+    };
   }
 
   const allCreate = reconciledActions.every((a) => a.type === 'create');
-  return buildEnvelopeFromActions(
+  const envelope = buildEnvelopeFromActions(
     reconciledActions,
     allCreate ? 'create' : (reconciledActions.length > 1 ? 'compound' : reconciledActions[0].type)
   );
+  envelope.compilerNotes = compilerNotes;
+  if (reconciledActions.some((a) => a._fromGenerateBatch)) {
+    envelope._fromGenerateBatch = true;
+  }
+  return envelope;
+}
+
+function stripInternalCompilerFlags(envelope) {
+  if (!envelope || typeof envelope !== 'object') return envelope;
+  const cleanActions = Array.isArray(envelope.actions)
+    ? envelope.actions.map((a) => {
+        if (!a || typeof a !== 'object' || !('_fromGenerateBatch' in a)) return a;
+        const { _fromGenerateBatch, ...rest } = a;
+        return rest;
+      })
+    : [];
+  const { _fromGenerateBatch, ...restEnv } = envelope;
+  return { ...restEnv, actions: cleanActions };
 }
 
 function hasBatchOverlap(items, scheduleContext = []) {
@@ -1469,17 +1717,28 @@ function hasBatchOverlap(items, scheduleContext = []) {
 }
 
 function finalizeGenerativeRandomEnvelope(reconciled, deterministicEnvelope, prompt = '', context = {}) {
-  if (!isGenerativeRandomPrompt(prompt)) return reconciled;
+  const isCompiledBatch = Boolean(
+    reconciled?._fromGenerateBatch
+    || (Array.isArray(reconciled?.actions) && reconciled.actions.some((a) => a?._fromGenerateBatch))
+  );
+  const cleanReconciled = stripInternalCompilerFlags(reconciled);
+
+  // Never override compiled generate_batch or non-create semantic LLM intents (reply/task/update/etc.)
+  if (isCompiledBatch || ['reply', 'task', 'update', 'delete', 'autofind', 'query', 'compound'].includes(cleanReconciled?.intent)) {
+    return cleanReconciled;
+  }
+
+  if (!isGenerativeRandomPrompt(prompt)) return cleanReconciled;
   const detItems = Array.isArray(deterministicEnvelope?.events) ? deterministicEnvelope.events : [];
   if (deterministicEnvelope?.intent !== 'create' || !detItems.length || detItems.some((d) => d.clarificationNeeded)) {
-    return reconciled;
+    return cleanReconciled;
   }
-  if (reconciled?.intent !== 'create') {
+  if (cleanReconciled?.intent !== 'create') {
     throw new Error('Model returned invalid intent for generative random prompt');
   }
 
   const normalizedPrompt = prompt.trim().toLowerCase().replace(/\s+/g, ' ');
-  const validLlmItems = (Array.isArray(reconciled.events) ? reconciled.events : []).filter((ev) => {
+  const validLlmItems = (Array.isArray(cleanReconciled.events) ? cleanReconciled.events : []).filter((ev) => {
     if (!ev || ev.clarificationNeeded) return false;
     const t = String(ev.title || '').trim();
     if (!t || /^(?:new event|untitled(?: event)?)$/i.test(t)) return false;
@@ -1492,8 +1751,12 @@ function finalizeGenerativeRandomEnvelope(reconciled, deterministicEnvelope, pro
     throw new Error('Model returned incomplete or unscheduled JSON for generative random prompt');
   }
 
+  const preservedNotes = Array.isArray(cleanReconciled.compilerNotes) ? cleanReconciled.compilerNotes : [];
+
   if (validLlmItems.length >= detItems.length && !hasBatchOverlap(validLlmItems, context.scheduleContext)) {
-    return buildEnvelopeFromActions([{ type: 'create', items: validLlmItems }], 'create');
+    const out = buildEnvelopeFromActions([{ type: 'create', items: validLlmItems }], 'create');
+    out.compilerNotes = preservedNotes;
+    return out;
   }
 
   // LLM supplied partial creative types (e.g. 3 event titles without expanding K*M) or overlapping times:
@@ -1539,20 +1802,146 @@ function finalizeGenerativeRandomEnvelope(reconciled, deterministicEnvelope, pro
   });
 
   mergedItems.sort((a, b) => a.dayOfWeek - b.dayOfWeek || String(a.startTime).localeCompare(String(b.startTime)));
-  return buildEnvelopeFromActions([{ type: 'create', items: mergedItems }], 'create');
+  const out = buildEnvelopeFromActions([{ type: 'create', items: mergedItems }], 'create');
+  out.compilerNotes = preservedNotes;
+  return out;
+}
+
+function formatCompactEventLine(ev, idx) {
+  const dayLabel = Number.isInteger(ev?.day) && ev.day >= 0 && ev.day <= 6
+    ? SHORT_DAYS[ev.day].toUpperCase()
+    : 'DAY?';
+  const startClock = Number.isFinite(Number(ev?.start))
+    ? formatMinutesHHmm(Math.round(Number(ev.start) * 60))
+    : '??:??';
+  const durMins = Number.isFinite(Number(ev?.duration)) && Number(ev.duration) > 0
+    ? Math.round(Number(ev.duration) * 60)
+    : 60;
+  const repeat = normalizeRepeatLabel(ev?.repeat);
+  const category = coerceCategory(ev?.category) || 'personal';
+  const id = ev?.id || ev?.eventId || `ev-${idx + 1}`;
+  const title = String(ev?.title || 'Untitled').replace(/\s+/g, ' ').trim();
+
+  const parts = [
+    `#${idx + 1}`,
+    `id=${id}`,
+    `"${title}"`,
+    `${dayLabel} ${startClock} ${durMins}m`,
+    repeat,
+    category
+  ];
+
+  if (typeof ev?.location === 'string' && ev.location.trim()) {
+    parts.push(`loc=${ev.location.trim().replace(/\s+/g, ' ').slice(0, 80)}`);
+  }
+  if (typeof ev?.color === 'string' && ev.color.trim()) {
+    parts.push(`color=${ev.color.trim()}`);
+  }
+  if (ev?.reminderMinutes !== null && ev?.reminderMinutes !== undefined && ev?.reminderMinutes !== '' && Number.isFinite(Number(ev.reminderMinutes))) {
+    parts.push(`rem=${Math.max(0, Math.round(Number(ev.reminderMinutes)))}m`);
+  }
+  if (typeof ev?.notes === 'string' && ev.notes.trim()) {
+    parts.push(`notes=${ev.notes.trim().replace(/\s+/g, ' ').slice(0, 80)}`);
+  }
+  if (typeof ev?.startDate === 'string' && ev.startDate.trim()) {
+    parts.push(`startDate=${ev.startDate.trim()}`);
+  }
+
+  return parts.join(' | ');
+}
+
+function formatBusySlotsSummary(scheduleContext = []) {
+  const byDay = Array.from({ length: 7 }, () => []);
+  for (const ev of Array.isArray(scheduleContext) ? scheduleContext : []) {
+    if (!Number.isInteger(ev?.day) || ev.day < 0 || ev.day > 6) continue;
+    if (!Number.isFinite(Number(ev?.start))) continue;
+    const startH = Number(ev.start);
+    const durH = Number.isFinite(Number(ev?.duration)) && Number(ev.duration) > 0 ? Number(ev.duration) : 1;
+    const startStr = formatMinutesHHmm(Math.round(startH * 60));
+    const endStr = formatMinutesHHmm(Math.round((startH + durH) * 60));
+    byDay[ev.day].push({ startH, range: `${startStr}-${endStr}` });
+  }
+  const lines = [];
+  for (let d = 0; d < 7; d++) {
+    if (!byDay[d].length) continue;
+    byDay[d].sort((a, b) => a.startH - b.startH);
+    lines.push(`${SHORT_DAYS[d].toUpperCase()}: ${byDay[d].map((x) => x.range).join(', ')}`);
+  }
+  return lines.length ? lines.join('\n') : '(none)';
 }
 
 function buildUserContextPayload(prompt, context) {
-  return JSON.stringify({
-    currentDate: context.currentDate,
-    weekStart: context.weekStart,
-    timezone: context.timezone,
-    startHour: context.startHour,
-    endHour: context.endHour,
-    scheduleContext: (context.scheduleContext || []).slice(0, 50),
-    savedEventsContext: (context.savedEventsContext || []).slice(0, 60),
-    prompt
-  });
+  const scheduleContext = Array.isArray(context.scheduleContext) ? context.scheduleContext.slice(0, 120) : [];
+  const savedEventsContext = Array.isArray(context.savedEventsContext) ? context.savedEventsContext.slice(0, 150) : [];
+  const allEvents = dedupeEventsContext(scheduleContext, savedEventsContext);
+  const tasksContext = Array.isArray(context.tasksContext) ? context.tasksContext.slice(0, 50) : [];
+
+  const sections = [
+    `Context: currentDate=${context.currentDate}, weekStart=${context.weekStart || 'none'}, timezone=${context.timezone || 'UTC'}, bounds=${context.startHour}..${context.endHour}`
+  ];
+
+  sections.push(
+    allEvents.length
+      ? `Events (#1..#N):\n${allEvents.map((ev, idx) => formatCompactEventLine(ev, idx)).join('\n')}`
+      : 'Events (#1..#N):\n(none)'
+  );
+
+  sections.push(`This Week Busy Slots:\n${formatBusySlotsSummary(scheduleContext)}`);
+
+  if (tasksContext.length > 0) {
+    const taskLines = tasksContext.map((t, idx) =>
+      `T${idx + 1} | id=${t.id} | "${t.title}" | ${t.durationMinutes}m | ${t.category} | ${t.done ? 'done' : 'open'}`
+    );
+    sections.push(`Tasks:\n${taskLines.join('\n')}`);
+  }
+
+  if (context.activeProposal && typeof context.activeProposal === 'object' && context.activeProposal.summary) {
+    sections.push(`Active Proposal (unconfirmed, kind=${context.activeProposal.kind || 'draft'}): ${context.activeProposal.summary}`);
+  }
+
+  sections.push(`Prompt: ${prompt}`);
+  return sections.join('\n\n');
+}
+
+const SECRET_ENV_KEYS = [
+  'GEMINI_API_KEY',
+  'GROQ_API_KEY',
+  'OPENROUTER_API_KEY',
+  'SAMBANOVA_API_KEY',
+  'CLOUDFLARE_API_TOKEN'
+];
+
+export function sanitizeErrorText(msg, env = {}) {
+  let text = String(msg ?? '');
+  if (!text) return '';
+
+  if (env && typeof env === 'object') {
+    const secrets = [];
+    for (const key of SECRET_ENV_KEYS) {
+      let val;
+      try {
+        val = env[key];
+      } catch {
+        val = null;
+      }
+      if (typeof val === 'string' && val.trim() && isConfiguredSecret(val)) {
+        secrets.push(val.trim());
+      }
+    }
+    secrets.sort((a, b) => b.length - a.length);
+    for (const secret of secrets) {
+      const escaped = secret.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      text = text.replace(new RegExp(escaped, 'g'), '[REDACTED]');
+    }
+  }
+
+  return text
+    .replace(/x-goog-api-key[:=]\s*\S+/gi, '[REDACTED]')
+    .replace(/Bearer\s+\S+/gi, '[REDACTED]')
+    .replace(/gsk_\S+/gi, '[REDACTED]')
+    .replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]')
+    .replace(/sk-or-\S+/gi, '[REDACTED]')
+    .replace(/sk-\S+/gi, '[REDACTED]');
 }
 
 function classifyProviderError(err, status = null) {
@@ -1563,7 +1952,13 @@ function classifyProviderError(err, status = null) {
   if (status === 429 || msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests')) {
     return 'rate_limited';
   }
-  if (msg.includes('json') || msg.includes('unexpected token') || msg.includes('empty response')) {
+  if (
+    msg.includes('json')
+    || msg.includes('unexpected token')
+    || msg.includes('empty response')
+    || msg.includes('non-text')
+    || msg.includes('planner action')
+  ) {
     return 'invalid_json';
   }
   return 'provider_error';
@@ -1607,12 +2002,36 @@ function extractGeminiInteractionsText(data) {
   return chunks.join('\n').trim();
 }
 
-async function callGeminiInteractions(entry, userContent, env, fetchFn) {
+function buildGeminiSteps(historyMessages, userContent) {
+  if (!Array.isArray(historyMessages) || historyMessages.length === 0) {
+    return userContent;
+  }
+  return [
+    ...historyMessages.map((m) => ({
+      type: m.role === 'assistant' ? 'model_output' : 'user_input',
+      content: [{ type: 'text', text: String(m.content || '') }]
+    })),
+    {
+      type: 'user_input',
+      content: [{ type: 'text', text: userContent }]
+    }
+  ];
+}
+
+async function callGeminiInteractions(
+  entry,
+  userContent,
+  env,
+  fetchFn,
+  historyMessages = [],
+  timeoutMs = PRIMARY_TIMEOUT_MS,
+  systemPrompt = PLANNER_SYSTEM_PROMPT
+) {
   const apiKey = env?.GEMINI_API_KEY?.trim();
   const body = {
     model: entry.model,
-    input: userContent,
-    system_instruction: PLANNER_SYSTEM_PROMPT,
+    input: buildGeminiSteps(historyMessages, userContent),
+    system_instruction: systemPrompt,
     store: false,
     response_format: {
       type: 'text',
@@ -1632,7 +2051,7 @@ async function callGeminiInteractions(entry, userContent, env, fetchFn) {
       'Api-Revision': '2026-05-20'
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   const data = await response.json().catch(() => ({}));
@@ -1647,7 +2066,30 @@ async function callGeminiInteractions(entry, userContent, env, fetchFn) {
   return extractJsonFromText(text);
 }
 
-async function callOpenAICompatible(entry, userContent, env, origin, fetchFn) {
+function buildChatMessages(systemPrompt, historyMessages, userContent) {
+  const safeHistory = Array.isArray(historyMessages)
+    ? historyMessages.map((m) => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: String(m.content || '')
+      }))
+    : [];
+  return [
+    { role: 'system', content: systemPrompt },
+    ...safeHistory,
+    { role: 'user', content: userContent }
+  ];
+}
+
+async function callOpenAICompatible(
+  entry,
+  userContent,
+  env,
+  origin,
+  fetchFn,
+  historyMessages = [],
+  timeoutMs = PRIMARY_TIMEOUT_MS,
+  systemPrompt = PLANNER_SYSTEM_PROMPT
+) {
   let url;
   const headers = { 'Content-Type': 'application/json' };
 
@@ -1666,10 +2108,7 @@ async function callOpenAICompatible(entry, userContent, env, origin, fetchFn) {
     throw new Error(`Unsupported OpenAI-compatible provider: ${entry.provider}`);
   }
 
-  const messages = [
-    { role: 'system', content: PLANNER_SYSTEM_PROMPT },
-    { role: 'user', content: userContent }
-  ];
+  const messages = buildChatMessages(systemPrompt, historyMessages, userContent);
 
   const makeRequest = async (withResponseFormat) => {
     const payload = {
@@ -1685,7 +2124,7 @@ async function callOpenAICompatible(entry, userContent, env, origin, fetchFn) {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     const data = await response.json().catch(() => ({}));
     return { response, data };
@@ -1738,11 +2177,16 @@ function parseWorkersAiPayload(out) {
   return extractJsonFromText(String(raw ?? ''));
 }
 
-async function callWorkersAi(entry, userContent, env, fetchFn) {
-  const messages = [
-    { role: 'system', content: PLANNER_SYSTEM_PROMPT },
-    { role: 'user', content: userContent }
-  ];
+async function callWorkersAi(
+  entry,
+  userContent,
+  env,
+  fetchFn,
+  historyMessages = [],
+  timeoutMs = PRIMARY_TIMEOUT_MS,
+  systemPrompt = PLANNER_SYSTEM_PROMPT
+) {
+  const messages = buildChatMessages(systemPrompt, historyMessages, userContent);
 
   const hasBinding = Boolean(env?.AI && typeof env.AI.run === 'function');
   if (hasBinding) {
@@ -1753,14 +2197,14 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
           max_tokens: 4096,
           response_format: { type: 'json_object' }
         }),
-        PROVIDER_TIMEOUT_MS
+        timeoutMs
       );
       return parseWorkersAiPayload(out);
     } catch (err) {
       const msg = String(err?.message || '').toLowerCase();
       if (err?.name === 'TimeoutError') throw err;
       if (msg.includes('response_format') || msg.includes('json_object') || msg.includes('schema') || msg.includes('invalid')) {
-        const out = await runWithTimeout(env.AI.run(entry.model, { messages, max_tokens: 4096 }), PROVIDER_TIMEOUT_MS);
+        const out = await runWithTimeout(env.AI.run(entry.model, { messages, max_tokens: 4096 }), timeoutMs);
         return parseWorkersAiPayload(out);
       }
       throw err;
@@ -1782,7 +2226,7 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
         Authorization: `Bearer ${apiToken}`
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS)
+      signal: AbortSignal.timeout(timeoutMs)
     });
     const data = await response.json().catch(() => ({}));
     return { response, data };
@@ -1803,21 +2247,96 @@ async function callWorkersAi(entry, userContent, env, fetchFn) {
   return parseWorkersAiPayload(data);
 }
 
-async function invokeModelEntry(entry, userContent, env, origin, fetchFn) {
+async function invokeModelEntry(
+  entry,
+  userContent,
+  env,
+  origin,
+  fetchFn,
+  historyMessages = [],
+  timeoutMs = PRIMARY_TIMEOUT_MS,
+  systemPrompt = PLANNER_SYSTEM_PROMPT
+) {
   let result;
   if (entry.provider === 'gemini') {
-    result = await callGeminiInteractions(entry, userContent, env, fetchFn);
+    result = await callGeminiInteractions(entry, userContent, env, fetchFn, historyMessages, timeoutMs, systemPrompt);
   } else if (entry.provider === 'workers-ai') {
-    result = await callWorkersAi(entry, userContent, env, fetchFn);
+    result = await callWorkersAi(entry, userContent, env, fetchFn, historyMessages, timeoutMs, systemPrompt);
   } else if (entry.provider === 'groq' || entry.provider === 'openrouter' || entry.provider === 'sambanova') {
-    result = await callOpenAICompatible(entry, userContent, env, origin, fetchFn);
+    result = await callOpenAICompatible(entry, userContent, env, origin, fetchFn, historyMessages, timeoutMs, systemPrompt);
   } else {
     throw new Error(`Unsupported provider: ${entry.provider}`);
   }
   return assertRecognizedLlmPayload(result);
 }
 
-function buildFallbackWarning(reason, requestedModelId, detail = '') {
+async function repairInvalidLlmOutput(
+  entry,
+  userContent,
+  err,
+  env,
+  origin,
+  fetchFn,
+  historyMessages,
+  remainingBudgetMs,
+  deterministicEnvelope,
+  prompt,
+  context
+) {
+  const repairStart = Date.now();
+  const safeErr = sanitizeErrorText(err?.message || 'invalid JSON', env).slice(0, 200);
+  const repairPrompt = `Your previous output could not be parsed (${safeErr}). Return ONLY valid raw JSON matching the planner schema: {"intent":"...","actions":[...]}.`;
+  const repairHistory = [
+    ...(Array.isArray(historyMessages) ? historyMessages : []),
+    { role: 'user', content: userContent }
+  ];
+  const timeoutMs = Math.min(BACKUP_TIMEOUT_MS, remainingBudgetMs);
+
+  try {
+    const llmJson = await invokeModelEntry(
+      entry,
+      repairPrompt,
+      env,
+      origin,
+      fetchFn,
+      repairHistory,
+      timeoutMs,
+      PLANNER_SYSTEM_PROMPT
+    );
+    const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
+    const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
+    return {
+      ok: true,
+      reconciled,
+      attempt: {
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'ok',
+        reason: null,
+        ms: Date.now() - repairStart,
+        repair: true
+      }
+    };
+  } catch (repairErr) {
+    const reason = classifyProviderError(repairErr, repairErr?.httpStatus || null);
+    return {
+      ok: false,
+      error: repairErr,
+      reason,
+      attempt: {
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'error',
+        reason,
+        ms: Date.now() - repairStart,
+        repair: true
+      }
+    };
+  }
+}
+
+function buildFallbackWarning(reason, requestedModelId, detail = '', env = {}, timeoutMs = PRIMARY_TIMEOUT_MS) {
+  const safeDetail = sanitizeErrorText(detail, env);
   if (reason === 'unknown_model') {
     return `Requested model "${requestedModelId}" is not in the verified free catalog; used local rules instead.`;
   }
@@ -1828,12 +2347,13 @@ function buildFallbackWarning(reason, requestedModelId, detail = '') {
     return `Free provider rate limit reached (${requestedModelId}); fell back to local rules.`;
   }
   if (reason === 'timeout') {
-    return `Upstream AI provider timed out after 8s (${requestedModelId}); fell back to local rules.`;
+    const timeoutSeconds = Math.max(1, Math.round((Number(timeoutMs) || PRIMARY_TIMEOUT_MS) / 1000));
+    return `Upstream AI provider timed out after ${timeoutSeconds}s (${requestedModelId}); fell back to local rules.`;
   }
   if (reason === 'invalid_json') {
     return `Upstream AI returned malformed output (${requestedModelId}); fell back to local rules.`;
   }
-  return `Upstream AI unavailable (${detail || requestedModelId}); fell back to local rules.`;
+  return `Upstream AI unavailable (${safeDetail || requestedModelId}); fell back to local rules.`;
 }
 
 function buildBackupCloudCandidates(primaryEntry, configStatus) {
@@ -1889,11 +2409,65 @@ function buildCloudSwitchWarning(primaryEntry, primaryReason, backupEntry) {
   return `${primaryEntry.label} ${reasonLabel} — automatically switched to ${backupEntry.label}.`;
 }
 
+function sanitizeTasksContext(rawTasks) {
+  if (!Array.isArray(rawTasks)) return [];
+  const out = [];
+  for (let i = 0; i < rawTasks.length && out.length < 50; i++) {
+    const t = rawTasks[i];
+    if (!t || typeof t !== 'object') continue;
+    const title = typeof t.title === 'string' ? t.title.trim().slice(0, 200) : '';
+    if (!title) continue;
+    const rawDur = coercePositiveInt(t.durationMinutes);
+    out.push({
+      id: typeof t.id === 'string' && t.id.trim() ? t.id.trim() : `task-${out.length + 1}`,
+      title,
+      durationMinutes: rawDur ? Math.max(15, Math.round(rawDur / 15) * 15) : 60,
+      category: coerceCategory(t.category) || 'study',
+      done: Boolean(t.done),
+      scheduledEventId: typeof t.scheduledEventId === 'string' && t.scheduledEventId.trim() ? t.scheduledEventId.trim() : null
+    });
+  }
+  return out;
+}
+
+function sanitizeConversationHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return [];
+  return rawHistory
+    .filter((turn) => turn && typeof turn === 'object' && (turn.role === 'user' || turn.role === 'assistant'))
+    .map((turn) => ({
+      role: turn.role,
+      content: typeof turn.content === 'string' ? turn.content.trim().slice(0, 400) : ''
+    }))
+    .filter((turn) => turn.content.length > 0)
+    .slice(-8);
+}
+
+function sanitizeActiveProposal(rawProposal) {
+  if (!rawProposal || typeof rawProposal !== 'object') return null;
+  if (!VALID_PROPOSAL_KINDS.has(rawProposal.kind)) return null;
+  if (typeof rawProposal.summary !== 'string') return null;
+  const summary = rawProposal.summary.trim().slice(0, 1200);
+  if (!summary) return null;
+  return {
+    kind: rawProposal.kind,
+    summary
+  };
+}
+
 export async function executeParseRequest(body, env = {}, origin = 'http://localhost:4173', options = {}) {
   const startedAt = Date.now();
   const fetchFn = options.fetchImpl || globalThis.fetch;
+  const totalBudgetMs = Number.isFinite(Number(options.totalBudgetMs)) && Number(options.totalBudgetMs) > 0
+    ? Number(options.totalBudgetMs)
+    : TOTAL_REQUEST_BUDGET_MS;
+  const getRemainingBudgetMs = () => totalBudgetMs - (Date.now() - startedAt);
+  const attempts = [];
 
   const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
+  const conversationHistory = sanitizeConversationHistory(body?.conversationHistory);
+  const activeProposal = sanitizeActiveProposal(body?.activeProposal);
+  const tasksContext = sanitizeTasksContext(body?.tasksContext);
+
   const context = {
     currentDate: typeof body?.currentDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.currentDate)
       ? body.currentDate
@@ -1902,8 +2476,11 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
     timezone: typeof body?.timezone === 'string' && body.timezone.trim() ? body.timezone.trim() : 'UTC',
     startHour: Number.isFinite(Number(body?.startHour)) ? Number(body.startHour) : 8,
     endHour: Number.isFinite(Number(body?.endHour)) ? Number(body.endHour) : 20,
-    scheduleContext: Array.isArray(body?.scheduleContext) ? body.scheduleContext.slice(0, 50) : [],
-    savedEventsContext: Array.isArray(body?.savedEventsContext) ? body.savedEventsContext.slice(0, 60) : []
+    scheduleContext: Array.isArray(body?.scheduleContext) ? body.scheduleContext.slice(0, 120) : [],
+    savedEventsContext: Array.isArray(body?.savedEventsContext) ? body.savedEventsContext.slice(0, 150) : [],
+    tasksContext,
+    conversationHistory,
+    activeProposal
   };
 
   const deterministicCmd = parsePlannerCommand(prompt, context);
@@ -1923,6 +2500,13 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
 
   // Explicit local/rules
   if (rawRequested === 'local/rules') {
+    attempts.push({
+      modelId: 'local/rules',
+      provider: 'local',
+      status: 'ok',
+      reason: null,
+      ms: Date.now() - startedAt
+    });
     return {
       ...deterministicEnvelope,
       source: 'local-rules',
@@ -1931,7 +2515,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
       latencyMs: Date.now() - startedAt,
       fallbackUsed: false,
       fallbackReason: null,
-      warning: null
+      warning: null,
+      attempts,
+      compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
     };
   }
 
@@ -1939,6 +2525,20 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
   if (rawRequested !== 'auto') {
     const entry = CATALOG_BY_ID.get(rawRequested);
     if (!entry || entry.freeOnly !== true) {
+      attempts.push({
+        modelId: rawRequested,
+        provider: 'unknown',
+        status: 'skipped',
+        reason: 'unknown_model',
+        ms: 0
+      });
+      attempts.push({
+        modelId: 'local/rules',
+        provider: 'local',
+        status: 'ok',
+        reason: null,
+        ms: Date.now() - startedAt
+      });
       return {
         ...deterministicEnvelope,
         source: 'local-rules',
@@ -1947,11 +2547,27 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         latencyMs: Date.now() - startedAt,
         fallbackUsed: true,
         fallbackReason: 'unknown_model',
-        warning: buildFallbackWarning('unknown_model', rawRequested)
+        warning: buildFallbackWarning('unknown_model', rawRequested, '', env),
+        attempts,
+        compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
       };
     }
 
     if (!configStatus[entry.provider]) {
+      attempts.push({
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'skipped',
+        reason: 'unconfigured_key',
+        ms: 0
+      });
+      attempts.push({
+        modelId: 'local/rules',
+        provider: 'local',
+        status: 'ok',
+        reason: null,
+        ms: Date.now() - startedAt
+      });
       return {
         ...deterministicEnvelope,
         source: 'local-rules',
@@ -1960,15 +2576,35 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         latencyMs: Date.now() - startedAt,
         fallbackUsed: true,
         fallbackReason: 'unconfigured_key',
-        warning: buildFallbackWarning('unconfigured_key', entry.id)
+        warning: buildFallbackWarning('unconfigured_key', entry.id, '', env),
+        attempts,
+        compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
       };
     }
 
     const userContent = buildUserContextPayload(prompt, context);
+    const primaryStart = Date.now();
+    const primaryTimeout = Math.max(1000, Math.min(PRIMARY_TIMEOUT_MS, getRemainingBudgetMs()));
     try {
-      const llmJson = await invokeModelEntry(entry, userContent, env, origin, fetchFn);
+      const llmJson = await invokeModelEntry(
+        entry,
+        userContent,
+        env,
+        origin,
+        fetchFn,
+        conversationHistory,
+        primaryTimeout,
+        PLANNER_SYSTEM_PROMPT
+      );
       const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
       const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
+      attempts.push({
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'ok',
+        reason: null,
+        ms: Date.now() - primaryStart
+      });
       return {
         ...reconciled,
         source: PROVIDER_SOURCE_MAP[entry.provider],
@@ -1977,16 +2613,87 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         latencyMs: Date.now() - startedAt,
         fallbackUsed: false,
         fallbackReason: null,
-        warning: null
+        warning: null,
+        attempts,
+        compilerNotes: Array.isArray(reconciled.compilerNotes) ? reconciled.compilerNotes : []
       };
     } catch (primaryErr) {
       const primaryReason = classifyProviderError(primaryErr, primaryErr?.httpStatus || null);
+      attempts.push({
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'error',
+        reason: primaryReason,
+        ms: Date.now() - primaryStart
+      });
+
+      const remAfterPrimary = getRemainingBudgetMs();
+      if (primaryReason === 'invalid_json' && remAfterPrimary >= 3000) {
+        const repairRes = await repairInvalidLlmOutput(
+          entry,
+          userContent,
+          primaryErr,
+          env,
+          origin,
+          fetchFn,
+          conversationHistory,
+          remAfterPrimary,
+          deterministicEnvelope,
+          prompt,
+          context
+        );
+        attempts.push(repairRes.attempt);
+        if (repairRes.ok) {
+          return {
+            ...repairRes.reconciled,
+            source: PROVIDER_SOURCE_MAP[entry.provider],
+            modelId: entry.id,
+            provider: entry.provider,
+            latencyMs: Date.now() - startedAt,
+            fallbackUsed: false,
+            fallbackReason: null,
+            warning: null,
+            attempts,
+            compilerNotes: Array.isArray(repairRes.reconciled.compilerNotes) ? repairRes.reconciled.compilerNotes : []
+          };
+        }
+      }
+
       const backupEntries = buildBackupCloudCandidates(entry, configStatus);
       for (const backupEntry of backupEntries) {
+        const rem = getRemainingBudgetMs();
+        if (rem < 1000) {
+          attempts.push({
+            modelId: backupEntry.id,
+            provider: backupEntry.provider,
+            status: 'skipped',
+            reason: 'timeout',
+            ms: 0
+          });
+          break;
+        }
+        const hopStart = Date.now();
+        const hopTimeout = Math.min(BACKUP_TIMEOUT_MS, rem);
         try {
-          const llmJson = await invokeModelEntry(backupEntry, userContent, env, origin, fetchFn);
+          const llmJson = await invokeModelEntry(
+            backupEntry,
+            userContent,
+            env,
+            origin,
+            fetchFn,
+            conversationHistory,
+            hopTimeout,
+            PLANNER_SYSTEM_PROMPT
+          );
           const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
           const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
+          attempts.push({
+            modelId: backupEntry.id,
+            provider: backupEntry.provider,
+            status: 'ok',
+            reason: null,
+            ms: Date.now() - hopStart
+          });
           return {
             ...reconciled,
             source: PROVIDER_SOURCE_MAP[backupEntry.provider],
@@ -1995,13 +2702,28 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
             latencyMs: Date.now() - startedAt,
             fallbackUsed: true,
             fallbackReason: primaryReason,
-            warning: buildCloudSwitchWarning(entry, primaryReason, backupEntry)
+            warning: buildCloudSwitchWarning(entry, primaryReason, backupEntry),
+            attempts,
+            compilerNotes: Array.isArray(reconciled.compilerNotes) ? reconciled.compilerNotes : []
           };
-        } catch {
-          // Try next configured free backup model before falling back to local rules
+        } catch (hopErr) {
+          attempts.push({
+            modelId: backupEntry.id,
+            provider: backupEntry.provider,
+            status: 'error',
+            reason: classifyProviderError(hopErr, hopErr?.httpStatus || null),
+            ms: Date.now() - hopStart
+          });
         }
       }
 
+      attempts.push({
+        modelId: 'local/rules',
+        provider: 'local',
+        status: 'ok',
+        reason: null,
+        ms: 0
+      });
       return {
         ...deterministicEnvelope,
         source: 'local-rules',
@@ -2010,7 +2732,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         latencyMs: Date.now() - startedAt,
         fallbackUsed: true,
         fallbackReason: primaryReason,
-        warning: buildFallbackWarning(primaryReason, entry.id, primaryErr?.message)
+        warning: buildFallbackWarning(primaryReason, entry.id, primaryErr?.message, env, primaryTimeout),
+        attempts,
+        compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
       };
     }
   }
@@ -2019,6 +2743,13 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
   const configuredCascade = buildAutoCascadeEntries(configStatus);
 
   if (!configuredCascade.length) {
+    attempts.push({
+      modelId: 'local/rules',
+      provider: 'local',
+      status: 'ok',
+      reason: 'unconfigured_key',
+      ms: Date.now() - startedAt
+    });
     return {
       ...deterministicEnvelope,
       source: 'local-rules',
@@ -2027,7 +2758,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
       latencyMs: Date.now() - startedAt,
       fallbackUsed: true,
       fallbackReason: 'unconfigured_key',
-      warning: 'No cloud AI keys configured; running offline local rules.'
+      warning: 'No cloud AI keys configured; running offline local rules.',
+      attempts,
+      compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
     };
   }
 
@@ -2035,13 +2768,48 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
   let lastReason = 'provider_error';
   let lastDetail = '';
   let lastModelId = configuredCascade[0].id;
+  let lastTimeoutMs = PRIMARY_TIMEOUT_MS;
 
-  for (const entry of configuredCascade) {
+  for (let i = 0; i < configuredCascade.length; i++) {
+    const entry = configuredCascade[i];
+    const isPrimary = i === 0;
+    const rem = getRemainingBudgetMs();
+    if (!isPrimary && rem < 1000) {
+      attempts.push({
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'skipped',
+        reason: 'timeout',
+        ms: 0
+      });
+      break;
+    }
+    const callTimeout = isPrimary
+      ? Math.max(1000, Math.min(PRIMARY_TIMEOUT_MS, rem))
+      : Math.min(BACKUP_TIMEOUT_MS, rem);
     lastModelId = entry.id;
+    lastTimeoutMs = callTimeout;
+    const hopStart = Date.now();
     try {
-      const llmJson = await invokeModelEntry(entry, userContent, env, origin, fetchFn);
+      const llmJson = await invokeModelEntry(
+        entry,
+        userContent,
+        env,
+        origin,
+        fetchFn,
+        conversationHistory,
+        callTimeout,
+        PLANNER_SYSTEM_PROMPT
+      );
       const reconciledRaw = reconcileActionWithRules(llmJson, deterministicEnvelope, prompt, context);
       const reconciled = finalizeGenerativeRandomEnvelope(reconciledRaw, deterministicEnvelope, prompt, context);
+      attempts.push({
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'ok',
+        reason: null,
+        ms: Date.now() - hopStart
+      });
       return {
         ...reconciled,
         source: PROVIDER_SOURCE_MAP[entry.provider],
@@ -2050,14 +2818,65 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         latencyMs: Date.now() - startedAt,
         fallbackUsed: false,
         fallbackReason: null,
-        warning: null
+        warning: null,
+        attempts,
+        compilerNotes: Array.isArray(reconciled.compilerNotes) ? reconciled.compilerNotes : []
       };
     } catch (err) {
-      lastReason = classifyProviderError(err, err?.httpStatus || null);
+      const reason = classifyProviderError(err, err?.httpStatus || null);
+      attempts.push({
+        modelId: entry.id,
+        provider: entry.provider,
+        status: 'error',
+        reason,
+        ms: Date.now() - hopStart
+      });
+      lastReason = reason;
       lastDetail = err?.message || '';
+
+      const remAfterPrimary = getRemainingBudgetMs();
+      if (isPrimary && reason === 'invalid_json' && remAfterPrimary >= 3000) {
+        const repairRes = await repairInvalidLlmOutput(
+          entry,
+          userContent,
+          err,
+          env,
+          origin,
+          fetchFn,
+          conversationHistory,
+          remAfterPrimary,
+          deterministicEnvelope,
+          prompt,
+          context
+        );
+        attempts.push(repairRes.attempt);
+        if (repairRes.ok) {
+          return {
+            ...repairRes.reconciled,
+            source: PROVIDER_SOURCE_MAP[entry.provider],
+            modelId: entry.id,
+            provider: entry.provider,
+            latencyMs: Date.now() - startedAt,
+            fallbackUsed: false,
+            fallbackReason: null,
+            warning: null,
+            attempts,
+            compilerNotes: Array.isArray(repairRes.reconciled.compilerNotes) ? repairRes.reconciled.compilerNotes : []
+          };
+        }
+        lastReason = repairRes.reason;
+        lastDetail = repairRes.error?.message || lastDetail;
+      }
     }
   }
 
+  attempts.push({
+    modelId: 'local/rules',
+    provider: 'local',
+    status: 'ok',
+    reason: null,
+    ms: 0
+  });
   return {
     ...deterministicEnvelope,
     source: 'local-rules',
@@ -2066,7 +2885,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
     latencyMs: Date.now() - startedAt,
     fallbackUsed: true,
     fallbackReason: lastReason,
-    warning: buildFallbackWarning(lastReason, lastModelId, lastDetail)
+    warning: buildFallbackWarning(lastReason, lastModelId, lastDetail, env, lastTimeoutMs),
+    attempts,
+    compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
   };
 }
 

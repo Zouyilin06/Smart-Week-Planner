@@ -245,6 +245,10 @@ function cloneEventsList(list = state.events) {
   }));
 }
 
+function cloneTasksList(list = state.tasks) {
+  return (Array.isArray(list) ? list : []).map((t) => ({ ...t }));
+}
+
 function syncUndoButtons() {
   const undoBtn = document.getElementById('undoBtn');
   const redoBtn = document.getElementById('redoBtn');
@@ -265,7 +269,8 @@ function syncUndoButtons() {
 function pushUndoState(label = 'change') {
   state.undoStack.push({
     label,
-    events: cloneEventsList(state.events)
+    events: cloneEventsList(state.events),
+    tasks: cloneTasksList(state.tasks)
   });
   if (state.undoStack.length > 30) {
     state.undoStack.shift();
@@ -279,10 +284,16 @@ function performUndo() {
   const entry = state.undoStack.pop();
   state.redoStack.push({
     label: entry.label,
-    events: cloneEventsList(state.events)
+    events: cloneEventsList(state.events),
+    tasks: cloneTasksList(state.tasks)
   });
   state.events = cloneEventsList(entry.events);
   saveEvents();
+  if (Array.isArray(entry.tasks)) {
+    state.tasks = cloneTasksList(entry.tasks);
+    saveTasks();
+    renderTasksModal();
+  }
   syncUndoButtons();
   renderAll();
   showToast(`Undid ${entry.label}`);
@@ -294,10 +305,16 @@ function performRedo() {
   const entry = state.redoStack.pop();
   state.undoStack.push({
     label: entry.label,
-    events: cloneEventsList(state.events)
+    events: cloneEventsList(state.events),
+    tasks: cloneTasksList(state.tasks)
   });
   state.events = cloneEventsList(entry.events);
   saveEvents();
+  if (Array.isArray(entry.tasks)) {
+    state.tasks = cloneTasksList(entry.tasks);
+    saveTasks();
+    renderTasksModal();
+  }
   syncUndoButtons();
   renderAll();
   showToast(`Redid ${entry.label}`);
@@ -1877,7 +1894,7 @@ async function initAiModels() {
    ========================================================================== */
 
 function buildScheduleContext() {
-  return getWeekOccurrences(false).slice(0, 50).map((o) => ({
+  return getWeekOccurrences(false).slice(0, 120).map((o) => ({
     id: o.eventId || o.id,
     title: o.title,
     day: o.day,
@@ -1885,12 +1902,13 @@ function buildScheduleContext() {
     duration: o.duration,
     repeat: o.repeat,
     category: o.category,
+    location: o.location || '',
     dateIso: o.dateIso
   }));
 }
 
 function buildSavedEventsContext() {
-  return state.events.slice(0, 60).map((ev) => ({
+  return state.events.slice(0, 150).map((ev) => ({
     id: ev.id,
     title: ev.title,
     day: ev.day,
@@ -1898,10 +1916,152 @@ function buildSavedEventsContext() {
     duration: ev.duration,
     repeat: ev.repeat,
     category: ev.category,
+    color: ev.color || CATEGORY_TO_COLOR[ev.category] || 'mint',
+    location: ev.location || '',
+    notes: ev.notes || '',
+    reminderMinutes: ev.reminderMinutes ?? null,
     startDate: ev.startDate || null,
     endDate: ev.endDate || null,
     exdates: Array.isArray(ev.exdates) ? [...ev.exdates] : []
   }));
+}
+
+function buildTasksContext() {
+  return state.tasks.slice(0, 50).map((t) => ({
+    id: t.id,
+    title: t.title,
+    durationMinutes: Number(t.durationMinutes) || 60,
+    category: t.category || 'study',
+    done: Boolean(t.done),
+    scheduledEventId: t.scheduledEventId || null
+  }));
+}
+
+function htmlToPlainText(html) {
+  if (!html) return '';
+  return String(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
+function buildConversationHistory() {
+  const turns = [];
+  for (const m of state.chatMessages) {
+    if (!m || m.id === 'msg-welcome' || m.typing) continue;
+    const role = m.role === 'user' ? 'user' : 'assistant';
+    let content = '';
+    if (role === 'user') {
+      content = String(m.text || '').trim();
+    } else {
+      const parts = [];
+      const baseText = m.plainText ? String(m.plainText).trim() : htmlToPlainText(m.html);
+      if (baseText) parts.push(baseText);
+      if (m.draft?.status === 'added') parts.push(`[Added "${m.draft.title}"]`);
+      else if (m.batchDraft?.status === 'added') parts.push(`[Added ${m.batchDraft.addedCount} events]`);
+      else if (m.updateCard?.status === 'applied') parts.push('[Applied update]');
+      else if (m.deletion?.status === 'deleted') parts.push(`[Deleted ${m.deletion.count || 1} event(s)]`);
+      else if (m.compoundPlan?.status === 'applied') parts.push('[Applied compound plan]');
+      else if (m.taskCard?.status === 'applied') parts.push(`[Applied task ${m.taskCard.op}]`);
+      content = parts.join(' ').trim();
+    }
+    if (!content) continue;
+    turns.push({ role, content: content.slice(0, 400) });
+  }
+  return turns.slice(-8);
+}
+
+function buildActiveProposal() {
+  for (let i = state.chatMessages.length - 1; i >= 0; i--) {
+    const m = state.chatMessages[i];
+    if (!m || m.typing) continue;
+
+    if (m.draft?.status === 'draft') {
+      const d = m.draft;
+      const summary = JSON.stringify({
+        title: d.title,
+        days: d.days,
+        start: d.start,
+        durationMinutes: d.durationMinutes,
+        category: d.category,
+        repeat: d.repeat,
+        location: d.location || '',
+        startDate: d.startDate || null
+      }).slice(0, 1200);
+      return { kind: 'draft', summary };
+    }
+
+    if (m.batchDraft?.status === 'draft') {
+      const items = (m.batchDraft.items || []).map((it) => ({
+        title: it.title,
+        days: it.days,
+        start: it.start,
+        durationMinutes: it.durationMinutes,
+        category: it.category,
+        repeat: it.repeat,
+        included: it.included
+      }));
+      const summary = JSON.stringify({ count: items.length, items: items.slice(0, 12) }).slice(0, 1200);
+      return { kind: 'batch', summary };
+    }
+
+    if (m.updateCard?.status === 'draft') {
+      const items = (Array.isArray(m.updateCard.items) && m.updateCard.items.length
+        ? m.updateCard.items
+        : [m.updateCard]
+      ).map((u) => ({
+        targetId: u.targetId,
+        targetTitle: u.targetTitle,
+        scope: u.scope,
+        occurrenceDate: u.occurrenceDate || null,
+        afterTitle: u.afterTitle,
+        after: u.after,
+        changes: u.changes
+      }));
+      const summary = JSON.stringify({ count: items.length, items: items.slice(0, 8) }).slice(0, 1200);
+      return { kind: 'update', summary };
+    }
+
+    if (m.deletion?.status === 'draft') {
+      const d = m.deletion;
+      const summary = JSON.stringify({
+        mode: d.mode,
+        occurrenceDate: d.occurrenceDate || null,
+        all: d.all,
+        events: (d.events || []).slice(0, 10).map((e) => ({ id: e.id, title: e.title, day: e.day, start: e.start }))
+      }).slice(0, 1200);
+      return { kind: 'delete', summary };
+    }
+
+    if (m.compoundPlan?.status === 'draft') {
+      const steps = (m.compoundPlan.steps || []).map((s) => ({
+        type: s.type,
+        skipped: Boolean(s.skipped),
+        op: s.op,
+        count: s.items?.length ?? s.matched?.length ?? 0
+      }));
+      const summary = JSON.stringify({ steps }).slice(0, 1200);
+      return { kind: 'compound', summary };
+    }
+
+    if (m.taskCard?.status === 'draft') {
+      const t = m.taskCard;
+      const summary = JSON.stringify({
+        op: t.op,
+        items: (t.items || []).slice(0, 10)
+      }).slice(0, 1200);
+      return { kind: 'task', summary };
+    }
+  }
+  return null;
 }
 
 function normalizeLocalPlannerResponse(localRes, prompt, payload, meta = {}) {
@@ -1918,6 +2078,9 @@ function normalizeLocalPlannerResponse(localRes, prompt, payload, meta = {}) {
     : (res.update ? [res.update] : []);
   const deleteCommand = res.deleteCommand
     || (intent === 'delete' ? parseDeleteCommand(prompt, { currentDate: payload.currentDate }) : null);
+  const replyMessage = res.replyMessage ?? null;
+  const suggestions = Array.isArray(res.suggestions) ? res.suggestions.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4) : [];
+  const taskAction = res.taskAction ?? null;
 
   let actions = Array.isArray(res.actions) && res.actions.length ? res.actions : null;
   if (!actions) {
@@ -1935,6 +2098,10 @@ function normalizeLocalPlannerResponse(localRes, prompt, payload, meta = {}) {
         suggestedSlots: res.suggestedSlots || [],
         matchedEvents: res.matchedEvents || []
       }];
+    } else if (intent === 'reply') {
+      actions = [{ type: 'reply', message: replyMessage || '', suggestions }];
+    } else if (intent === 'task') {
+      actions = [{ type: 'task', op: taskAction?.op || 'add', items: Array.isArray(taskAction?.items) ? taskAction.items : [] }];
     } else {
       actions = [{ type: 'create', items: events }];
     }
@@ -1949,17 +2116,24 @@ function normalizeLocalPlannerResponse(localRes, prompt, payload, meta = {}) {
     update: res.update || updates[0] || null,
     updates,
     deleteCommand,
+    replyMessage,
+    suggestions,
+    taskAction,
     source,
     modelId: meta.modelId || 'local/rules',
     provider: meta.provider || 'local',
     fallbackUsed: Boolean(meta.fallbackUsed),
     fallbackReason: meta.fallbackReason ?? null,
-    warning: meta.warning ?? null
+    warning: meta.warning ?? null,
+    attempts: Array.isArray(res.attempts) ? res.attempts : (Array.isArray(meta.attempts) ? meta.attempts : []),
+    compilerNotes: Array.isArray(res.compilerNotes) ? res.compilerNotes : (Array.isArray(meta.compilerNotes) ? meta.compilerNotes : [])
   };
 }
 
-async function parseEventPrompt(prompt) {
+async function parseEventPrompt(prompt, options = {}) {
   const selectedModelId = getSelectedAiModelId();
+  const conversationHistory = Array.isArray(options.conversationHistory) ? options.conversationHistory : [];
+  const activeProposal = options.activeProposal ?? null;
   const payload = {
     prompt,
     modelId: selectedModelId,
@@ -1968,8 +2142,11 @@ async function parseEventPrompt(prompt) {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     startHour: state.settings.startHour,
     endHour: state.settings.endHour,
+    conversationHistory,
+    activeProposal,
     scheduleContext: buildScheduleContext(),
-    savedEventsContext: buildSavedEventsContext()
+    savedEventsContext: buildSavedEventsContext(),
+    tasksContext: buildTasksContext()
   };
 
   if (selectedModelId === 'local/rules') {
@@ -1982,7 +2159,9 @@ async function parseEventPrompt(prompt) {
       provider: 'local',
       fallbackUsed: false,
       fallbackReason: null,
-      warning: null
+      warning: null,
+      attempts: [],
+      compilerNotes: []
     });
   }
 
@@ -2012,6 +2191,11 @@ async function parseEventPrompt(prompt) {
       events,
       update: data.update || updates[0] || null,
       updates,
+      replyMessage: data.replyMessage ?? null,
+      suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+      taskAction: data.taskAction ?? null,
+      attempts: Array.isArray(data.attempts) ? data.attempts : [],
+      compilerNotes: Array.isArray(data.compilerNotes) ? data.compilerNotes : [],
       source
     };
   } catch {
@@ -2024,7 +2208,9 @@ async function parseEventPrompt(prompt) {
       provider: 'local',
       fallbackUsed: true,
       fallbackReason: 'provider_error',
-      warning: 'Offline or server unreachable — used local rules.'
+      warning: 'Offline or server unreachable — used local rules.',
+      attempts: [],
+      compilerNotes: []
     });
   }
 }
@@ -2471,11 +2657,13 @@ function collectExcludeDaysFromCommand(command) {
 
 function buildDeleteReply(command, extraMeta = {}) {
   const fallbackHtml = extraMeta.fallbackHtml || '';
+  const traceProp = extraMeta.trace ? { trace: extraMeta.trace } : {};
   if (!command || command.question) {
     return {
       role: 'assistant',
       html: `<p>${escapeHtml(command?.question || 'Which event should I remove?')}</p>`,
-      fallbackHtml
+      fallbackHtml,
+      ...traceProp
     };
   }
 
@@ -2484,7 +2672,8 @@ function buildDeleteReply(command, extraMeta = {}) {
     return {
       role: 'assistant',
       html: `<p>No saved events match <strong>${escapeHtml(command.title || 'that request')}</strong> with those details.</p>`,
-      fallbackHtml
+      fallbackHtml,
+      ...traceProp
     };
   }
 
@@ -2493,7 +2682,8 @@ function buildDeleteReply(command, extraMeta = {}) {
     return {
       role: 'assistant',
       html: `<p>One or more matching entries are recurring series, so excluding specific dates (${escapeHtml(excludeDates.join(', '))}) cannot be applied without splitting the series. Specify a single date to skip instead, for example “Delete Gym on ${escapeHtml(excludeDates[0])}”.</p>`,
-      fallbackHtml
+      fallbackHtml,
+      ...traceProp
     };
   }
 
@@ -2514,6 +2704,7 @@ function buildDeleteReply(command, extraMeta = {}) {
       ? `<p>Review the saved entries below, then confirm deletion${partialNote}.</p>`
       : '<p>Several entries match. Choose the one you want to delete.</p>',
     fallbackHtml,
+    ...traceProp,
     deletion: {
       events,
       all: selectAll,
@@ -2695,15 +2886,41 @@ function normalizeUpdateItem(u) {
     start: u.before?.start ?? liveEv?.start ?? 9,
     duration: u.before?.duration ?? liveEv?.duration ?? 1,
     title: u.before?.title ?? liveEv?.title ?? u.targetTitle ?? 'Event',
-    repeat: u.before?.repeat ?? liveEv?.repeat ?? 'Once',
-    category: u.before?.category ?? liveEv?.category ?? 'personal'
+    repeat: normalizeRepeatLabel(u.before?.repeat ?? liveEv?.repeat ?? 'Once'),
+    category: u.before?.category ?? liveEv?.category ?? 'personal',
+    color: u.before?.color ?? liveEv?.color ?? CATEGORY_TO_COLOR[liveEv?.category] ?? 'mint',
+    location: u.before?.location ?? liveEv?.location ?? '',
+    notes: u.before?.notes ?? liveEv?.notes ?? '',
+    reminderMinutes: u.before?.reminderMinutes !== undefined ? u.before.reminderMinutes : (liveEv?.reminderMinutes ?? null)
   };
   const changes = u.changes || {};
+  const nextCategory = changes.category && CATEGORY_TO_COLOR[changes.category] ? changes.category : before.category;
+  const nextColor = SWATCH_COLORS.includes(changes.color)
+    ? changes.color
+    : (changes.category && CATEGORY_TO_COLOR[changes.category] ? CATEGORY_TO_COLOR[changes.category] : before.color);
+  const nextLocation = typeof changes.location === 'string' && changes.location.trim()
+    ? changes.location.trim()
+    : before.location;
+  const nextNotes = typeof changes.notes === 'string' && changes.notes.trim()
+    ? changes.notes.trim()
+    : before.notes;
+  const nextRepeat = changes.repeat ? normalizeRepeatLabel(changes.repeat) : before.repeat;
+  const hasReminderChange = changes.reminderMinutes !== undefined && changes.reminderMinutes !== null
+    && Number.isFinite(Number(changes.reminderMinutes)) && Number(changes.reminderMinutes) >= 0;
+  const nextReminder = hasReminderChange ? Math.round(Number(changes.reminderMinutes)) : before.reminderMinutes;
+  const afterTitle = (typeof changes.title === 'string' && changes.title.trim()) ? changes.title.trim() : (u.targetTitle || before.title);
+
   const after = {
     day: changes.day ?? before.day,
     start: changes.start ?? before.start,
     duration: changes.duration ?? before.duration,
-    category: changes.category ?? before.category
+    title: afterTitle,
+    category: nextCategory,
+    color: nextColor,
+    location: nextLocation,
+    notes: nextNotes,
+    repeat: nextRepeat,
+    reminderMinutes: nextReminder
   };
   return {
     targetId: u.targetId,
@@ -2713,7 +2930,7 @@ function normalizeUpdateItem(u) {
     before,
     changes,
     after,
-    afterTitle: changes.title || u.targetTitle || before.title
+    afterTitle
   };
 }
 
@@ -2723,7 +2940,19 @@ function applyUpdatesList(items) {
     const ev = state.events.find((x) => x.id === u.targetId);
     if (!ev) continue;
     const nextCat = u.changes?.category && CATEGORY_TO_COLOR[u.changes.category] ? u.changes.category : ev.category;
-    const nextColor = u.changes?.category && CATEGORY_TO_COLOR[u.changes.category] ? CATEGORY_TO_COLOR[u.changes.category] : ev.color;
+    const nextColor = SWATCH_COLORS.includes(u.changes?.color)
+      ? u.changes.color
+      : (u.changes?.category && CATEGORY_TO_COLOR[u.changes.category] ? CATEGORY_TO_COLOR[u.changes.category] : ev.color);
+    const nextLocation = typeof u.changes?.location === 'string' && u.changes.location.trim()
+      ? u.changes.location.trim()
+      : (ev.location || '');
+    const nextNotes = typeof u.changes?.notes === 'string' && u.changes.notes.trim()
+      ? u.changes.notes.trim()
+      : (ev.notes || '');
+    const hasReminderChange = u.changes?.reminderMinutes !== undefined && u.changes?.reminderMinutes !== null
+      && Number.isFinite(Number(u.changes.reminderMinutes)) && Number(u.changes.reminderMinutes) >= 0;
+    const nextReminder = hasReminderChange ? Math.round(Number(u.changes.reminderMinutes)) : (ev.reminderMinutes ?? null);
+    const nextRepeat = u.changes?.repeat ? normalizeRepeatLabel(u.changes.repeat) : ev.repeat;
 
     if (u.scope === 'single-occurrence' && ev.repeat !== 'Once' && isValidIsoDate(u.occurrenceDate)) {
       ev.exdates = [...new Set([...(ev.exdates || []), u.occurrenceDate])];
@@ -2739,11 +2968,11 @@ function applyUpdatesList(items) {
         repeat: 'Once',
         category: nextCat,
         color: nextColor,
-        location: ev.location || '',
-        notes: ev.notes || '',
+        location: nextLocation,
+        notes: nextNotes,
         startDate: detachedStartDate,
         boundedStart: true,
-        reminderMinutes: ev.reminderMinutes ?? null
+        reminderMinutes: nextReminder
       }, state.events.length, state.weekStart, state.settings.weekStart);
       state.events.push(detached);
       appliedCount++;
@@ -2756,7 +2985,12 @@ function applyUpdatesList(items) {
     ev.title = u.afterTitle;
     ev.category = nextCat;
     ev.color = nextColor;
+    ev.location = nextLocation;
+    ev.notes = nextNotes;
+    ev.reminderMinutes = nextReminder;
+    ev.repeat = nextRepeat;
     if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
+      ev.boundedStart = true;
       if (u.scope === 'single' && isValidIsoDate(u.occurrenceDate)) {
         const occDateObj = parseIsoDate(u.occurrenceDate);
         const occWeekStart = occDateObj ? getStartOfWeek(occDateObj, state.settings.weekStart) : state.weekStart;
@@ -2764,10 +2998,18 @@ function applyUpdatesList(items) {
       } else {
         ev.startDate = toIsoDate(getDateForDayIndex(ev.day));
       }
+    } else {
+      ev.boundedStart = false;
     }
     appliedCount++;
   }
   return appliedCount;
+}
+
+function formatReminderText(rem) {
+  if (rem === null || rem === undefined) return 'none';
+  if (rem === 0) return 'at start';
+  return `${rem}m before`;
 }
 
 function renderUpdateCard(msg) {
@@ -2790,17 +3032,42 @@ function renderUpdateCard(msg) {
     const scopeNote = item.scope === 'single-occurrence' && item.occurrenceDate
       ? ` <small class="muted">(Only ${escapeHtml(item.occurrenceDate)})</small>`
       : '';
-    const catNote = item.changes?.category && item.changes.category !== item.before.category
-      ? ` · ${escapeHtml(item.changes.category)}`
+
+    const metaDiffs = [];
+    if (item.afterTitle !== item.before.title) {
+      metaDiffs.push(`Title: "${item.before.title}" → "${item.afterTitle}"`);
+    }
+    if (item.after.category !== item.before.category) {
+      metaDiffs.push(`Category: ${item.before.category} → ${item.after.category}`);
+    }
+    if (item.after.color !== item.before.color) {
+      metaDiffs.push(`Color: ${item.before.color} → ${item.after.color}`);
+    }
+    if (item.after.location !== item.before.location) {
+      metaDiffs.push(`Location: ${item.before.location || 'none'} → ${item.after.location || 'none'}`);
+    }
+    if (item.after.notes !== item.before.notes) {
+      metaDiffs.push(`Notes: ${item.after.notes}`);
+    }
+    if (item.after.repeat !== item.before.repeat) {
+      metaDiffs.push(`Repeat: ${item.before.repeat} → ${item.after.repeat}`);
+    }
+    if (item.after.reminderMinutes !== item.before.reminderMinutes) {
+      metaDiffs.push(`Reminder: ${formatReminderText(item.before.reminderMinutes)} → ${formatReminderText(item.after.reminderMinutes)}`);
+    }
+    const metaHtml = metaDiffs.length
+      ? `<div class="chat-update-meta-diff">${metaDiffs.map((m) => `<span>${escapeHtml(m)}</span>`).join('')}</div>`
       : '';
+
     return `
       <div class="chat-update-diff">
         <strong>${escapeHtml(item.targetTitle)}${scopeNote}</strong>
         <div class="diff-row">
           <span class="muted">Before: ${escapeHtml(beforeDay)} · ${beforeRange}</span>
           <span>→</span>
-          <strong>After: ${escapeHtml(afterDay)} · ${afterRange}${catNote}</strong>
+          <strong>After: ${escapeHtml(afterDay)} · ${afterRange}</strong>
         </div>
+        ${metaHtml}
       </div>
     `;
   }).join('');
@@ -2818,6 +3085,166 @@ function renderUpdateCard(msg) {
       </div>
     </div>
   `;
+}
+
+function normalizeTaskOp(op) {
+  const s = String(op || 'add').toLowerCase();
+  if (s === 'complete' || s === 'auto_place') return s;
+  return 'add';
+}
+
+function normalizeTaskItems(rawItems) {
+  if (!Array.isArray(rawItems)) return [];
+  return rawItems
+    .filter((it) => it && ((typeof it.title === 'string' && it.title.trim()) || it.id))
+    .map((it) => ({
+      id: typeof it.id === 'string' && it.id.trim() ? it.id.trim() : null,
+      title: String(it.title || 'Task').trim(),
+      durationMinutes: Math.max(15, Math.min(240, Math.round((Number(it.durationMinutes) || 60) / 15) * 15)),
+      category: CATEGORY_TO_COLOR[it.category] ? it.category : 'study'
+    }));
+}
+
+function formatTaskOpLabel(op) {
+  if (op === 'complete') return 'Complete';
+  if (op === 'auto_place') return 'Auto-place';
+  return 'Add task';
+}
+
+function executeTaskAction(op, items) {
+  let count = 0;
+  const normOp = normalizeTaskOp(op);
+  for (const item of items || []) {
+    if (normOp === 'add') {
+      state.tasks.push({
+        id: item.id || makeId(),
+        title: item.title,
+        durationMinutes: item.durationMinutes || 60,
+        category: CATEGORY_TO_COLOR[item.category] ? item.category : 'study',
+        done: false,
+        scheduledEventId: null
+      });
+      count++;
+    } else if (normOp === 'complete') {
+      const q = String(item.title || '').trim().toLowerCase();
+      const target = (item.id && state.tasks.find((t) => t.id === item.id))
+        || state.tasks.find((t) => !t.done && t.title.trim().toLowerCase() === q)
+        || state.tasks.find((t) => !t.done && q && t.title.trim().toLowerCase().includes(q))
+        || state.tasks.find((t) => t.title.trim().toLowerCase() === q);
+      if (target) {
+        target.done = true;
+        count++;
+      }
+    } else if (normOp === 'auto_place') {
+      const q = String(item.title || '').trim().toLowerCase();
+      let target = (item.id && state.tasks.find((t) => t.id === item.id))
+        || state.tasks.find((t) => !t.done && t.title.trim().toLowerCase() === q)
+        || state.tasks.find((t) => !t.done && q && t.title.trim().toLowerCase().includes(q));
+      let createdNew = false;
+      if (!target) {
+        target = {
+          id: item.id || makeId(),
+          title: item.title,
+          durationMinutes: item.durationMinutes || 60,
+          category: CATEGORY_TO_COLOR[item.category] ? item.category : 'study',
+          done: false,
+          scheduledEventId: null
+        };
+        state.tasks.push(target);
+        createdNew = true;
+      }
+      const placed = autoPlaceSingleTask(target);
+      if (placed || createdNew) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+function renderTaskCard(msg) {
+  const t = msg.taskCard;
+  if (!t) return '';
+  if (t.status !== 'draft') {
+    const appliedN = t.appliedCount || t.items.length;
+    const noun = appliedN === 1 ? 'task' : 'tasks';
+    const doneVerb = t.op === 'complete' ? 'Completed' : (t.op === 'auto_place' ? 'Auto-placed' : 'Added');
+    const label = t.status === 'applied'
+      ? `✓ ${doneVerb} ${appliedN} ${noun}`
+      : t.status === 'undone'
+        ? 'Task action undone'
+        : 'Task action dismissed';
+    return `<div class="chat-event-card settled"><div class="chat-settled-bar">${label}</div></div>`;
+  }
+
+  const opLabel = formatTaskOpLabel(t.op);
+  const confirmLabel = t.op === 'complete'
+    ? `Complete ${t.items.length > 1 ? `${t.items.length} tasks` : 'task'}`
+    : (t.op === 'auto_place'
+        ? `Auto-place ${t.items.length > 1 ? `${t.items.length} tasks` : 'task'}`
+        : `Add ${t.items.length > 1 ? `${t.items.length} tasks` : 'task'}`);
+
+  return `
+    <div class="chat-event-card" data-task-msg="${escapeHtml(msg.id)}">
+      <div class="chat-card-head">
+        <span class="field-label">Review task action · ${escapeHtml(opLabel)}</span>
+        <span class="status-pill">${escapeHtml(formatSourcePill(t.source))}</span>
+      </div>
+      <ul class="chat-task-list">
+        ${t.items.map((it) => `
+          <li>
+            <strong>${escapeHtml(it.title)}</strong>
+            <small class="muted">${it.durationMinutes}m · ${escapeHtml(it.category)} · ${escapeHtml(opLabel)}</small>
+          </li>
+        `).join('')}
+      </ul>
+      <div class="chat-card-actions">
+        <button type="button" class="secondary-btn chat-task-dismiss">Dismiss</button>
+        <button type="button" class="primary-btn chat-task-confirm" ${t.items.length ? '' : 'disabled'}>${escapeHtml(confirmLabel)}</button>
+      </div>
+    </div>
+  `;
+}
+
+function commitChatTask(msg) {
+  const t = msg.taskCard;
+  if (!t || t.status !== 'draft' || !t.items.length) return;
+
+  const previousEvents = cloneEventsList(state.events);
+  const previousTasks = cloneTasksList(state.tasks);
+  pushUndoState(`task ${t.op}`);
+
+  const appliedCount = executeTaskAction(t.op, t.items);
+  if (!appliedCount) {
+    state.events = cloneEventsList(previousEvents);
+    state.tasks = cloneTasksList(previousTasks);
+    state.undoStack.pop();
+    syncUndoButtons();
+    showToast('No matching open task or slot available.');
+    return;
+  }
+
+  t.appliedCount = appliedCount;
+  t.status = 'applied';
+  state.aiDraft = null;
+  state.aiBatchDrafts = [];
+  saveEvents();
+  saveTasks();
+  renderTasksModal();
+  renderChatMessages();
+  renderAll();
+
+  const verb = t.op === 'complete' ? 'Completed' : (t.op === 'auto_place' ? 'Auto-placed' : 'Added');
+  showToast(`${verb} ${appliedCount} ${appliedCount === 1 ? 'task' : 'tasks'}`, () => {
+    state.events = cloneEventsList(previousEvents);
+    state.tasks = cloneTasksList(previousTasks);
+    t.status = 'undone';
+    saveEvents();
+    saveTasks();
+    renderTasksModal();
+    renderChatMessages();
+    renderAll();
+  });
 }
 
 function renderBatchCard(msg) {
@@ -2952,6 +3379,22 @@ function buildCompoundPlan(actions, source) {
         skipped: true,
         answer: act.answer || ''
       });
+    } else if (act.type === 'task') {
+      const op = normalizeTaskOp(act.op);
+      const items = normalizeTaskItems(act.items);
+      steps.push({
+        type: 'task',
+        op,
+        items,
+        skipped: items.length === 0,
+        skipReason: items.length ? '' : 'No task items specified (skipped)'
+      });
+    } else if (act.type === 'reply') {
+      steps.push({
+        type: 'reply',
+        skipped: true,
+        message: act.message || ''
+      });
     }
   }
   return {
@@ -3034,6 +3477,23 @@ function renderCompoundCard(msg) {
       return `<li class="chat-compound-item"><strong>Info</strong><span class="muted">${escapeHtml(step.answer)}</span></li>`;
     }
 
+    if (step.type === 'task') {
+      const opLbl = formatTaskOpLabel(step.op);
+      if (step.skipped) {
+        return `<li class="chat-compound-item is-skipped"><strong>${escapeHtml(opLbl)}</strong><span class="muted">${escapeHtml(step.skipReason)}</span></li>`;
+      }
+      return step.items.map((it) => `
+        <li class="chat-compound-item">
+          <strong>${escapeHtml(opLbl)}: "${escapeHtml(it.title)}"</strong>
+          <span class="muted">${it.durationMinutes}m · ${escapeHtml(it.category)}</span>
+        </li>
+      `).join('');
+    }
+
+    if (step.type === 'reply' && step.message) {
+      return `<li class="chat-compound-item"><strong>Reply</strong><span class="muted">${escapeHtml(step.message)}</span></li>`;
+    }
+
     return '';
   }).join('');
 
@@ -3058,7 +3518,8 @@ function commitChatCompound(msg) {
   const executableSteps = c.steps.filter((s) => !s.skipped);
   if (!executableSteps.length) return;
 
-  const previousSnapshot = cloneEventsList(state.events);
+  const previousEvents = cloneEventsList(state.events);
+  const previousTasks = cloneTasksList(state.tasks);
   pushUndoState('compound schedule action');
 
   for (const step of executableSteps) {
@@ -3081,6 +3542,8 @@ function commitChatCompound(msg) {
         const recs = materializeDraftEvents(d);
         state.events.push(...recs);
       }
+    } else if (step.type === 'task') {
+      executeTaskAction(step.op, step.items);
     }
   }
 
@@ -3089,13 +3552,18 @@ function commitChatCompound(msg) {
   state.aiBatchDrafts = [];
   state.pendingClarification = null;
   saveEvents();
+  saveTasks();
+  renderTasksModal();
   renderChatMessages();
   renderAll();
 
   showToast('Applied compound schedule changes', () => {
-    state.events = cloneEventsList(previousSnapshot);
+    state.events = cloneEventsList(previousEvents);
+    state.tasks = cloneTasksList(previousTasks);
     c.status = 'undone';
     saveEvents();
+    saveTasks();
+    renderTasksModal();
     renderChatMessages();
     renderAll();
   });
@@ -3202,6 +3670,12 @@ function renderChatMessages() {
       </div>
     ` : '';
 
+    const replySuggestionsHtml = Array.isArray(msg.replySuggestions) && msg.replySuggestions.length ? `
+      <div class="chat-reply-suggestions">
+        ${msg.replySuggestions.map((s) => `<button type="button" class="chat-reply-chip" data-reply-suggestion="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')}
+      </div>
+    ` : '';
+
     const querySlotsHtml = Array.isArray(msg.querySlots) && msg.querySlots.length ? `
       <div class="chat-slot-chips" data-query-msg="${escapeHtml(msg.id)}">
         ${msg.querySlots.map((slot, sIdx) => `
@@ -3212,12 +3686,30 @@ function renderChatMessages() {
       </div>
     ` : '';
 
-    const traceHtml = msg.trace ? `
-      <details class="cot-trace">
-        <summary>${escapeHtml(msg.trace.summary)}</summary>
-        <div class="cot-trace-body">${escapeHtml(msg.trace.detail)}</div>
-      </details>
-    ` : '';
+    const traceHtml = msg.trace ? (() => {
+      const detailPart = msg.trace.detail ? `<div>${escapeHtml(msg.trace.detail)}</div>` : '';
+      const notesPart = Array.isArray(msg.trace.compilerNotes) && msg.trace.compilerNotes.length
+        ? msg.trace.compilerNotes.map((n) => `<div>solver: ${escapeHtml(n)}</div>`).join('')
+        : '';
+      const attemptsPart = Array.isArray(msg.trace.attempts) && msg.trace.attempts.length
+        ? `<div class="cot-trace-attempts">${msg.trace.attempts.map((a) => {
+            const parts = [
+              a.modelId || a.provider || 'model',
+              a.status || 'unknown',
+              a.ms !== undefined && a.ms !== null ? `${a.ms}ms` : '',
+              a.reason || '',
+              a.repair ? 'repair' : ''
+            ].filter(Boolean);
+            return `<div class="cot-trace-attempt">${escapeHtml(parts.join(' · '))}</div>`;
+          }).join('')}</div>`
+        : '';
+      return `
+        <details class="cot-trace">
+          <summary>${escapeHtml(msg.trace.summary)}</summary>
+          <div class="cot-trace-body">${detailPart}${notesPart}${attemptsPart}</div>
+        </details>
+      `;
+    })() : '';
 
     const fallbackHtml = msg.fallbackHtml || '';
 
@@ -3225,6 +3717,7 @@ function renderChatMessages() {
     if (msg.compoundPlan) cardHtml = renderCompoundCard(msg);
     if (msg.updateCard) cardHtml = renderUpdateCard(msg);
     if (msg.batchDraft) cardHtml = renderBatchCard(msg);
+    if (msg.taskCard) cardHtml = renderTaskCard(msg);
     if (msg.draft) {
       const d = msg.draft;
       if (d.status === 'added') {
@@ -3347,6 +3840,7 @@ function renderChatMessages() {
           <div class="chat-ai-bubble">
             ${msg.html}
             ${fallbackHtml}
+            ${replySuggestionsHtml}
             ${querySlotsHtml}
             ${traceHtml}
             ${startersHtml}
@@ -3357,9 +3851,23 @@ function renderChatMessages() {
     `;
   }).join('');
 
-  // Wire starter chips
+  // Wire starter chips & reply suggestion chips
   list.querySelectorAll('.starter-chip').forEach((chip) => {
     chip.onclick = () => sendChatMessage(chip.dataset.starter);
+  });
+  list.querySelectorAll('.chat-reply-chip').forEach((chip) => {
+    chip.onclick = () => sendChatMessage(chip.dataset.replySuggestion);
+  });
+
+  // Wire task cards
+  list.querySelectorAll('[data-task-msg]').forEach((cardEl) => {
+    const msg = state.chatMessages.find((m) => m.id === cardEl.dataset.taskMsg);
+    if (!msg?.taskCard) return;
+    cardEl.querySelector('.chat-task-dismiss').onclick = () => {
+      msg.taskCard.status = 'dismissed';
+      renderChatMessages();
+    };
+    cardEl.querySelector('.chat-task-confirm').onclick = () => commitChatTask(msg);
   });
 
   // Wire query open-slot quick-pick chips
@@ -3604,6 +4112,28 @@ function renderChatMessages() {
   list.scrollTop = list.scrollHeight;
 }
 
+function formatReplyHtml(text) {
+  const safe = escapeHtml(String(text || '').trim());
+  if (!safe) return '<p>How can I help with your schedule?</p>';
+  return safe
+    .split(/\n{2,}/)
+    .map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
+function buildMsgTrace(res, summary, detail = '') {
+  const attempts = Array.isArray(res?.attempts) ? res.attempts : [];
+  const compilerNotes = Array.isArray(res?.compilerNotes) ? res.compilerNotes : [];
+  const cleanDetail = String(detail || '').trim();
+  if (!attempts.length && !compilerNotes.length && !cleanDetail) return null;
+  return {
+    summary: summary || 'Parse trace',
+    detail: cleanDetail,
+    attempts,
+    compilerNotes
+  };
+}
+
 async function sendChatMessage(overrideText) {
   if (state.isSendingChat) return;
   const input = document.getElementById('chatInput');
@@ -3618,6 +4148,10 @@ async function sendChatMessage(overrideText) {
     input.style.height = 'auto';
   }
 
+  // Capture multi-turn memory & active proposal BEFORE dismissing old open drafts or pushing new user message
+  const conversationHistory = buildConversationHistory();
+  const activeProposal = buildActiveProposal();
+
   // Mark open non-clarification proposals as dismissed so only the newest proposal stays live
   for (const m of state.chatMessages) {
     if (m.draft?.status === 'draft' && m.draft !== state.pendingClarification) {
@@ -3627,6 +4161,7 @@ async function sendChatMessage(overrideText) {
     if (m.updateCard?.status === 'draft') m.updateCard.status = 'dismissed';
     if (m.batchDraft?.status === 'draft') m.batchDraft.status = 'dismissed';
     if (m.compoundPlan?.status === 'draft') m.compoundPlan.status = 'dismissed';
+    if (m.taskCard?.status === 'draft') m.taskCard.status = 'dismissed';
   }
   state.aiBatchDrafts = [];
 
@@ -3639,7 +4174,7 @@ async function sendChatMessage(overrideText) {
   state.chatMessages.push({ id: typingId, role: 'assistant', typing: true });
   renderChatMessages();
 
-  const res = await parseEventPrompt(text);
+  const res = await parseEventPrompt(text, { conversationHistory, activeProposal });
   const typingIdx = state.chatMessages.findIndex((m) => m.id === typingId);
   const replaceTyping = (replyMsg) => {
     if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
@@ -3655,13 +4190,63 @@ async function sendChatMessage(overrideText) {
   const fallbackHtml = buildFallbackNoticeHtml(res);
   let navigatedWeek = false;
 
-  if (res.intent === 'delete') {
+  if (res.intent === 'reply') {
+    state.aiDraft = null;
+    dismissPendingCard();
+    const replyText = res.replyMessage || res.answer || 'Let me know how you would like to adjust your week.';
+    const replySuggestions = Array.isArray(res.suggestions)
+      ? res.suggestions.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
+      : [];
+    replaceTyping({
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      html: formatReplyHtml(replyText),
+      plainText: String(replyText).trim(),
+      fallbackHtml,
+      replySuggestions,
+      trace: buildMsgTrace(res, 'Parse trace · Reply', `engine=${res.source} | suggestions=${replySuggestions.length}`)
+    });
+  } else if (res.intent === 'task') {
+    state.aiDraft = null;
+    dismissPendingCard();
+    const taskOp = normalizeTaskOp(res.taskAction?.op);
+    const taskItems = normalizeTaskItems(res.taskAction?.items);
+    if (!taskItems.length) {
+      replaceTyping({
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        html: '<p>Tell me which task you want to add, complete, or auto-place.</p>',
+        fallbackHtml,
+        trace: buildMsgTrace(res, 'Parse trace · Task', `engine=${res.source} | op=${taskOp} | items=0`)
+      });
+    } else {
+      const opDesc = taskOp === 'complete' ? 'complete' : (taskOp === 'auto_place' ? 'auto-place' : 'add');
+      replaceTyping({
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        html: `<p>Ready to ${opDesc} <strong>${taskItems.length} ${taskItems.length === 1 ? 'task' : 'tasks'}</strong>. Review and confirm below:</p>`,
+        fallbackHtml,
+        taskCard: {
+          status: 'draft',
+          op: taskOp,
+          items: taskItems,
+          appliedCount: 0,
+          source: res.source
+        },
+        trace: buildMsgTrace(res, `Parse trace · Task (${taskOp})`, `engine=${res.source} | items=${taskItems.length}`)
+      });
+    }
+  } else if (res.intent === 'delete') {
     state.aiDraft = null;
     dismissPendingCard();
     const deleteCmd = res.deleteCommand || parseDeleteCommand(text, { currentDate: toIsoDate(new Date()) });
     replaceTyping({
       id: makeId(),
-      ...buildDeleteReply(deleteCmd, { fallbackHtml, source: res.source })
+      ...buildDeleteReply(deleteCmd, {
+        fallbackHtml,
+        source: res.source,
+        trace: buildMsgTrace(res, 'Parse trace · Delete', `engine=${res.source}`)
+      })
     });
   } else if (res.intent === 'compound') {
     state.aiDraft = null;
@@ -3698,24 +4283,23 @@ async function sendChatMessage(overrideText) {
         : '<p>None of the requested actions matched existing events or had enough details to apply.</p>',
       fallbackHtml,
       compoundPlan: plan,
-      trace: {
-        summary: `Parse trace · Compound (${plan.steps.length} steps)`,
-        detail: `engine=${res.source} | steps=${plan.steps.map((s) => s.type).join(' -> ')}`
-      }
+      trace: buildMsgTrace(res, `Parse trace · Compound (${plan.steps.length} steps)`, `engine=${res.source} | steps=${plan.steps.map((s) => s.type).join(' -> ')}`)
     });
   } else if (res.intent === 'query') {
     state.aiDraft = null;
     dismissPendingCard();
+    const replySuggestions = Array.isArray(res.suggestions)
+      ? res.suggestions.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
+      : [];
     replaceTyping({
       id: `a-${Date.now()}`,
       role: 'assistant',
       html: `<p>${escapeHtml(res.answer || 'Here is what I found on your schedule.')}</p>`,
+      plainText: String(res.answer || '').trim(),
       fallbackHtml,
+      replySuggestions,
       querySlots: Array.isArray(res.suggestedSlots) ? res.suggestedSlots : [],
-      trace: {
-        summary: 'Parse trace · Schedule query',
-        detail: `engine=${res.source} | queryType=${res.queryType || 'agenda'} | hits=${res.suggestedSlots?.length || res.matchedEvents?.length || 0}`
-      }
+      trace: buildMsgTrace(res, 'Parse trace · Schedule query', `engine=${res.source} | queryType=${res.queryType || 'agenda'} | hits=${res.suggestedSlots?.length || res.matchedEvents?.length || 0}`)
     });
   } else if (res.intent === 'update') {
     dismissPendingCard();
@@ -3728,7 +4312,8 @@ async function sendChatMessage(overrideText) {
         id: `a-${Date.now()}`,
         role: 'assistant',
         html: `<p>${escapeHtml(res.clarificationQuestion || 'Tell me which event to update and the new time or day.')}</p>`,
-        fallbackHtml
+        fallbackHtml,
+        trace: buildMsgTrace(res, 'Parse trace · Update clarification', `engine=${res.source}`)
       });
     } else {
       const normalizedItems = rawUpdates.map(normalizeUpdateItem);
@@ -3773,7 +4358,8 @@ async function sendChatMessage(overrideText) {
           occurrenceDate: first.occurrenceDate,
           changes: first.changes,
           source: res.source
-        }
+        },
+        trace: buildMsgTrace(res, `Parse trace · Update (${normalizedItems.length})`, `engine=${res.source} | targets=${normalizedItems.map((i) => i.targetTitle).join(', ')}`)
       });
     }
   } else if (res.intent === 'create' && Array.isArray(res.events) && res.events.length > 1) {
@@ -3799,10 +4385,7 @@ async function sendChatMessage(overrideText) {
         addedCount: 0,
         source: res.source
       },
-      trace: {
-        summary: `Parse trace · Batch (${batchItems.length} items)`,
-        detail: `engine=${res.source} | count=${batchItems.length}`
-      }
+      trace: buildMsgTrace(res, `Parse trace · Batch (${batchItems.length} items)`, `engine=${res.source} | count=${batchItems.length}`)
     });
   } else {
     const parsed = res.event || res;
@@ -3822,12 +4405,13 @@ async function sendChatMessage(overrideText) {
 
     const weekOccs = getWeekOccurrences(false);
     const conflicts = draftIsReady(draft) ? detectDraftConflicts(weekOccs, draft).length : 0;
-    const trace = {
-      summary: draftIsReady(draft)
+    const trace = buildMsgTrace(
+      res,
+      draftIsReady(draft)
         ? `Parse trace · ${conflicts ? `${conflicts} overlap${conflicts > 1 ? 's' : ''}` : 'No conflicts'}`
         : 'Parse trace · Needs missing slot',
-      detail: `engine=${draft.source} | intent=${res.intent || 'create'} | days=[${draft.days.map((d) => DAYS[d].short).join(',') || 'none'}] | start=${draft.start !== null ? fmtHourFloat(draft.start, false) : 'missing'} | dur=${draft.durationMinutes}m | cat=${draft.category}`
-    };
+      `engine=${draft.source} | intent=${res.intent || 'create'} | days=[${draft.days.map((d) => DAYS[d].short).join(',') || 'none'}] | start=${draft.start !== null ? fmtHourFloat(draft.start, false) : 'missing'} | dur=${draft.durationMinutes}m | cat=${draft.category}`
+    );
 
     const replyMsg = {
       id: `a-${Date.now()}`,

@@ -21,6 +21,7 @@ const mime = {
 
 const BLOCKED_EXACT_FILES = new Set([
   'ai-providers.mjs',
+  'schedule-solver.mjs',
   'wrangler.toml',
   'package.json',
   'package-lock.json',

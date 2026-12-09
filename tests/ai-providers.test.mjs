@@ -7,7 +7,11 @@ import { join } from 'node:path';
 
 import {
   AUTO_CASCADE_ORDER,
+  BACKUP_TIMEOUT_MS,
   FREE_MODEL_CATALOG,
+  PRIMARY_TIMEOUT_MS,
+  PROVIDER_TIMEOUT_MS,
+  TOTAL_REQUEST_BUDGET_MS,
   buildEnvelopeFromActions,
   cleanEnvModelOverride,
   executeParseRequest,
@@ -15,7 +19,8 @@ import {
   getModelsCatalogResponse,
   getProviderConfigStatus,
   isPlaceholderSecret,
-  reconcileActionWithRules
+  reconcileActionWithRules,
+  sanitizeErrorText
 } from '../ai-providers.mjs';
 import { matchEventsForDeleteCommand } from '../parser.mjs';
 import { onRequestGet as cfModelsGet } from '../functions/api/models.js';
@@ -574,6 +579,7 @@ test('server.mjs blocks dotfiles/server-only files, enforces 405/400/200, and lo
   assert.equal(isBlockedStaticPath('/%2eenv'), true);
   assert.equal(isBlockedStaticPath('/.git/config'), true);
   assert.equal(isBlockedStaticPath('/ai-providers.mjs'), true);
+  assert.equal(isBlockedStaticPath('/schedule-solver.mjs'), true);
   assert.equal(isBlockedStaticPath('/wrangler.toml'), true);
   assert.equal(isBlockedStaticPath('/package.json'), true);
   assert.equal(isBlockedStaticPath('/server.mjs'), true);
@@ -604,10 +610,14 @@ test('server.mjs blocks dotfiles/server-only files, enforces 405/400/200, and lo
   assert.equal(res405.statusCode, 405);
   assert.equal(res405.getHeader('allow'), 'GET');
 
-  // Blocked dotfile
+  // Blocked dotfile and server-only schedule-solver.mjs
   const res403 = makeMockRes();
   await handleHttpRequest({ method: 'GET', url: '/.env', headers: { host: 'localhost:4173' } }, res403);
   assert.equal(res403.statusCode, 403);
+
+  const resSolver403 = makeMockRes();
+  await handleHttpRequest({ method: 'GET', url: '/schedule-solver.mjs', headers: { host: 'localhost:4173' } }, resSolver403);
+  assert.equal(resSolver403.statusCode, 403);
 
   // GET /api/models
   const resModels = makeMockRes();
@@ -669,15 +679,20 @@ test('worker.mjs and CJS api/models.js + api/parse.js execute cleanly under root
   assert.equal(parsedBody.intent, 'create');
   assert.equal(parsedBody.event.title, 'Gym');
 
-  // Ensure AUTO_CASCADE_ORDER matches spec order
+  // Ensure AUTO_CASCADE_ORDER matches v2 spec order (llama-3.3-70b promoted ahead of 8b)
   assert.deepEqual(AUTO_CASCADE_ORDER, [
     'groq/openai/gpt-oss-20b',
     'gemini/gemini-3.5-flash-lite',
+    'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
     'workers-ai/@cf/meta/llama-3.1-8b-instruct-fast',
     'openrouter/openrouter/free',
     'sambanova/gpt-oss-120b',
     'local/rules'
   ]);
+  assert.equal(PRIMARY_TIMEOUT_MS, 18000);
+  assert.equal(BACKUP_TIMEOUT_MS, 10000);
+  assert.equal(TOTAL_REQUEST_BUDGET_MS, 26000);
+  assert.equal(PROVIDER_TIMEOUT_MS, 18000);
 });
 
 test('buildEnvelopeFromActions and reconcileActionWithRules collapse multi-create actions into create while preserving compound for mixed intents', () => {
@@ -1061,4 +1076,452 @@ test('Workers AI passes max_tokens 4096 and generative random batch never degrad
   for (const count of creativeCounts.values()) {
     assert.equal(count, 10);
   }
+});
+
+test('multi-turn conversationHistory + activeProposal + tasksContext + #1..#N encoding forwards to OpenAI, Workers AI, and Gemini Interactions', async () => {
+  const longText = 'X'.repeat(500);
+  const history = [
+    { role: 'user', content: 'Turn 1' },
+    { role: 'assistant', content: 'Ack 1' },
+    { role: 'user', content: 'Turn 2' },
+    { role: 'assistant', content: 'Ack 2' },
+    { role: 'user', content: 'Turn 3' },
+    { role: 'assistant', content: 'Ack 3' },
+    { role: 'user', content: 'Turn 4' },
+    { role: 'assistant', content: '' }, // blank should be dropped before last-8 slice
+    { role: 'user', content: 'Turn 5' },
+    { role: 'assistant', content: longText } // capped at 400 chars
+  ];
+  const baseBody = {
+    prompt: 'Make it 90 minutes instead',
+    currentDate: '2026-12-07',
+    weekStart: '2026-12-07',
+    conversationHistory: history,
+    activeProposal: { kind: 'draft', summary: 'Deep Work on Tuesday 16:00 for 60m' },
+    scheduleContext: [
+      { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, repeat: 'Weekly', category: 'classes' }
+    ],
+    savedEventsContext: [
+      { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, repeat: 'Weekly', category: 'classes', location: 'Hall B', color: 'lilac', reminderMinutes: 15 }
+    ],
+    tasksContext: [
+      { id: 't-1', title: 'Read chapter 4', durationMinutes: 45, category: 'study', done: false, scheduledEventId: null }
+    ]
+  };
+
+  // 1. OpenAI-compatible (Groq)
+  let groqBody = null;
+  const groqRes = await executeParseRequest(
+    { ...baseBody, modelId: 'groq/openai/gpt-oss-20b' },
+    { GROQ_API_KEY: 'gsk_valid_key_123' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async (_url, init) => {
+        groqBody = JSON.parse(init.body);
+        return new Response(JSON.stringify({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                intent: 'create',
+                actions: [{ type: 'create', items: [{ title: 'Deep Work', dayOfWeek: 1, startTime: '16:00', durationMinutes: 90, category: 'study' }] }]
+              })
+            }
+          }]
+        }), { status: 200 });
+      }
+    }
+  );
+  assert.equal(groqRes.source, 'groq+rules');
+  // 1 system + 8 history turns + 1 current user = 10 messages
+  assert.equal(groqBody.messages.length, 10);
+  assert.equal(groqBody.messages[0].role, 'system');
+  assert.equal(groqBody.messages[1].content, 'Ack 1');
+  assert.equal(groqBody.messages[8].content.length, 400);
+  assert.match(groqBody.messages[9].content, /#1 \| id=ev-1 \| "Math class" \| MON 09:00 75m \| Weekly \| classes \| loc=Hall B \| color=lilac \| rem=15m/);
+  assert.match(groqBody.messages[9].content, /T1 \| id=t-1 \| "Read chapter 4" \| 45m \| study \| open/);
+  assert.match(groqBody.messages[9].content, /Active Proposal \(unconfirmed, kind=draft\): Deep Work on Tuesday 16:00 for 60m/);
+
+  // 2. Workers AI
+  let workersMessages = null;
+  const workersRes = await executeParseRequest(
+    { ...baseBody, modelId: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast' },
+    {
+      AI: {
+        async run(_model, input) {
+          workersMessages = input.messages;
+          return {
+            response: {
+              intent: 'create',
+              actions: [{ type: 'create', items: [{ title: 'Deep Work', dayOfWeek: 1, startTime: '16:00', durationMinutes: 90, category: 'study' }] }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173'
+  );
+  assert.equal(workersRes.source, 'workers-ai+rules');
+  assert.equal(workersMessages.length, 10);
+
+  // 3. Gemini Interactions (Array<Step> with user_input / model_output when history present; schema has items on all arrays)
+  let geminiBody = null;
+  const geminiRes = await executeParseRequest(
+    { ...baseBody, modelId: 'gemini/gemini-3.5-flash-lite' },
+    { GEMINI_API_KEY: 'AIzaValidKey123' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async (_url, init) => {
+        geminiBody = JSON.parse(init.body);
+        return new Response(JSON.stringify({
+          steps: [{
+            type: 'model_output',
+            content: [{
+              type: 'text',
+              text: JSON.stringify({
+                intent: 'create',
+                actions: [{ type: 'create', items: [{ title: 'Deep Work', dayOfWeek: 1, startTime: '16:00', durationMinutes: 90, category: 'study' }] }]
+              })
+            }]
+          }]
+        }), { status: 200 });
+      }
+    }
+  );
+  assert.equal(geminiRes.source, 'gemini+rules');
+  assert.ok(Array.isArray(geminiBody.input));
+  assert.equal(geminiBody.input.length, 9);
+  assert.equal(geminiBody.input[0].type, 'model_output');
+  assert.equal(geminiBody.input[1].type, 'user_input');
+  assert.equal(geminiBody.input[8].type, 'user_input');
+
+  // Verify GEMINI_RESPONSE_SCHEMA has items on EVERY array and zero unsupported keywords
+  function validateSchemaNode(node, path = 'root') {
+    if (!node || typeof node !== 'object') return;
+    assert.equal('minLength' in node, false, `${path} must not contain minLength`);
+    assert.equal('maxLength' in node, false, `${path} must not contain maxLength`);
+    assert.equal('uniqueItems' in node, false, `${path} must not contain uniqueItems`);
+    if (node.type === 'array') {
+      assert.ok(node.items && typeof node.items === 'object', `${path} array must declare explicit items`);
+      validateSchemaNode(node.items, `${path}.items`);
+    }
+    if (node.properties && typeof node.properties === 'object') {
+      for (const [k, v] of Object.entries(node.properties)) {
+        validateSchemaNode(v, `${path}.${k}`);
+      }
+    }
+  }
+  validateSchemaNode(geminiBody.response_format.schema);
+});
+
+test('generate_batch and reschedule_bulk compile deterministically via schedule-solver and strip internal flags', async () => {
+  const prompt = 'generate 3 random type of event and spread them accross with random time and length, each event occurs 10 time a week';
+  const batchRes = await executeParseRequest(
+    {
+      prompt,
+      modelId: 'groq/openai/gpt-oss-20b',
+      currentDate: '2026-12-07',
+      weekStart: '2026-12-07',
+      scheduleContext: [
+        { id: 'busy-1', title: 'Standup', day: 0, start: 9, duration: 1, repeat: 'Weekly', category: 'work' }
+      ]
+    },
+    { GROQ_API_KEY: 'gsk_batch_key' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              intent: 'create',
+              actions: [{
+                type: 'generate_batch',
+                groups: [
+                  { title: 'Pottery Studio', category: 'personal', location: 'Clay Lab', count: 10, durationMinutes: null },
+                  { title: 'Systems Study', category: 'study', count: 10, durationMinutes: null },
+                  { title: 'Trail Run', category: 'exercise', count: 10, durationMinutes: null }
+                ],
+                days: [0, 1, 2, 3, 4, 5, 6],
+                durationMode: 'random',
+                durationRange: [30, 90],
+                timeWindow: [8, 20],
+                spreadMode: 'balanced',
+                recurrence: 'once',
+                avoidConflicts: true
+              }]
+            })
+          }
+        }]
+      }), { status: 200 })
+    }
+  );
+
+  assert.equal(batchRes.source, 'groq+rules');
+  assert.equal(batchRes.intent, 'create');
+  assert.equal(batchRes.events.length, 30);
+  assert.equal(batchRes.clarificationNeeded, false);
+  assert.equal('_fromGenerateBatch' in batchRes, false);
+  assert.equal('_fromGenerateBatch' in batchRes.actions[0], false);
+  assert.ok(batchRes.compilerNotes.length >= 1);
+  assert.match(batchRes.compilerNotes[0], /Compiled generate_batch/);
+
+  // reschedule_bulk clear_window
+  const bulkRes = await executeParseRequest(
+    {
+      prompt: 'Clear Friday afternoon 1pm to 6pm and move events earlier in the week',
+      modelId: 'groq/openai/gpt-oss-20b',
+      currentDate: '2026-12-07',
+      weekStart: '2026-12-07',
+      scheduleContext: [
+        { id: 'ev-fri', title: 'Design Crit', day: 4, start: 14, duration: 1, repeat: 'Once', category: 'work' }
+      ]
+    },
+    { GROQ_API_KEY: 'gsk_bulk_key' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              intent: 'update',
+              actions: [{
+                type: 'reschedule_bulk',
+                selector: { days: [4], timeOfDay: 'afternoon' },
+                strategy: 'clear_window',
+                targetDays: [0, 1, 2, 3],
+                targetWindow: [8, 20],
+                clearWindow: { days: [4], start: 13, end: 18 },
+                avoidConflicts: true
+              }]
+            })
+          }
+        }]
+      }), { status: 200 })
+    }
+  );
+
+  assert.equal(bulkRes.intent, 'update');
+  assert.equal(bulkRes.updates.length, 1);
+  assert.equal(bulkRes.updates[0].targetId, 'ev-fri');
+  assert.ok(bulkRes.updates[0].changes.day < 4);
+  assert.ok(bulkRes.compilerNotes.some((n) => /Compiled reschedule_bulk/.test(n)));
+});
+
+test('reply and task intents preserve replyMessage, suggestions, taskAction and are never overridden by deterministic rules', async () => {
+  const replyRes = await executeParseRequest(
+    { prompt: 'Hello, what can you help me plan?', modelId: 'groq/openai/gpt-oss-20b', currentDate: '2026-12-07' },
+    { GROQ_API_KEY: 'gsk_reply_key' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              intent: 'reply',
+              actions: [{
+                type: 'reply',
+                message: 'I can build your weekly schedule, move blocks around conflicts, or manage your study tasks.',
+                suggestions: ['Show free slots', 'Add a 1h study block', 'Clear Friday afternoon', 'Pack classes in morning', 'Extra ignored 5th']
+              }]
+            })
+          }
+        }]
+      }), { status: 200 })
+    }
+  );
+  assert.equal(replyRes.intent, 'reply');
+  assert.match(replyRes.replyMessage, /weekly schedule/);
+  assert.equal(replyRes.suggestions.length, 4);
+  assert.equal(replyRes.taskAction, null);
+
+  // Flat-payload task intent
+  const taskRes = reconcileActionWithRules(
+    {
+      intent: 'task',
+      op: 'add',
+      items: [{ title: 'Finish problem set 3', durationMinutes: 50, category: 'study' }]
+    },
+    { intent: 'create', actions: [] },
+    'Add task finish problem set 3',
+    { currentDate: '2026-12-07' }
+  );
+  assert.equal(taskRes.intent, 'task');
+  assert.equal(taskRes.taskAction.op, 'add');
+  assert.equal(taskRes.taskAction.items[0].title, 'Finish problem set 3');
+  assert.equal(taskRes.taskAction.items[0].durationMinutes, 45);
+  assert.equal(taskRes.taskAction.items[0].category, 'study');
+});
+
+test('full-field update resolves #N alias, preserves location/notes/repeat/reminderMinutes/color, and ignores null or empty optional fields', () => {
+  const context = {
+    currentDate: '2026-12-07',
+    scheduleContext: [
+      { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, repeat: 'Weekly', category: 'classes' }
+    ],
+    savedEventsContext: [
+      { id: 'ev-1', title: 'Math class', day: 0, start: 9, duration: 1.25, repeat: 'Weekly', category: 'classes', location: 'Hall B', notes: 'Bring calc', color: 'lilac', reminderMinutes: 15 }
+    ]
+  };
+
+  const reconciled = reconcileActionWithRules(
+    {
+      intent: 'update',
+      actions: [{
+        type: 'update',
+        updates: [{
+          targetId: '#1',
+          scope: 'series',
+          changes: {
+            location: 'Hall C Room 101',
+            notes: '',
+            color: 'peach',
+            repeat: null,
+            reminderMinutes: 0
+          }
+        }]
+      }]
+    },
+    { intent: 'update', actions: [] },
+    'Update #1 location to Hall C Room 101, peach color, remind at start',
+    context
+  );
+
+  assert.equal(reconciled.intent, 'update');
+  assert.equal(reconciled.update.targetId, 'ev-1');
+  assert.equal(reconciled.update.before.location, 'Hall B');
+  assert.equal(reconciled.update.before.color, 'lilac');
+  assert.equal(reconciled.update.before.reminderMinutes, 15);
+  assert.equal(reconciled.update.changes.location, 'Hall C Room 101');
+  assert.equal(reconciled.update.changes.color, 'peach');
+  assert.equal(reconciled.update.changes.reminderMinutes, 0);
+  // Ignored null / "" optional fields must not appear in changes
+  assert.equal('notes' in reconciled.update.changes, false);
+  assert.equal('repeat' in reconciled.update.changes, false);
+});
+
+test('1-shot schema repair recovers primary invalid_json (ending Gemini input with user_input) and does not run on backup hops', async () => {
+  const geminiBodies = [];
+  let callNum = 0;
+  const repairedRes = await executeParseRequest(
+    {
+      prompt: 'Gym Monday 6pm for 1h',
+      modelId: 'gemini/gemini-3.5-flash-lite',
+      currentDate: '2026-12-07',
+      conversationHistory: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hello!' }]
+    },
+    { GEMINI_API_KEY: 'AIzaRepairKey123' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async (_url, init) => {
+        callNum += 1;
+        geminiBodies.push(JSON.parse(init.body));
+        if (callNum === 1) {
+          return new Response(JSON.stringify({
+            steps: [{ type: 'model_output', content: [{ type: 'text', text: 'not valid json {' }] }]
+          }), { status: 200 });
+        }
+        return new Response(JSON.stringify({
+          steps: [{
+            type: 'model_output',
+            content: [{
+              type: 'text',
+              text: JSON.stringify({
+                intent: 'create',
+                actions: [{ type: 'create', items: [{ title: 'Gym', dayOfWeek: 0, startTime: '18:00', durationMinutes: 60, category: 'exercise' }] }]
+              })
+            }]
+          }]
+        }), { status: 200 });
+      }
+    }
+  );
+
+  assert.equal(callNum, 2);
+  assert.equal(repairedRes.source, 'gemini+rules');
+  assert.equal(repairedRes.fallbackUsed, false);
+  assert.equal(repairedRes.event.title, 'Gym');
+  assert.equal(repairedRes.attempts.length, 2);
+  assert.equal(repairedRes.attempts[0].status, 'error');
+  assert.equal(repairedRes.attempts[0].reason, 'invalid_json');
+  assert.equal(repairedRes.attempts[1].status, 'ok');
+  assert.equal(repairedRes.attempts[1].repair, true);
+  // Gemini repair input must end with user_input, NEVER model_output
+  const repairInput = geminiBodies[1].input;
+  assert.ok(Array.isArray(repairInput));
+  assert.equal(repairInput[repairInput.length - 1].type, 'user_input');
+
+  // Verify repair does NOT run on backup failover entries
+  const backupModelsCalled = [];
+  const noBackupRepairRes = await executeParseRequest(
+    { prompt: 'Gym Monday 6pm for 1h', modelId: 'groq/openai/gpt-oss-20b', currentDate: '2026-12-07' },
+    { GROQ_API_KEY: 'gsk_primary', GEMINI_API_KEY: 'AIzaBackup' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async (url) => {
+        backupModelsCalled.push(url);
+        if (url.includes('api.groq.com')) {
+          return new Response(JSON.stringify({ error: { message: 'Rate limited' } }), { status: 429 });
+        }
+        return new Response(JSON.stringify({
+          steps: [{ type: 'model_output', content: [{ type: 'text', text: 'bad json' }] }]
+        }), { status: 200 });
+      }
+    }
+  );
+  assert.equal(backupModelsCalled.length, 2); // 1 groq + 1 gemini (no repair call on backup)
+  assert.equal(noBackupRepairRes.source, 'local-rules');
+  assert.equal(noBackupRepairRes.attempts.some((a) => a.repair === true), false);
+});
+
+test('zero secret leakage in sanitizeErrorText, /api/parse warning, attempts[], and dynamic 18s timeout warning', async () => {
+  const secretEnv = {
+    GROQ_API_KEY: 'gsk_top_secret_groq_999',
+    GEMINI_API_KEY: 'AIzaSecretGeminiKey888',
+    OPENROUTER_API_KEY: 'sk-or-v1-secret-or-777',
+    SAMBANOVA_API_KEY: 'custom_sambanova_secret_666',
+    CLOUDFLARE_API_TOKEN: 'cf_secret_tok_555'
+  };
+
+  const scrubbed = sanitizeErrorText(
+    'Failed auth Bearer gsk_top_secret_groq_999 x-goog-api-key: AIzaSecretGeminiKey888 custom_sambanova_secret_666 sk-or-v1-secret-or-777',
+    secretEnv
+  );
+  for (const val of Object.values(secretEnv)) {
+    assert.equal(scrubbed.includes(val), false);
+  }
+  assert.match(scrubbed, /\[REDACTED\]/);
+
+  // /api/parse error echo scrubbing + attempts[] + dynamic 18s timeout message
+  const leakedErrRes = await executeParseRequest(
+    { prompt: 'Gym Monday 6pm for 1h', modelId: 'sambanova/gpt-oss-120b', currentDate: '2026-12-07' },
+    { SAMBANOVA_API_KEY: 'custom_sambanova_secret_666' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: { message: 'Invalid token custom_sambanova_secret_666 and Bearer gsk_leak_123' }
+      }), { status: 401 })
+    }
+  );
+  const serialized = JSON.stringify(leakedErrRes);
+  assert.equal(serialized.includes('custom_sambanova_secret_666'), false);
+  assert.equal(serialized.includes('gsk_leak_123'), false);
+  assert.match(leakedErrRes.warning, /\[REDACTED\]/);
+  assert.ok(Array.isArray(leakedErrRes.attempts));
+  assert.ok(leakedErrRes.attempts.length >= 2);
+
+  // Timeout warning reflects dynamic 18s (not hardcoded 8s)
+  const timeoutRes = await executeParseRequest(
+    { prompt: 'Gym Monday 6pm for 1h', modelId: 'groq/openai/gpt-oss-20b', currentDate: '2026-12-07' },
+    { GROQ_API_KEY: 'gsk_timeout_secret' },
+    'http://localhost:4173',
+    {
+      fetchImpl: async () => {
+        const err = new Error('The operation timed out');
+        err.name = 'TimeoutError';
+        throw err;
+      }
+    }
+  );
+  assert.equal(timeoutRes.fallbackReason, 'timeout');
+  assert.match(timeoutRes.warning, /after 18s\b/);
+  assert.equal(/\bafter 8s\b/.test(timeoutRes.warning), false);
 });

@@ -345,7 +345,7 @@ Parse the user's natural-language request (with optional conversationHistory, ac
 Rules:
 1. Monday is dayOfWeek 0, Tuesday is 1, Wednesday is 2, Thursday is 3, Friday is 4, Saturday is 5, Sunday is 6.
 2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion.
-3. For batch/random/multi-slot scheduling requests ("create 10 random events", "3 types x 10/week", "spread across week"), emit a "generate_batch" action so the deterministic solver places conflict-free slots (never copy the prompt sentence as a title).
+3. For batch/random/multi-slot scheduling requests ("create 10 random events", "3 types x 10/week", "spread across week"), emit a "generate_batch" action so the deterministic solver places conflict-free slots (never copy the prompt sentence as a title). If activeProposal has kind="batch" (unconfirmed events NOT yet in Events #1..#N) and the user asks to modify/refine "them" or "those" (e.g. "make them shorter", "keep Fridays free"), ALWAYS re-emit "generate_batch" preserving activeProposal.groups and counts with updated durationRange/days/timeWindow—never emit an empty create or copy the sentence as a title.
 4. For bulk rescheduling ("shift all morning meetings 30m later", "clear Friday afternoon 1-6pm", "pack study into mornings"), emit a "reschedule_bulk" action with selector + strategy.
 5. Preserve explicit user facts (Unicode titles, locations, "noon"->"12:00", "midnight"->"00:00", relative dates from currentDate, overnight spans).
 6. Top-level intents: "create" | "update" | "delete" | "autofind" | "query" | "compound" | "reply" | "task".
@@ -378,7 +378,9 @@ Examples:
 5) Follow-up refinement of activeProposal ("make it 90 minutes and move to 4pm"):
 {"intent":"create","actions":[{"type":"create","items":[{"title":"Deep Work","dayOfWeek":1,"startTime":"16:00","durationMinutes":90,"category":"study","recurrence":"once"}]}]}
 6) Conversational guidance ("how should I balance my heavy Tuesday?"):
-{"intent":"reply","actions":[{"type":"reply","message":"Your Tuesday afternoon is packed. You could move one study block to Wednesday morning when you have a 2-hour gap.","suggestions":["Move Tuesday study to Wednesday morning","Show free slots this week","Pack classes in the morning"]}]}`;
+{"intent":"reply","actions":[{"type":"reply","message":"Your Tuesday afternoon is packed. You could move one study block to Wednesday morning when you have a 2-hour gap.","suggestions":["Move Tuesday study to Wednesday morning","Show free slots this week","Pack classes in the morning"]}]}
+7) Follow-up refinement of activeProposal kind="batch" ("make them shorter and keep Fridays free"):
+{"intent":"create","actions":[{"type":"generate_batch","groups":[{"title":"Pottery Studio","category":"personal","count":10,"durationMinutes":null},{"title":"Systems Study","category":"study","count":10,"durationMinutes":null},{"title":"Trail Run","category":"exercise","count":10,"durationMinutes":null}],"days":[0,1,2,3,5,6],"durationMode":"random","durationRange":[15,45],"timeWindow":[8,20],"spreadMode":"balanced","recurrence":"once","avoidConflicts":true}]}`;
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: 'object',
@@ -1626,13 +1628,31 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
     } else if (type === 'task') {
       reconciledActions.push(normalizeTaskAction(raw, llmPayload));
     } else if (type === 'create') {
+      if (Array.isArray(raw.items) && raw.items.length === 0) {
+        reconciledActions.push({ type: 'create', items: [], _emptyLlmCreate: true });
+        continue;
+      }
       const llmItems = Array.isArray(raw.items) && raw.items.length
         ? raw.items
         : (raw.event ? [raw.event] : [raw]);
+      const normalizedPrompt = prompt.trim().toLowerCase().replace(/\s+/g, ' ');
+      const looksLikeEmptyStub = llmItems.length === 1 && (() => {
+        const item = llmItems[0] || {};
+        const t = typeof item.title === 'string' ? item.title.trim() : '';
+        const noRealTitle = !t
+          || /^(?:new event|untitled(?: event)?)$/i.test(t)
+          || t.toLowerCase().replace(/\s+/g, ' ') === normalizedPrompt;
+        const hasSlot = (item.dayOfWeek !== null && item.dayOfWeek !== undefined)
+          || (Array.isArray(item.recurrenceDays) && item.recurrenceDays.length > 0)
+          || Boolean(item.date)
+          || (Array.isArray(item.dates) && item.dates.length > 0)
+          || Boolean(item.startTime);
+        return noRealTitle && !hasSlot;
+      })();
       const detItems = Array.isArray(matchingDet?.items) ? matchingDet.items : [];
-      const fallbackSingle = detItems.length === 1 && llmItems.length === 1
+      const fallbackSingle = !looksLikeEmptyStub && detItems.length === 1 && llmItems.length === 1
         ? detItems[0]
-        : (rawActions.length === 1 && llmItems.length === 1 && detItems.length <= 1
+        : (!looksLikeEmptyStub && rawActions.length === 1 && llmItems.length === 1 && detItems.length <= 1
           ? parseNaturalLanguage(prompt, context.currentDate)
           : null);
       const items = llmItems.map((item, idx) =>
@@ -1642,7 +1662,11 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
           anchorMondayIso
         )
       );
-      reconciledActions.push({ type: 'create', items });
+      reconciledActions.push({
+        type: 'create',
+        items,
+        ...(looksLikeEmptyStub ? { _emptyLlmCreate: true } : {})
+      });
     } else if (type === 'update') {
       reconciledActions.push(normalizeUpdateAction(raw, matchingDet, allEvents));
     } else if (type === 'delete') {
@@ -1674,6 +1698,9 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
   if (reconciledActions.some((a) => a._fromGenerateBatch)) {
     envelope._fromGenerateBatch = true;
   }
+  if (reconciledActions.some((a) => a._emptyLlmCreate)) {
+    envelope._emptyLlmCreate = true;
+  }
   return envelope;
 }
 
@@ -1681,12 +1708,12 @@ function stripInternalCompilerFlags(envelope) {
   if (!envelope || typeof envelope !== 'object') return envelope;
   const cleanActions = Array.isArray(envelope.actions)
     ? envelope.actions.map((a) => {
-        if (!a || typeof a !== 'object' || !('_fromGenerateBatch' in a)) return a;
-        const { _fromGenerateBatch, ...rest } = a;
+        if (!a || typeof a !== 'object' || (!('_fromGenerateBatch' in a) && !('_emptyLlmCreate' in a))) return a;
+        const { _fromGenerateBatch, _emptyLlmCreate, ...rest } = a;
         return rest;
       })
     : [];
-  const { _fromGenerateBatch, ...restEnv } = envelope;
+  const { _fromGenerateBatch, _emptyLlmCreate, ...restEnv } = envelope;
   return { ...restEnv, actions: cleanActions };
 }
 
@@ -1721,11 +1748,26 @@ function finalizeGenerativeRandomEnvelope(reconciled, deterministicEnvelope, pro
     reconciled?._fromGenerateBatch
     || (Array.isArray(reconciled?.actions) && reconciled.actions.some((a) => a?._fromGenerateBatch))
   );
+  const isEmptyLlmCreate = Boolean(
+    reconciled?._emptyLlmCreate
+    || (Array.isArray(reconciled?.actions) && reconciled.actions.some((a) => a?._emptyLlmCreate))
+  );
   const cleanReconciled = stripInternalCompilerFlags(reconciled);
 
   // Never override compiled generate_batch or non-create semantic LLM intents (reply/task/update/etc.)
   if (isCompiledBatch || ['reply', 'task', 'update', 'delete', 'autofind', 'query', 'compound'].includes(cleanReconciled?.intent)) {
     return cleanReconciled;
+  }
+
+  // Reject empty or blank-title unscheduled LLM create stubs so 1-shot schema repair / failover can recover
+  if (
+    cleanReconciled?.intent === 'create'
+    && (cleanReconciled.events.length === 0 || (isEmptyLlmCreate && cleanReconciled.events.every((e) => !e || e.clarificationNeeded)))
+  ) {
+    if (context?.activeProposal?.kind === 'batch') {
+      throw new Error('LLM JSON returned empty or unscheduled create stub while refining activeProposal kind=batch; re-emit generate_batch with updated groups, durationRange, or days, or return reply intent');
+    }
+    throw new Error('LLM JSON returned empty or unscheduled create stub without title/day/time; return a valid action or reply intent');
   }
 
   if (!isGenerativeRandomPrompt(prompt)) return cleanReconciled;
@@ -2400,6 +2442,26 @@ function buildAutoCascadeEntries(configStatus) {
   return entries;
 }
 
+function resolveSafeFallbackEnvelope(deterministicEnvelope, context) {
+  if (
+    context?.activeProposal?.kind === 'batch'
+    && deterministicEnvelope?.intent === 'create'
+    && Array.isArray(deterministicEnvelope.events)
+    && deterministicEnvelope.events.length === 1
+    && deterministicEnvelope.events[0]?.clarificationNeeded
+  ) {
+    const msg = "I couldn't apply that refinement to your open batch proposal automatically — your previous batch preview is still intact below. You can click a suggestion or restate the full constraint (e.g., counts, duration range, and days).";
+    const suggestions = [
+      'Generate 3 random event types, 10x each, 15-45m, skip Friday',
+      'Add the open batch as-is'
+    ];
+    const safeReply = buildEnvelopeFromActions([{ type: 'reply', message: msg, suggestions }], 'reply');
+    safeReply.compilerNotes = ['Preserved open batch proposal instead of rendering broken fallback create card'];
+    return safeReply;
+  }
+  return deterministicEnvelope;
+}
+
 function buildCloudSwitchWarning(primaryEntry, primaryReason, backupEntry) {
   const reasonLabel = primaryReason === 'rate_limited'
     ? 'hit a free-tier rate limit'
@@ -2568,8 +2630,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         reason: null,
         ms: Date.now() - startedAt
       });
+      const safeFallbackEnv = resolveSafeFallbackEnvelope(deterministicEnvelope, context);
       return {
-        ...deterministicEnvelope,
+        ...safeFallbackEnv,
         source: 'local-rules',
         modelId: 'local/rules',
         provider: 'local',
@@ -2578,7 +2641,7 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         fallbackReason: 'unconfigured_key',
         warning: buildFallbackWarning('unconfigured_key', entry.id, '', env),
         attempts,
-        compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
+        compilerNotes: Array.isArray(safeFallbackEnv.compilerNotes) ? safeFallbackEnv.compilerNotes : []
       };
     }
 
@@ -2724,8 +2787,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         reason: null,
         ms: 0
       });
+      const safeFallbackEnv = resolveSafeFallbackEnvelope(deterministicEnvelope, context);
       return {
-        ...deterministicEnvelope,
+        ...safeFallbackEnv,
         source: 'local-rules',
         modelId: 'local/rules',
         provider: 'local',
@@ -2734,7 +2798,7 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
         fallbackReason: primaryReason,
         warning: buildFallbackWarning(primaryReason, entry.id, primaryErr?.message, env, primaryTimeout),
         attempts,
-        compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
+        compilerNotes: Array.isArray(safeFallbackEnv.compilerNotes) ? safeFallbackEnv.compilerNotes : []
       };
     }
   }
@@ -2877,8 +2941,9 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
     reason: null,
     ms: 0
   });
+  const safeAutoFallbackEnv = resolveSafeFallbackEnvelope(deterministicEnvelope, context);
   return {
-    ...deterministicEnvelope,
+    ...safeAutoFallbackEnv,
     source: 'local-rules',
     modelId: 'local/rules',
     provider: 'local',
@@ -2887,7 +2952,7 @@ export async function executeParseRequest(body, env = {}, origin = 'http://local
     fallbackReason: lastReason,
     warning: buildFallbackWarning(lastReason, lastModelId, lastDetail, env, lastTimeoutMs),
     attempts,
-    compilerNotes: Array.isArray(deterministicEnvelope.compilerNotes) ? deterministicEnvelope.compilerNotes : []
+    compilerNotes: Array.isArray(safeAutoFallbackEnv.compilerNotes) ? safeAutoFallbackEnv.compilerNotes : []
   };
 }
 

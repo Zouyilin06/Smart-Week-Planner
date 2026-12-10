@@ -1525,3 +1525,153 @@ test('zero secret leakage in sanitizeErrorText, /api/parse warning, attempts[], 
   assert.match(timeoutRes.warning, /after 18s\b/);
   assert.equal(/\bafter 8s\b/.test(timeoutRes.warning), false);
 });
+
+test('batch follow-up refinement ("make them shorter and keep Fridays free") re-emits generate_batch, repairs empty stubs, and never emits a broken NEEDS DETAILS card', async () => {
+  const activeBatchProposal = {
+    kind: 'batch',
+    summary: JSON.stringify({
+      totalCount: 30,
+      groups: [
+        { title: 'Deep study session', category: 'study', count: 10 },
+        { title: 'Strength & gym', category: 'exercise', count: 10 },
+        { title: 'Project sprint sync', category: 'work', count: 10 }
+      ],
+      days: [0, 1, 2, 3, 4, 5, 6],
+      durationRange: [30, 90]
+    })
+  };
+  const prompt = 'ctually make them shorter and keep Fridays free';
+
+  // Case 1: Model directly re-emits generate_batch with shorter durationRange and Fridays excluded
+  const directRes = await executeParseRequest(
+    {
+      prompt,
+      modelId: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07',
+      activeProposal: activeBatchProposal
+    },
+    {
+      AI: {
+        async run() {
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'generate_batch',
+                groups: [
+                  { title: 'Deep study session', category: 'study', count: 10 },
+                  { title: 'Strength & gym', category: 'exercise', count: 10 },
+                  { title: 'Project sprint sync', category: 'work', count: 10 }
+                ],
+                days: [0, 1, 2, 3, 5, 6],
+                durationMode: 'random',
+                durationRange: [15, 45],
+                timeWindow: [8, 20],
+                spreadMode: 'balanced',
+                recurrence: 'once',
+                avoidConflicts: true
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173'
+  );
+
+  assert.equal(directRes.source, 'workers-ai+rules');
+  assert.equal(directRes.intent, 'create');
+  assert.equal(directRes.events.length, 30);
+  assert.equal(directRes.clarificationNeeded, false);
+  for (const ev of directRes.events) {
+    assert.notEqual(ev.dayOfWeek, 4, 'Friday must stay free');
+    assert.ok(ev.durationMinutes >= 15 && ev.durationMinutes <= 45);
+  }
+
+  // Case 2: Model first returns a null-title unscheduled create stub -> triggers 1-shot repair with batch hint & recovers
+  let runCalls = 0;
+  let seenRepairPrompt = '';
+  const repairedBatchRes = await executeParseRequest(
+    {
+      prompt,
+      modelId: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07',
+      activeProposal: activeBatchProposal
+    },
+    {
+      AI: {
+        async run(_model, input) {
+          runCalls += 1;
+          if (runCalls === 1) {
+            return {
+              response: {
+                intent: 'create',
+                actions: [{
+                  type: 'create',
+                  items: [{ title: null, dayOfWeek: null, startTime: null, clarificationNeeded: true }]
+                }]
+              }
+            };
+          }
+          seenRepairPrompt = input.messages[input.messages.length - 1]?.content || '';
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'generate_batch',
+                groups: [
+                  { title: 'Deep study session', category: 'study', count: 10 },
+                  { title: 'Strength & gym', category: 'exercise', count: 10 },
+                  { title: 'Project sprint sync', category: 'work', count: 10 }
+                ],
+                days: [0, 1, 2, 3, 5, 6],
+                durationMode: 'random',
+                durationRange: [15, 45]
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173'
+  );
+
+  assert.equal(runCalls, 2);
+  assert.match(seenRepairPrompt, /activeProposal kind=batch/);
+  assert.equal(repairedBatchRes.source, 'workers-ai+rules');
+  assert.equal(repairedBatchRes.events.length, 30);
+  assert.equal(repairedBatchRes.attempts[0].status, 'error');
+  assert.equal(repairedBatchRes.attempts[0].reason, 'invalid_json');
+  assert.equal(repairedBatchRes.attempts[1].repair, true);
+  assert.equal(repairedBatchRes.attempts[1].status, 'ok');
+  for (const ev of repairedBatchRes.events) {
+    assert.notEqual(ev.dayOfWeek, 4);
+  }
+
+  // Case 3: Both initial call and repair return empty stubs -> degrades safely to reply intent (never broken NEEDS DETAILS)
+  const safeFallbackRes = await executeParseRequest(
+    {
+      prompt,
+      modelId: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07',
+      activeProposal: activeBatchProposal
+    },
+    {
+      AI: {
+        async run() {
+          return { response: { intent: 'create', actions: [{ type: 'create', items: [] }] } };
+        }
+      }
+    },
+    'http://localhost:4173'
+  );
+
+  assert.equal(safeFallbackRes.source, 'local-rules');
+  assert.equal(safeFallbackRes.intent, 'reply');
+  assert.ok(safeFallbackRes.replyMessage);
+  assert.ok(Array.isArray(safeFallbackRes.suggestions) && safeFallbackRes.suggestions.length >= 1);
+  assert.equal(safeFallbackRes.events.length, 0);
+});

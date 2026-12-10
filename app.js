@@ -1967,6 +1967,15 @@ function buildConversationHistory() {
       if (baseText) parts.push(baseText);
       if (m.draft?.status === 'added') parts.push(`[Added "${m.draft.title}"]`);
       else if (m.batchDraft?.status === 'added') parts.push(`[Added ${m.batchDraft.addedCount} events]`);
+      else if (m.batchDraft?.status === 'draft') {
+        const gCounts = new Map();
+        for (const it of m.batchDraft.items || []) {
+          const t = String(it?.title || 'Event').trim();
+          gCounts.set(t, (gCounts.get(t) || 0) + 1);
+        }
+        const gDesc = [...gCounts.entries()].slice(0, 6).map(([t, c]) => `${t} x${c}`).join(', ');
+        parts.push(`[Open batch proposal: ${m.batchDraft.items?.length || 0} events (${gDesc})]`);
+      }
       else if (m.updateCard?.status === 'applied') parts.push('[Applied update]');
       else if (m.deletion?.status === 'deleted') parts.push(`[Deleted ${m.deletion.count || 1} event(s)]`);
       else if (m.compoundPlan?.status === 'applied') parts.push('[Applied compound plan]');
@@ -2000,16 +2009,49 @@ function buildActiveProposal() {
     }
 
     if (m.batchDraft?.status === 'draft') {
-      const items = (m.batchDraft.items || []).map((it) => ({
-        title: it.title,
-        days: it.days,
-        start: it.start,
-        durationMinutes: it.durationMinutes,
-        category: it.category,
-        repeat: it.repeat,
-        included: it.included
-      }));
-      const summary = JSON.stringify({ count: items.length, items: items.slice(0, 12) }).slice(0, 1200);
+      const items = m.batchDraft.items || [];
+      const groupMap = new Map();
+      const daySet = new Set();
+      let minDur = Infinity;
+      let maxDur = 0;
+      for (const it of items) {
+        const title = String(it?.title || 'Event').trim();
+        const category = it?.category || 'personal';
+        const location = typeof it?.location === 'string' ? it.location.trim() : '';
+        const key = `${title}::${category}::${location}`;
+        const existing = groupMap.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          groupMap.set(key, {
+            title,
+            category,
+            ...(location ? { location } : {}),
+            count: 1,
+            recurrence: String(it?.repeat || 'Once').toLowerCase()
+          });
+        }
+        for (const d of it?.days || []) {
+          if (Number.isInteger(d)) daySet.add(d);
+        }
+        const dur = Number(it?.durationMinutes);
+        if (Number.isFinite(dur) && dur > 0) {
+          if (dur < minDur) minDur = dur;
+          if (dur > maxDur) maxDur = dur;
+        }
+      }
+      const allGroups = [...groupMap.values()];
+      const payloadObj = {
+        totalCount: items.length,
+        groups: allGroups,
+        days: [...daySet].sort((a, b) => a - b),
+        durationRange: Number.isFinite(minDur) ? [minDur, maxDur] : [30, 90]
+      };
+      let summary = JSON.stringify(payloadObj);
+      if (summary.length > 1180) {
+        payloadObj.groups = allGroups.slice(0, 8).map((g) => ({ title: g.title, category: g.category, count: g.count }));
+        summary = JSON.stringify(payloadObj).slice(0, 1200);
+      }
       return { kind: 'batch', summary };
     }
 
@@ -4148,22 +4190,9 @@ async function sendChatMessage(overrideText) {
     input.style.height = 'auto';
   }
 
-  // Capture multi-turn memory & active proposal BEFORE dismissing old open drafts or pushing new user message
+  // Capture multi-turn memory & active proposal BEFORE pushing new user message
   const conversationHistory = buildConversationHistory();
   const activeProposal = buildActiveProposal();
-
-  // Mark open non-clarification proposals as dismissed so only the newest proposal stays live
-  for (const m of state.chatMessages) {
-    if (m.draft?.status === 'draft' && m.draft !== state.pendingClarification) {
-      m.draft.status = 'dismissed';
-    }
-    if (m.deletion?.status === 'draft') m.deletion.status = 'dismissed';
-    if (m.updateCard?.status === 'draft') m.updateCard.status = 'dismissed';
-    if (m.batchDraft?.status === 'draft') m.batchDraft.status = 'dismissed';
-    if (m.compoundPlan?.status === 'draft') m.compoundPlan.status = 'dismissed';
-    if (m.taskCard?.status === 'draft') m.taskCard.status = 'dismissed';
-  }
-  state.aiBatchDrafts = [];
 
   state.chatMessages.push({ id: makeId(), role: 'user', text });
 
@@ -4180,6 +4209,20 @@ async function sendChatMessage(overrideText) {
     if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
     else state.chatMessages.push(replyMsg);
   };
+  const dismissOpenProposals = ({ includePendingClarification = false } = {}) => {
+    for (const m of state.chatMessages) {
+      if (m.draft?.status === 'draft' && (includePendingClarification || m.draft !== state.pendingClarification)) {
+        m.draft.status = 'dismissed';
+      }
+      if (m.deletion?.status === 'draft') m.deletion.status = 'dismissed';
+      if (m.updateCard?.status === 'draft') m.updateCard.status = 'dismissed';
+      if (m.batchDraft?.status === 'draft') m.batchDraft.status = 'dismissed';
+      if (m.compoundPlan?.status === 'draft') m.compoundPlan.status = 'dismissed';
+      if (m.taskCard?.status === 'draft') m.taskCard.status = 'dismissed';
+    }
+    state.aiBatchDrafts = [];
+    if (includePendingClarification) state.pendingClarification = null;
+  };
   const dismissPendingCard = () => {
     if (!state.pendingClarification) return;
     for (const m of state.chatMessages) {
@@ -4191,8 +4234,6 @@ async function sendChatMessage(overrideText) {
   let navigatedWeek = false;
 
   if (res.intent === 'reply') {
-    state.aiDraft = null;
-    dismissPendingCard();
     const replyText = res.replyMessage || res.answer || 'Let me know how you would like to adjust your week.';
     const replySuggestions = Array.isArray(res.suggestions)
       ? res.suggestions.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
@@ -4207,8 +4248,6 @@ async function sendChatMessage(overrideText) {
       trace: buildMsgTrace(res, 'Parse trace · Reply', `engine=${res.source} | suggestions=${replySuggestions.length}`)
     });
   } else if (res.intent === 'task') {
-    state.aiDraft = null;
-    dismissPendingCard();
     const taskOp = normalizeTaskOp(res.taskAction?.op);
     const taskItems = normalizeTaskItems(res.taskAction?.items);
     if (!taskItems.length) {
@@ -4220,6 +4259,8 @@ async function sendChatMessage(overrideText) {
         trace: buildMsgTrace(res, 'Parse trace · Task', `engine=${res.source} | op=${taskOp} | items=0`)
       });
     } else {
+      dismissOpenProposals({ includePendingClarification: true });
+      state.aiDraft = null;
       const opDesc = taskOp === 'complete' ? 'complete' : (taskOp === 'auto_place' ? 'auto-place' : 'add');
       replaceTyping({
         id: `a-${Date.now()}`,
@@ -4237,21 +4278,27 @@ async function sendChatMessage(overrideText) {
       });
     }
   } else if (res.intent === 'delete') {
-    state.aiDraft = null;
-    dismissPendingCard();
     const deleteCmd = res.deleteCommand || parseDeleteCommand(text, { currentDate: toIsoDate(new Date()) });
+    const deleteReply = buildDeleteReply(deleteCmd, {
+      fallbackHtml,
+      source: res.source,
+      trace: buildMsgTrace(res, 'Parse trace · Delete', `engine=${res.source}`)
+    });
+    if (deleteReply.deletion) {
+      dismissOpenProposals({ includePendingClarification: true });
+      state.aiDraft = null;
+    }
     replaceTyping({
       id: makeId(),
-      ...buildDeleteReply(deleteCmd, {
-        fallbackHtml,
-        source: res.source,
-        trace: buildMsgTrace(res, 'Parse trace · Delete', `engine=${res.source}`)
-      })
+      ...deleteReply
     });
   } else if (res.intent === 'compound') {
-    state.aiDraft = null;
-    dismissPendingCard();
     const plan = buildCompoundPlan(res.actions, res.source);
+    const activeCount = plan.steps.filter((s) => !s.skipped).length;
+    if (activeCount > 0) {
+      dismissOpenProposals({ includePendingClarification: true });
+      state.aiDraft = null;
+    }
     const previewDrafts = [];
     for (const step of plan.steps) {
       if (step.skipped) continue;
@@ -4273,8 +4320,9 @@ async function sendChatMessage(overrideText) {
         }
       }
     }
-    state.aiBatchDrafts = previewDrafts.map((d) => ({ ...d, included: true }));
-    const activeCount = plan.steps.filter((s) => !s.skipped).length;
+    if (activeCount > 0) {
+      state.aiBatchDrafts = previewDrafts.map((d) => ({ ...d, included: true }));
+    }
     replaceTyping({
       id: `a-${Date.now()}`,
       role: 'assistant',
@@ -4286,8 +4334,6 @@ async function sendChatMessage(overrideText) {
       trace: buildMsgTrace(res, `Parse trace · Compound (${plan.steps.length} steps)`, `engine=${res.source} | steps=${plan.steps.map((s) => s.type).join(' -> ')}`)
     });
   } else if (res.intent === 'query') {
-    state.aiDraft = null;
-    dismissPendingCard();
     const replySuggestions = Array.isArray(res.suggestions)
       ? res.suggestions.filter((s) => typeof s === 'string' && s.trim()).slice(0, 4)
       : [];
@@ -4302,12 +4348,10 @@ async function sendChatMessage(overrideText) {
       trace: buildMsgTrace(res, 'Parse trace · Schedule query', `engine=${res.source} | queryType=${res.queryType || 'agenda'} | hits=${res.suggestedSlots?.length || res.matchedEvents?.length || 0}`)
     });
   } else if (res.intent === 'update') {
-    dismissPendingCard();
     const rawUpdates = Array.isArray(res.updates) && res.updates.length
       ? res.updates
       : (res.update ? [res.update] : []);
     if (res.clarificationNeeded || !rawUpdates.length) {
-      state.aiDraft = null;
       replaceTyping({
         id: `a-${Date.now()}`,
         role: 'assistant',
@@ -4316,6 +4360,7 @@ async function sendChatMessage(overrideText) {
         trace: buildMsgTrace(res, 'Parse trace · Update clarification', `engine=${res.source}`)
       });
     } else {
+      dismissOpenProposals({ includePendingClarification: true });
       const normalizedItems = rawUpdates.map(normalizeUpdateItem);
       if (normalizedItems.length === 1) {
         const first = normalizedItems[0];
@@ -4363,8 +4408,8 @@ async function sendChatMessage(overrideText) {
       });
     }
   } else if (res.intent === 'create' && Array.isArray(res.events) && res.events.length > 1) {
+    dismissOpenProposals({ includePendingClarification: true });
     state.aiDraft = null;
-    dismissPendingCard();
     const batchItems = res.events.map((ev) => ({ ...parsedToDraft(ev), included: true }));
     const readyBatch = batchItems.filter((x) => draftIsReady(x));
     for (const bd of readyBatch) {
@@ -4395,8 +4440,12 @@ async function sendChatMessage(overrideText) {
       dismissPendingCard();
       draft = mergeFollowUpDraft(prevPending, parsed);
     } else {
-      dismissPendingCard();
       draft = parsedToDraft(parsed);
+    }
+
+    const willReplaceOpenProposals = draftIsReady(draft) || !state.chatMessages.some((m) => m.batchDraft?.status === 'draft');
+    if (willReplaceOpenProposals) {
+      dismissOpenProposals({ includePendingClarification: true });
     }
 
     if (draftIsReady(draft) && ensureWeekVisibleForDraft(draft)) {
@@ -4429,7 +4478,7 @@ async function sendChatMessage(overrideText) {
     if (draftIsReady(draft)) {
       state.aiDraft = draft;
       state.pendingClarification = null;
-    } else {
+    } else if (willReplaceOpenProposals) {
       state.aiDraft = null;
       state.pendingClarification = draft;
     }

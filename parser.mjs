@@ -712,7 +712,9 @@ function buildUnifiedEnvelope(actions, fallbackEvent = null) {
     suggestedSlots: [],
     matchedEvents: [],
     clarificationNeeded: false,
-    clarificationQuestion: null
+    clarificationQuestion: null,
+    replyMessage: null,
+    suggestions: []
   };
 
   if (primary.type === 'create') {
@@ -747,6 +749,9 @@ function buildUnifiedEnvelope(actions, fallbackEvent = null) {
     base.answer = primary.answer || '';
     base.suggestedSlots = primary.suggestedSlots || [];
     base.matchedEvents = primary.matchedEvents || [];
+  } else if (primary.type === 'reply') {
+    base.replyMessage = primary.message || '';
+    base.suggestions = Array.isArray(primary.suggestions) ? primary.suggestions : [];
   }
 
   return base;
@@ -1761,10 +1766,23 @@ export function matchEventsForDeleteCommand(command, events = []) {
   return { matched, unmatchedLabels, selectAll };
 }
 
+export function detectDensityAdjustmentIntent(text) {
+  const s = String(text || '').trim();
+  if (!s || s.split(/\s+/).length > 8) return null;
+  if (extractTimeRange(s).start !== null) return null;
+  if (extractDateAndDayInfo(s, new Date()).days.length > 0) return null;
+  if (/^(?:(?:please|make\s+it|add|need|give\s+me|a\s+bit|way|much|even)\s+)*(?:more\s+density|higher\s+density|increase\s+density|boost\s+density|more\s+dense|denser|busier|more\s+packed|fuller\s+(?:week|schedule))\b/i.test(s)) {
+    return 'more';
+  }
+  if (/^(?:(?:please|make\s+it|a\s+bit|way|much)\s+)*(?:less\s+density|lower\s+density|reduce\s+density|less\s+dense|less\s+crowded|less\s+busy|lighter\s+(?:week|schedule)|sparser|too\s+(?:crowded|busy|packed|dense))\b/i.test(s)) {
+    return 'less';
+  }
+  return null;
+}
+
 export function isGenerativeRandomPrompt(text) {
   const s = String(text || '').trim();
   if (!s) return false;
-  if (!/\b(?:random|randomly|arbitrary|mock|dummy|sample)\b/i.test(s)) return false;
   if (
     extractTimeRange(s).start !== null &&
     !/\brandom(?:ly)?\s+(?:assigned\s+|chosen\s+|picked\s+)?(?:days?|dates?|times?|slots?|hours?|lengths?|durations?|events?|types?|kinds?)\b/i.test(s)
@@ -1772,11 +1790,20 @@ export function isGenerativeRandomPrompt(text) {
     return false;
   }
 
-  const hasTypedCount = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:(?:random|different|various|distinct|unique|sample|mock|dummy|types?|kinds?|category|categories|of|[a-z]+)\s+){0,5}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i.test(s);
+  const hasGenericMoreOrBulkEvents =
+    /^(?:(?:please|can you|could you|would you)\s+)*(?:add|create|generate|make|populate|fill|schedule|put)\b.*\b(?:more\s+events|(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:more\s+)?(?:events?|activities|items?|blocks?|sessions?))\b/i.test(s)
+    || /\b(?:add|generate|create|schedule)\s+(?:(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\s+)?more\b(?:\s+to\s+(?:the\s+|my\s+)?(?:schedule|week|calendar))?/i.test(s);
+  if (hasGenericMoreOrBulkEvents && (extractDateAndDayInfo(s, new Date()).days.length === 0 || /\bmore\b/i.test(s))) {
+    return true;
+  }
+
+  if (!/\b(?:random|randomly|arbitrary|mock|dummy|sample|varying|varied)\b/i.test(s)) return false;
+
+  const hasTypedCount = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?:(?:random|different|various|varied|varying|distinct|unique|sample|mock|dummy|types?|kinds?|category|categories|of|[a-z]+)\s+){0,5}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i.test(s);
   const hasRandomDimension = /\brandom(?:ly)?\s+(?:assigned\s+|chosen\s+|picked\s+|spread\s+)?(?:days?|dates?|times?|slots?|hours?|schedules?|lengths?|durations?)\b/i.test(s)
     || /\brandom\s+time\s+and\s+lengths?\b/i.test(s);
-  const hasSpreadRandom = /\b(?:spread|scatter|distribute)\b[\s\S]*\brandom\b/i.test(s)
-    || /\brandom\b[\s\S]*\b(?:spread|scatter|distribute)\b/i.test(s);
+  const hasSpreadRandom = /\b(?:spread|scatter|distribute)\b[\s\S]*\b(?:random|varying|varied|around)\b/i.test(s)
+    || /\b(?:random|varying|varied)\b[\s\S]*\b(?:spread|scatter|distribute)\b/i.test(s);
   const hasGenerateRandomVerb = /^(?:(?:please|can you|could you|would you)\s+)*(?:add|create|generate|make|schedule|populate|fill|build)\b.*\b(?:random|sample|mock|dummy)\s+(?:(?:types?|kinds?)\s+(?:of\s+)?)?(?:events?|schedule|week|timetable|calendar|activities|sessions?|blocks?|tasks?)\b/i.test(s);
   return hasTypedCount || hasRandomDimension || hasSpreadRandom || hasGenerateRandomVerb;
 }
@@ -1874,9 +1901,11 @@ function handleGenerativeRandomCreate(text, now, context = {}) {
   }
 
   // 2. Extract number of distinct event types (K) from remaining text
-  const countRegex = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?!minutes?|mins?|hours?|hrs?|days?|weeks?|times?\b)(?:(?:random|different|various|distinct|unique|sample|mock|dummy|types?|kinds?|categories|category|of|[a-z]+)\s+){0,5}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i;
-  const countMatch = textForTypeCount.match(countRegex);
-  const parsedCount = countMatch ? Math.round(numberValue(countMatch[1])) : (perEventOccurrences > 1 ? 3 : 5);
+  const isDensityMore = detectDensityAdjustmentIntent(text) === 'more';
+  const countRegex = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+(?!minutes?|mins?|hours?|hrs?|days?|weeks?|times?\b)(?:(?:more|random|different|various|varied|varying|distinct|unique|sample|mock|dummy|types?|kinds?|categories|category|of|[a-z]+)\s+){0,5}(?:events?|items?|activities|blocks?|sessions?|tasks?|classes|workouts?|meetings?|lectures?)\b/i;
+  const moreCountRegex = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+more\b/i;
+  const countMatch = textForTypeCount.match(countRegex) || textForTypeCount.match(moreCountRegex);
+  const parsedCount = countMatch ? Math.round(numberValue(countMatch[1])) : (perEventOccurrences > 1 ? 3 : (isDensityMore ? 10 : 5));
   const typeCount = Math.max(1, Math.min(30, Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 5));
 
   const MAX_GENERATIVE_ITEMS = 60;
@@ -1890,8 +1919,9 @@ function handleGenerativeRandomCreate(text, now, context = {}) {
   const candidateDays = dateInfo.days.length ? dateInfo.days : [0, 1, 2, 3, 4, 5, 6];
   const explicitDuration = extractDuration(text);
   const wantsRandomDuration = !explicitDuration && (
-    /\brandom(?:ly)?\s+(?:[a-z]+\s+(?:and|&)\s+)?(?:lengths?|durations?|spans?)\b/i.test(text)
-    || /\b(?:varied|different|varying|arbitrary)\s+(?:lengths?|durations?)\b/i.test(text)
+    isDensityMore
+    || /\brandom(?:ly)?\s+(?:[a-z]+\s+(?:and|&)\s+)?(?:lengths?|durations?|spans?)\b/i.test(text)
+    || /\b(?:varying|varied|different|arbitrary)\b[\s\S]{0,25}\b(?:lengths?|durations?|spans?)\b/i.test(text)
     || /\btime\s+and\s+lengths?\b/i.test(text)
   );
   const recurrence = perEventOccurrences > 1 ? 'once' : extractRecurrence(text, null);
@@ -2076,6 +2106,20 @@ function handleGenerativeRandomCreate(text, now, context = {}) {
 
 function parseSingleCommandClause(clause, now, context) {
   const text = String(clause || '').trim();
+  const densityDir = detectDensityAdjustmentIntent(text);
+  if (densityDir === 'more') {
+    return handleGenerativeRandomCreate(text, now, context);
+  }
+  if (densityDir === 'less') {
+    return {
+      action: {
+        type: 'reply',
+        message: 'Tell me how you would like to lighten your week, or pick a quick adjustment below.',
+        suggestions: ['Clear Friday afternoon', 'Delete all personal events', 'Keep weekends free']
+      },
+      fallbackEvent: null
+    };
+  }
   if (isGenerativeRandomPrompt(text)) {
     return handleGenerativeRandomCreate(text, now, context);
   }

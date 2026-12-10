@@ -1675,3 +1675,108 @@ test('batch follow-up refinement ("make them shorter and keep Fridays free") re-
   assert.ok(Array.isArray(safeFallbackRes.suggestions) && safeFallbackRes.suggestions.length >= 1);
   assert.equal(safeFallbackRes.events.length, 0);
 });
+
+test('normalized stub guard catches raw hasSlot false positives ("date" without time, "null" string) while preserving partial single events', async () => {
+  // Case 1: Echoed post-commit adjustment "more density" with raw `date` + `recurrenceDays: [null]` + `startTime: "null"` -> triggers 1-shot repair & recovers
+  let densityCalls = 0;
+  const resDensity = await executeParseRequest(
+    {
+      prompt: 'more density',
+      modelId: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07',
+      conversationHistory: [
+        { role: 'user', content: 'generate 10 random events' },
+        { role: 'assistant', content: 'Added 10 events' }
+      ]
+    },
+    {
+      AI: {
+        async run() {
+          densityCalls += 1;
+          if (densityCalls === 1) {
+            return {
+              response: {
+                intent: 'create',
+                actions: [{
+                  type: 'create',
+                  items: [{
+                    title: 'more density',
+                    date: '2026-12-10',
+                    recurrenceDays: [null],
+                    startTime: 'null',
+                    clarificationNeeded: true
+                  }]
+                }]
+              }
+            };
+          }
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'generate_batch',
+                groups: [
+                  { title: 'Deep Study', category: 'study', count: 5 },
+                  { title: 'Evening Run', category: 'exercise', count: 5 }
+                ],
+                durationMode: 'random',
+                durationRange: [30, 75]
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173'
+  );
+
+  assert.equal(densityCalls, 2);
+  assert.equal(resDensity.source, 'workers-ai+rules');
+  assert.equal(resDensity.events.length, 10);
+  assert.equal(resDensity.attempts[0].status, 'error');
+  assert.equal(resDensity.attempts[0].reason, 'invalid_json');
+  assert.equal(resDensity.attempts[1].repair, true);
+  assert.equal(resDensity.attempts[1].status, 'ok');
+
+  // Case 2: Genuine partial single-event "Study chemistry" still renders NEEDS DETAILS without unnecessary repair
+  let partialCalls = 0;
+  const resPartial = await executeParseRequest(
+    {
+      prompt: 'Study chemistry',
+      modelId: 'workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07'
+    },
+    {
+      AI: {
+        async run() {
+          partialCalls += 1;
+          return {
+            response: {
+              intent: 'create',
+              actions: [{
+                type: 'create',
+                items: [{
+                  title: 'Study chemistry',
+                  dayOfWeek: null,
+                  startTime: null,
+                  durationMinutes: 60,
+                  category: 'study',
+                  clarificationNeeded: true
+                }]
+              }]
+            }
+          };
+        }
+      }
+    },
+    'http://localhost:4173'
+  );
+
+  assert.equal(partialCalls, 1);
+  assert.equal(resPartial.source, 'workers-ai+rules');
+  assert.equal(resPartial.intent, 'create');
+  assert.equal(resPartial.event.title, 'Study chemistry');
+  assert.equal(resPartial.clarificationNeeded, true);
+});

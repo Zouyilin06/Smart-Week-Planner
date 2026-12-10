@@ -345,7 +345,7 @@ Parse the user's natural-language request (with optional conversationHistory, ac
 Rules:
 1. Monday is dayOfWeek 0, Tuesday is 1, Wednesday is 2, Thursday is 3, Friday is 4, Saturday is 5, Sunday is 6.
 2. Never invent or guess missing start times, days, or durations for specific user events—set missing fields to null and set clarificationNeeded: true with a concise clarificationQuestion.
-3. For batch/random/multi-slot scheduling requests ("create 10 random events", "3 types x 10/week", "spread across week"), emit a "generate_batch" action so the deterministic solver places conflict-free slots (never copy the prompt sentence as a title). If activeProposal has kind="batch" (unconfirmed events NOT yet in Events #1..#N) and the user asks to modify/refine "them" or "those" (e.g. "make them shorter", "keep Fridays free"), ALWAYS re-emit "generate_batch" preserving activeProposal.groups and counts with updated durationRange/days/timeWindow—never emit an empty create or copy the sentence as a title.
+3. For batch/random/multi-slot scheduling requests ("create 10 random events", "3 types x 10/week", "spread across week", "add 10 more events"), emit a "generate_batch" action so the deterministic solver places conflict-free slots (never copy the prompt sentence as a title). If activeProposal has kind="batch" (unconfirmed events NOT yet in Events #1..#N) and the user asks to modify/refine "them" or "those" (e.g. "make them shorter", "keep Fridays free"), ALWAYS re-emit "generate_batch" preserving activeProposal.groups and counts with updated durationRange/days/timeWindow—never emit an empty create or copy the sentence as a title. If the user sends a short schedule-adjustment follow-up after prior turns (e.g. "more density", "busier", "less crowded", "too empty"), emit "generate_batch" (adding 10 varied conflict-free events), "reschedule_bulk", or "reply" with suggestions—NEVER emit a single "create" event titled with their phrase.
 4. For bulk rescheduling ("shift all morning meetings 30m later", "clear Friday afternoon 1-6pm", "pack study into mornings"), emit a "reschedule_bulk" action with selector + strategy.
 5. Preserve explicit user facts (Unicode titles, locations, "noon"->"12:00", "midnight"->"00:00", relative dates from currentDate, overnight spans).
 6. Top-level intents: "create" | "update" | "delete" | "autofind" | "query" | "compound" | "reply" | "task".
@@ -380,7 +380,9 @@ Examples:
 6) Conversational guidance ("how should I balance my heavy Tuesday?"):
 {"intent":"reply","actions":[{"type":"reply","message":"Your Tuesday afternoon is packed. You could move one study block to Wednesday morning when you have a 2-hour gap.","suggestions":["Move Tuesday study to Wednesday morning","Show free slots this week","Pack classes in the morning"]}]}
 7) Follow-up refinement of activeProposal kind="batch" ("make them shorter and keep Fridays free"):
-{"intent":"create","actions":[{"type":"generate_batch","groups":[{"title":"Pottery Studio","category":"personal","count":10,"durationMinutes":null},{"title":"Systems Study","category":"study","count":10,"durationMinutes":null},{"title":"Trail Run","category":"exercise","count":10,"durationMinutes":null}],"days":[0,1,2,3,5,6],"durationMode":"random","durationRange":[15,45],"timeWindow":[8,20],"spreadMode":"balanced","recurrence":"once","avoidConflicts":true}]}`;
+{"intent":"create","actions":[{"type":"generate_batch","groups":[{"title":"Pottery Studio","category":"personal","count":10,"durationMinutes":null},{"title":"Systems Study","category":"study","count":10,"durationMinutes":null},{"title":"Trail Run","category":"exercise","count":10,"durationMinutes":null}],"days":[0,1,2,3,5,6],"durationMode":"random","durationRange":[15,45],"timeWindow":[8,20],"spreadMode":"balanced","recurrence":"once","avoidConflicts":true}]}
+8) Short post-commit density follow-up ("more density"):
+{"intent":"create","actions":[{"type":"generate_batch","groups":[{"title":"Deep Study Block","category":"study","count":4,"durationMinutes":null},{"title":"Strength & Gym","category":"exercise","count":3,"durationMinutes":null},{"title":"Project Sprint","category":"work","count":3,"durationMinutes":null}],"days":[0,1,2,3,4,5,6],"durationMode":"random","durationRange":[30,90],"timeWindow":[8,20],"spreadMode":"balanced","recurrence":"once","avoidConflicts":true}]}`;
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: 'object',
@@ -1638,16 +1640,17 @@ export function reconcileActionWithRules(llmPayload, deterministicEnvelope, prom
       const normalizedPrompt = prompt.trim().toLowerCase().replace(/\s+/g, ' ');
       const looksLikeEmptyStub = llmItems.length === 1 && (() => {
         const item = llmItems[0] || {};
-        const t = typeof item.title === 'string' ? item.title.trim() : '';
-        const noRealTitle = !t
-          || /^(?:new event|untitled(?: event)?)$/i.test(t)
-          || t.toLowerCase().replace(/\s+/g, ' ') === normalizedPrompt;
-        const hasSlot = (item.dayOfWeek !== null && item.dayOfWeek !== undefined)
-          || (Array.isArray(item.recurrenceDays) && item.recurrenceDays.length > 0)
-          || Boolean(item.date)
-          || (Array.isArray(item.dates) && item.dates.length > 0)
-          || Boolean(item.startTime);
-        return noRealTitle && !hasSlot;
+        const rawNormalized = normalizeCreateItem(item, null, anchorMondayIso);
+        if (rawNormalized.startTime) return false;
+        const rawTitle = typeof item.title === 'string' ? item.title.trim() : '';
+        const isBlankTitle = !rawTitle || /^(?:new event|untitled(?: event)?)$/i.test(rawTitle);
+        const hasHistory = Array.isArray(context?.conversationHistory) && context.conversationHistory.length > 0;
+        const isEchoedFollowUpOrCommand = rawTitle.toLowerCase().replace(/\s+/g, ' ') === normalizedPrompt && (
+          Boolean(context?.activeProposal)
+          || (hasHistory && /\b(?:more|less|shorter|longer|denser|density|busier|lighter|crowded|scatter|spread|again|different|another|them|those|these|keep|free|clear|pack|earlier|later)\b/i.test(prompt))
+          || /^(?:please\s+)?(?:add\s+more|create\s+more|generate\s+more|more\s+density|less\s+density|make\s+it|keep\s+|too\s+(?:empty|busy|crowded|sparse))\b/i.test(prompt)
+        );
+        return isBlankTitle || isEchoedFollowUpOrCommand;
       })();
       const detItems = Array.isArray(matchingDet?.items) ? matchingDet.items : [];
       const fallbackSingle = !looksLikeEmptyStub && detItems.length === 1 && llmItems.length === 1

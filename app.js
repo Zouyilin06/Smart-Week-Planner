@@ -2207,54 +2207,89 @@ async function parseEventPrompt(prompt, options = {}) {
     });
   }
 
-  try {
-    const response = await fetch('/api/parse', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!response.ok) throw new Error('Parser unavailable');
-    const data = await response.json();
-    const source = data.source || 'local-rules';
-    const badge = document.getElementById('chatEngineBadge');
-    if (badge) {
-      badge.textContent = formatEngineBadge(source);
+  const fetchStartedAt = Date.now();
+  let lastStatus = null;
+  let lastErrorDetail = '';
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch('/api/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        lastStatus = response.status;
+        lastErrorDetail = `HTTP ${response.status}`;
+        if (response.status >= 500 && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 350));
+          continue;
+        }
+        throw new Error(lastErrorDetail);
+      }
+      const data = await response.json();
+      const source = data.source || 'local-rules';
+      const badge = document.getElementById('chatEngineBadge');
+      if (badge) {
+        badge.textContent = formatEngineBadge(source);
+      }
+      const event = data.event ? { ...data.event, source } : null;
+      const events = Array.isArray(data.events) ? data.events.map((ev) => ({ ...ev, source })) : (event ? [event] : []);
+      const updates = Array.isArray(data.updates) && data.updates.length
+        ? data.updates
+        : (data.update ? [data.update] : []);
+      return {
+        ...data,
+        intent: data.intent || 'create',
+        actions: Array.isArray(data.actions) ? data.actions : [],
+        event,
+        events,
+        update: data.update || updates[0] || null,
+        updates,
+        replyMessage: data.replyMessage ?? null,
+        suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+        taskAction: data.taskAction ?? null,
+        attempts: Array.isArray(data.attempts) ? data.attempts : [],
+        compilerNotes: Array.isArray(data.compilerNotes) ? data.compilerNotes : [],
+        source
+      };
+    } catch (err) {
+      if (!lastErrorDetail && err?.message) {
+        lastErrorDetail = String(err.message);
+      }
+      if (attempt === 0 && !lastStatus) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        continue;
+      }
     }
-    const event = data.event ? { ...data.event, source } : null;
-    const events = Array.isArray(data.events) ? data.events.map((ev) => ({ ...ev, source })) : (event ? [event] : []);
-    const updates = Array.isArray(data.updates) && data.updates.length
-      ? data.updates
-      : (data.update ? [data.update] : []);
-    return {
-      ...data,
-      intent: data.intent || 'create',
-      actions: Array.isArray(data.actions) ? data.actions : [],
-      event,
-      events,
-      update: data.update || updates[0] || null,
-      updates,
-      replyMessage: data.replyMessage ?? null,
-      suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
-      taskAction: data.taskAction ?? null,
-      attempts: Array.isArray(data.attempts) ? data.attempts : [],
-      compilerNotes: Array.isArray(data.compilerNotes) ? data.compilerNotes : [],
-      source
-    };
-  } catch {
-    const badge = document.getElementById('chatEngineBadge');
-    if (badge) badge.textContent = 'Local rules';
-    const localRes = parsePlannerCommand(prompt, payload);
-    return normalizeLocalPlannerResponse(localRes, prompt, payload, {
-      source: 'local-rules',
-      modelId: 'local/rules',
-      provider: 'local',
-      fallbackUsed: true,
-      fallbackReason: 'provider_error',
-      warning: 'Offline or server unreachable — used local rules.',
-      attempts: [],
-      compilerNotes: []
-    });
   }
+
+  const badge = document.getElementById('chatEngineBadge');
+  if (badge) badge.textContent = 'Local rules';
+  const localRes = parsePlannerCommand(prompt, payload);
+  const elapsedMs = Date.now() - fetchStartedAt;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const warningText = offline
+    ? 'Browser is offline — used local rules.'
+    : lastStatus
+      ? `AI server returned HTTP ${lastStatus} — used local rules.`
+      : `Could not reach AI server (${lastErrorDetail || 'network error'}) — used local rules.`;
+  return normalizeLocalPlannerResponse(localRes, prompt, payload, {
+    source: 'local-rules',
+    modelId: 'local/rules',
+    provider: 'local',
+    fallbackUsed: true,
+    fallbackReason: 'provider_error',
+    warning: warningText,
+    attempts: [{
+      modelId: selectedModelId,
+      provider: 'network',
+      status: 'error',
+      reason: offline ? 'offline' : (lastStatus ? `http_${lastStatus}` : 'network_error'),
+      ms: elapsedMs
+    }],
+    compilerNotes: []
+  });
 }
 
 function buildFallbackNoticeHtml(res) {

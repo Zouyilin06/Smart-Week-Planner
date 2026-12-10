@@ -811,3 +811,78 @@ test('Generative K types x M weekly occurrences with random time and length prod
   assert.equal(explicitGen.event.startTime, '15:00');
   assert.equal(explicitGen.event.durationMinutes, 45);
 });
+
+test('Generative varying lengths, generic "10 more" fallback, and short density adjustments', () => {
+  // 1. "varying time start and length" generates 10 events with varied lengths
+  const resVarying = parsePlannerCommand(
+    'generate 10 random types of event with varying time start and length scatter them around the schedule',
+    { currentDate: '2026-12-10', weekStart: '2026-12-07', startHour: 8, endHour: 20 }
+  );
+  assert.equal(resVarying.intent, 'create');
+  assert.equal(resVarying.events.length, 10);
+  assert.equal(resVarying.clarificationNeeded, false);
+  const varyingDurs = new Set(resVarying.events.map((e) => e.durationMinutes));
+  assert.ok(varyingDurs.size >= 3, `Expected varied durations, got ${varyingDurs.size}`);
+
+  // Build existing schedule from first 10 events
+  const existingOccs = resVarying.events.map((ev, i) => {
+    const [hh, mm] = ev.startTime.split(':').map(Number);
+    return {
+      id: `ex-${i}`,
+      title: ev.title,
+      day: ev.dayOfWeek,
+      start: hh + mm / 60,
+      duration: ev.durationMinutes / 60,
+      repeat: 'Once',
+      category: ev.category
+    };
+  });
+
+  // 2. "add more events to the schedule 10 more to be exact" works offline without word "random" and avoids existing 10 events
+  const resMore10 = parsePlannerCommand(
+    'add more events to the schedule 10 more to be exact',
+    {
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07',
+      startHour: 8,
+      endHour: 20,
+      scheduleContext: existingOccs
+    }
+  );
+  assert.equal(resMore10.intent, 'create');
+  assert.equal(resMore10.events.length, 10);
+  assert.equal(resMore10.clarificationNeeded, false);
+  for (const ev of resMore10.events) {
+    assert.equal(/to be exact/i.test(ev.title), false);
+    const [hh, mm] = ev.startTime.split(':').map(Number);
+    const s = hh + mm / 60;
+    const e = s + ev.durationMinutes / 60;
+    const clashes = existingOccs.some((o) => o.day === ev.dayOfWeek && o.start < e - 0.001 && o.start + o.duration > s + 0.001);
+    assert.equal(clashes, false, 'Generated event collided with existing schedule');
+  }
+
+  // 3. "more density" locally generates 10 varied non-overlapping events (never NEEDS DETAILS card)
+  const resDensityMore = parsePlannerCommand(
+    'more density',
+    {
+      currentDate: '2026-12-10',
+      weekStart: '2026-12-07',
+      startHour: 8,
+      endHour: 20,
+      scheduleContext: existingOccs
+    }
+  );
+  assert.equal(resDensityMore.intent, 'create');
+  assert.equal(resDensityMore.events.length, 10);
+  assert.equal(resDensityMore.clarificationNeeded, false);
+  assert.equal(resDensityMore.events.some((ev) => /more density/i.test(ev.title)), false);
+
+  // 4. "less crowded" produces reply intent with clickable suggestions
+  const resDensityLess = parsePlannerCommand(
+    'less crowded',
+    { currentDate: '2026-12-10', weekStart: '2026-12-07' }
+  );
+  assert.equal(resDensityLess.intent, 'reply');
+  assert.ok(resDensityLess.replyMessage);
+  assert.ok(Array.isArray(resDensityLess.suggestions) && resDensityLess.suggestions.length >= 2);
+});

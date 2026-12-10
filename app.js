@@ -51,6 +51,42 @@ const CATEGORIES = [
 ];
 
 const BASE_WORLD_META = {
+  m: {
+    key: 'm',
+    label: 'M · Cron Precision',
+    shortLabel: 'M · Cron',
+    dna: 'Cron / Linear Instrument · 5% Hairline Grid · Inter Tabular · Single Ember',
+    lightBg: '#f7f7f6',
+    darkBg: '#0b0c0e',
+    dragSpring: { stiffness: 920, damping: 60, liftScale: 1.015, maxTilt: 0, tiltFactor: 0, settleMs: 140 }
+  },
+  n: {
+    key: 'n',
+    label: 'N · Braun / Rams Grid',
+    shortLabel: 'N · Braun',
+    dna: 'Dieter Rams · Ulm Functionalism · Zero Shadow · IBM Plex Mono',
+    lightBg: '#f2f0ec',
+    darkBg: '#161514',
+    dragSpring: { stiffness: 1000, damping: 66, liftScale: 1.01, maxTilt: 0, tiltFactor: 0, settleMs: 120 }
+  },
+  o: {
+    key: 'o',
+    label: 'O · Paper & Ink Folio',
+    shortLabel: 'O · Folio',
+    dna: 'Hobonichi / Things 3 · Tomoe Paper · Newsreader & DM Sans · Quiet Ink',
+    lightBg: '#f6f3ec',
+    darkBg: '#16171b',
+    dragSpring: { stiffness: 520, damping: 38, liftScale: 1.02, maxTilt: 0.6, tiltFactor: 0.0012, settleMs: 190 }
+  },
+  p: {
+    key: 'p',
+    label: 'P · Cupertino Native',
+    shortLabel: 'P · Native',
+    dna: 'macOS Sequoia / Apple HIG · Native SF Stack · Borderless Toolbar · Specular Pills',
+    lightBg: '#f5f5f7',
+    darkBg: '#1c1c1e',
+    dragSpring: { stiffness: 720, damping: 46, liftScale: 1.02, maxTilt: 0, tiltFactor: 0, settleMs: 160 }
+  },
   e: { key: 'e', label: 'E · Solari Terminal', dna: 'Split-Flap Departure Board · Swiss Clockwork · Bricolage · Mechanical Detent', lightBg: '#efeae0', darkBg: '#111214' },
   f: { key: 'f', label: 'F · Liquid Chrome', dna: 'Iridescent Mercury Shader · Titanium Capsule · Bungee Shade · Surface Tension', lightBg: '#e8ecf2', darkBg: '#090a0f' },
   g: { key: 'g', label: 'G · Kintsugi Ink', dna: 'Sumi-e Wash & Gold Veins · Asymmetric Folio · Shippori Mincho · Calligraphy Silk', lightBg: '#f7f3eb', darkBg: '#121110' },
@@ -107,6 +143,10 @@ function resolveWorldStyleMeta(key) {
 }
 
 const UI_STYLES = [
+  resolveWorldStyleMeta('m'),
+  resolveWorldStyleMeta('n'),
+  resolveWorldStyleMeta('o'),
+  resolveWorldStyleMeta('p'),
   { key: 'a', label: 'A · Astral HUD', dna: 'Starfield Astrolabe · Octagonal Sci-Fi HUD · Orbitron · Zero-G Lock', lightBg: '#eaf1fb', darkBg: '#040711' },
   { key: 'b', label: 'B · Punk Zine', dna: 'Kinetic Marquee · Acid Risograph · Hard Ink Stamps · Sticker Slap', lightBg: '#fffdf2', darkBg: '#0b0b0d' },
   { key: 'c', label: 'C · OP-1 Synth', dna: 'CNC Aluminum Chassis · Left OLED Sequencer · 3D Keycaps · Detent Click', lightBg: '#c6cbc4', darkBg: '#0b0c0e' },
@@ -121,7 +161,7 @@ const UI_STYLES = [
   resolveWorldStyleMeta('l')
 ];
 
-const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']);
+const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p']);
 
 function getDragSpringProfile() {
   const styleKey = state.settings.uiStyle;
@@ -151,13 +191,23 @@ const DEFAULT_SETTINGS = {
   name: 'Alex',
   initials: 'AM',
   theme: 'system', // 'system' | 'light' | 'dark'
-  uiStyle: 'a', // 'a'..'l' | 'organic'
-  styleBarCollapsed: false,
+  uiStyle: 'm', // 'm'..'p' | 'a'..'l' | 'organic'
+  styleBarCollapsed: true,
   timeFormat: '12h', // '12h' | '24h'
   weekStart: 'mon', // 'mon' | 'sun'
   startHour: 8,
   endHour: 20,
   aiModel: 'auto'
+};
+
+const UI_ICONS = {
+  sun: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>',
+  moon: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8Z"/></svg>',
+  repeat: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5.5H5a2.5 2.5 0 0 0-2.5 2.5v.5"/><path d="m10.5 3.5 2 2-2 2"/><path d="M3.5 10.5H11a2.5 2.5 0 0 0 2.5-2.5v-.5"/><path d="m5.5 12.5-2-2 2-2"/></svg>',
+  bell: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7a3.5 3.5 0 0 1 7 0c0 3 1.2 4 1.5 4.5H3c.3-.5 1.5-1.5 1.5-4.5Z"/><path d="M6.8 13a1.3 1.3 0 0 0 2.4 0"/></svg>',
+  calendar: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2"/><path d="M2.5 6.5h11M5.5 1.8v2.2M10.5 1.8v2.2"/></svg>',
+  assistant: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 6.5h5M5.5 9.5h3.5"/></svg>',
+  autoplace: '<svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2"/><path d="M2.5 6.5h11M8 8.5v3M6.5 10h3"/></svg>'
 };
 
 function createSampleEvents(refDate = new Date(), weekStartPref = DEFAULT_SETTINGS.weekStart) {
@@ -408,7 +458,7 @@ function createWelcomeMessage() {
   return {
     id: 'msg-welcome',
     role: 'assistant',
-    html: `<p>Hi <strong>${escapeHtml(initialSettings.name || 'Alex')}</strong> — tell me what you'd like to schedule in plain English.</p><p>You can also <strong>drag any event</strong> across days or <strong>15-minute intervals</strong>, or drag its bottom edge to resize.</p>`,
+    html: `<p>Schedule, move, or clear blocks for <strong>${escapeHtml(initialSettings.name || 'Alex')}</strong> in plain language.</p><p>Drag any event across days in <strong>15-minute</strong> steps, or drag its bottom edge to resize.</p>`,
     starters: [
       'Study chemistry Thursday at 4:15pm for 90 minutes',
       'Gym every Monday and Wednesday at 6pm for 1 hour',
@@ -527,7 +577,7 @@ function getActiveStyleMeta() {
 }
 
 function applyUiStyle() {
-  const styleKey = state.settings.uiStyle || 'a';
+  const styleKey = state.settings.uiStyle || 'm';
   if (styleKey === 'organic') {
     delete document.body.dataset.style;
   } else {
@@ -580,6 +630,11 @@ function applyUiStyle() {
   const origBtn = document.getElementById('styleOriginalBtn');
   if (origBtn) origBtn.classList.toggle('active', styleKey === 'organic');
 
+  const topSelect = document.getElementById('topbarStyleSelect');
+  if (topSelect && topSelect.value !== styleKey) {
+    topSelect.value = VALID_UI_STYLES.has(styleKey) ? styleKey : 'm';
+  }
+
   const bar = document.getElementById('styleSwitcherBar');
   const toggleBtn = document.getElementById('styleToggleBarBtn');
   if (bar) bar.classList.toggle('collapsed', Boolean(state.settings.styleBarCollapsed));
@@ -595,7 +650,7 @@ function applyTheme() {
   if (meta) meta.setAttribute('content', dark ? styleMeta.darkBg : styleMeta.lightBg);
   const btn = document.getElementById('themeBtn');
   if (btn) {
-    btn.textContent = dark ? '☼' : '☾';
+    btn.innerHTML = dark ? UI_ICONS.sun : UI_ICONS.moon;
     btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
   }
   if (lastThemeDark !== dark) {
@@ -889,15 +944,16 @@ function renderCalendar() {
       const height = Math.max(26, ev.duration * HOUR_HEIGHT - 4);
       const widthPct = 100 / ev.totalCols;
       const leftPct = ev.col * widthPct;
-      const repeatMark = ev.repeat && ev.repeat !== 'Once' ? `<span class="ev-repeat-icon" title="${escapeHtml(ev.repeat)}">↻</span>` : '';
-      const alertMark = ev.reminderMinutes !== null && ev.reminderMinutes !== undefined ? `<span class="ev-alert-icon" title="Reminder: ${ev.reminderMinutes}m before">🔔</span>` : '';
+      const isCompact = ev.duration <= 0.5;
+      const repeatMark = ev.repeat && ev.repeat !== 'Once' ? `<span class="ev-repeat-icon" title="${escapeHtml(ev.repeat)}">${UI_ICONS.repeat}</span>` : '';
+      const alertMark = ev.reminderMinutes !== null && ev.reminderMinutes !== undefined ? `<span class="ev-alert-icon" title="Reminder: ${ev.reminderMinutes}m before">${UI_ICONS.bell}</span>` : '';
       const locHtml = ev.location && height >= 64 ? `<span class="ev-loc">${escapeHtml(ev.location)}</span>` : '';
 
       return `
         <div
           role="button"
           tabindex="0"
-          class="event ${escapeHtml(ev.color)}"
+          class="event ${escapeHtml(ev.color)}${isCompact ? ' event-compact' : ''}"
           data-event-id="${escapeHtml(ev.eventId || ev.id)}"
           data-occurrence-date="${escapeHtml(ev.dateIso)}"
           style="top:${top}px;height:${height}px;left:calc(${leftPct}% + 3px);width:calc(${widthPct}% - 6px);"
@@ -933,7 +989,7 @@ function renderCalendar() {
         return `
           <div class="event event-ghost ${ghostColor}" style="top:${top}px;height:${height}px;left:3px;right:3px;">
             <div class="event-top">
-              <strong>✦ ${escapeHtml(g.title || 'New event')}</strong>
+              <strong>${escapeHtml(g.title || 'New event')}</strong>
             </div>
             <span class="ev-time">${fmtRange(g.start, durHours)} · Preview</span>
           </div>
@@ -3731,7 +3787,7 @@ function renderChatMessages() {
     if (msg.typing) {
       return `
         <div class="chat-msg assistant">
-          <div class="chat-ai-avatar" aria-hidden="true">✦</div>
+          <div class="chat-ai-avatar" aria-hidden="true">${UI_ICONS.assistant}</div>
           <div class="chat-ai-content">
             <div class="chat-ai-bubble">
               <div class="typing-dots" aria-label="Thinking"><span></span><span></span><span></span></div>
@@ -3840,7 +3896,7 @@ function renderChatMessages() {
         ` : '';
 
         const weekBadgeHtml = d.repeat === 'Once' && (d.dates?.length || isValidIsoDate(d.startDate))
-          ? `<span class="chat-week-badge">📅 ${escapeHtml(d.dates?.length > 1 ? `${d.dates[0]} … ${d.dates[d.dates.length - 1]}` : (d.dates?.[0] || d.startDate))}</span>`
+          ? `<span class="chat-week-badge">${UI_ICONS.calendar}${escapeHtml(d.dates?.length > 1 ? `${d.dates[0]} … ${d.dates[d.dates.length - 1]}` : (d.dates?.[0] || d.startDate))}</span>`
           : '';
 
         cardHtml = `
@@ -3912,7 +3968,7 @@ function renderChatMessages() {
 
     return `
       <div class="chat-msg assistant">
-        <div class="chat-ai-avatar" aria-hidden="true">✦</div>
+        <div class="chat-ai-avatar" aria-hidden="true">${UI_ICONS.assistant}</div>
         <div class="chat-ai-content">
           <div class="chat-ai-bubble">
             ${msg.html}
@@ -4714,7 +4770,7 @@ function syncNotificationButton() {
     btn.disabled = true;
     return;
   }
-  if (Notification.permission === 'granted') btn.textContent = 'Reminders: On ✓';
+  if (Notification.permission === 'granted') btn.textContent = 'Reminders: On';
   else if (Notification.permission === 'denied') btn.textContent = 'Reminders: Blocked';
   else btn.textContent = 'Enable Reminders';
 }
@@ -4849,8 +4905,8 @@ function checkUpcomingReminders() {
       notifiedMap[occ.occurrenceKey] = true;
       changed = true;
       const msgText = minsLeft === 0
-        ? `🔔 Starting now: ${occ.title}`
-        : `🔔 In ${minsLeft}m: ${occ.title}`;
+        ? `Starting now: ${occ.title}`
+        : `In ${minsLeft}m: ${occ.title}`;
       showToast(msgText);
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
@@ -4998,7 +5054,7 @@ function renderTasksModal() {
         </div>
       </label>
       <div class="task-row-actions">
-        ${!t.done ? '<button type="button" class="secondary-btn task-autoplace-btn">✦ Auto-place</button>' : ''}
+        ${!t.done ? `<button type="button" class="secondary-btn task-autoplace-btn">${UI_ICONS.autoplace}Auto-place</button>` : ''}
         <button type="button" class="secondary-btn task-del-btn" aria-label="Remove task">×</button>
       </div>
     </div>
@@ -5101,6 +5157,12 @@ function bindEvents() {
   });
 
   document.getElementById('styleOriginalBtn').onclick = () => setStyle('organic');
+  const topbarStyleSelect = document.getElementById('topbarStyleSelect');
+  if (topbarStyleSelect) {
+    topbarStyleSelect.addEventListener('change', (e) => {
+      setStyle(e.target.value);
+    });
+  }
   document.getElementById('styleToggleBarBtn').onclick = () => {
     state.settings.styleBarCollapsed = !state.settings.styleBarCollapsed;
     saveSettings();

@@ -12,15 +12,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bricolage+Grotesque:wght@400;500;600;700&family=Bungee+Shade&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400..700&family=Geist+Mono:wght@400..700&family=Geist:wght@300..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Shippori+Mincho:wght@600;700;800&family=Silkscreen:wght@400;700&family=Sora:wght@400;500;600;700&family=Syne+Mono&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-e.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-f.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-g.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-h.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-i.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-j.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-k.css?v=17" />
-  <link rel="stylesheet" href="worlds/world-l.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-e.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-f.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-g.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-h.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-i.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-j.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-k.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-l.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-m.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-n.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-o.css?v=18" />
+  <link rel="stylesheet" href="worlds/world-p.css?v=18" />
   <title>Smart Week Planner</title>
 </head>
 <body>
@@ -71,21 +75,46 @@
           <button class="view-btn" data-view="day" role="tab" aria-selected="false">Day</button>
           <button class="view-btn" data-view="agenda" role="tab" aria-selected="false">Agenda</button>
         </div>
-        <button class="chat-toggle-btn" id="openChatBtn" aria-label="Open AI Planner Chat">✦ AI Chat</button>
-        <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle theme">☾</button>
-        <button class="icon-btn" id="settingsBtn" aria-label="Open settings" title="Settings">⚙</button>
+        <select id="topbarStyleSelect" class="topbar-style-select" aria-label="Appearance style">
+          <optgroup label="Craft Studio (M–P)">
+            <option value="m" selected>M · Cron Precision</option>
+            <option value="n">N · Braun / Rams Grid</option>
+            <option value="o">O · Paper &amp; Ink Folio</option>
+            <option value="p">P · Cupertino Native</option>
+          </optgroup>
+          <optgroup label="Original">
+            <option value="organic">Original Sage</option>
+          </optgroup>
+          <optgroup label="Showcase (A–L)">
+            <option value="a">A · Astral HUD</option>
+            <option value="b">B · Punk Zine</option>
+            <option value="c">C · OP-1 Synth</option>
+            <option value="d">D · Biolume Dream</option>
+            <option value="e">E · Solari Terminal</option>
+            <option value="f">F · Liquid Chrome</option>
+            <option value="g">G · Kintsugi Ink</option>
+            <option value="h">H · Vector CRT</option>
+            <option value="i">I · Claude Editorial</option>
+            <option value="j">J · Vercel Geist</option>
+            <option value="k">K · Figma Canvas</option>
+            <option value="l">L · Stripe Mesh</option>
+          </optgroup>
+        </select>
+        <button class="chat-toggle-btn" id="openChatBtn" aria-label="Open AI Planner Chat"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6.5L3.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/></svg>AI Chat</button>
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle theme"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8Z"/></svg></button>
+        <button class="icon-btn" id="settingsBtn" aria-label="Open settings" title="Settings"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.75 3.75l1.1 1.1M11.15 11.15l1.1 1.1M12.25 3.75l-1.1 1.1M4.85 11.15l-1.1 1.1"/></svg></button>
         <button class="avatar-btn" id="avatarBtn" aria-label="Open profile and settings" title="Profile &amp; Settings">AM</button>
       </div>
     </header>
 
-    <!-- Live A – L Design System Switcher Slider -->
-    <section class="style-switcher-bar" id="styleSwitcherBar" aria-label="UI Style Switcher">
+    <!-- Live Design System Switcher Slider -->
+    <section class="style-switcher-bar collapsed" id="styleSwitcherBar" aria-label="UI Style Switcher">
       <div class="style-switcher-info">
         <div class="style-badge-row">
           <span class="eyebrow">UI STYLE</span>
-          <span class="style-active-badge" id="styleBadge">A · Astral HUD</span>
+          <span class="style-active-badge" id="styleBadge">M · Cron Precision</span>
         </div>
-        <span class="style-meta-text" id="styleMeta">Starfield Astrolabe · Octagonal Sci-Fi HUD · Orbitron · Zero-G Lock</span>
+        <span class="style-meta-text" id="styleMeta">Cron / Linear Instrument · 5% Hairline Grid · Inter Tabular · Single Ember</span>
       </div>
 
       <div class="style-slider-wrap">
@@ -94,13 +123,17 @@
           id="styleSlider"
           class="style-slider"
           min="0"
-          max="11"
+          max="15"
           step="1"
           value="0"
-          aria-label="Slide between UI styles A through L"
+          aria-label="Slide between UI styles"
         />
         <div class="style-stops" role="group" aria-label="Style presets">
-          <button type="button" class="style-stop active" data-style-stop="a">A · Astral</button>
+          <button type="button" class="style-stop active" data-style-stop="m">M · Cron</button>
+          <button type="button" class="style-stop" data-style-stop="n">N · Braun</button>
+          <button type="button" class="style-stop" data-style-stop="o">O · Folio</button>
+          <button type="button" class="style-stop" data-style-stop="p">P · Native</button>
+          <button type="button" class="style-stop" data-style-stop="a">A · Astral</button>
           <button type="button" class="style-stop" data-style-stop="b">B · Punk</button>
           <button type="button" class="style-stop" data-style-stop="c">C · OP-1</button>
           <button type="button" class="style-stop" data-style-stop="d">D · Biolume</button>
@@ -117,7 +150,7 @@
 
       <div class="style-switcher-actions">
         <button type="button" class="style-original-btn" id="styleOriginalBtn" title="Switch back to original Organic Sage">Original Sage</button>
-        <button type="button" class="chat-clear-btn" id="styleToggleBarBtn" title="Minimize or expand style bar">Hide</button>
+        <button type="button" class="chat-clear-btn" id="styleToggleBarBtn" title="Minimize or expand style bar">Show styles</button>
       </div>
     </section>
 
@@ -140,10 +173,10 @@
 
           <div class="quick-actions-group" aria-label="Schedule quick actions">
             <button type="button" class="btn-pill" id="newEventBtn" title="Create event (N)">+ New</button>
-            <button type="button" class="btn-pill" id="tasksBtn" title="Unscheduled tasks & timeboxing">☑ Tasks</button>
+            <button type="button" class="btn-pill" id="tasksBtn" title="Unscheduled tasks & timeboxing"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="m5.5 8.2 1.7 1.8 3.5-3.8"/></svg>Tasks</button>
             <button type="button" class="btn-pill" id="searchBtn" title="Search events (/)">Search</button>
-            <button type="button" class="btn-pill" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
-            <button type="button" class="btn-pill" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>↷ Redo</button>
+            <button type="button" class="btn-pill" id="undoBtn" title="Undo (Ctrl+Z)" disabled><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5H10a3.5 3.5 0 1 1 0 7H7.5"/><path d="M6.5 4 4 6.5 6.5 9"/></svg>Undo</button>
+            <button type="button" class="btn-pill" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 6.5H6a3.5 3.5 0 1 0 0 7h2.5"/><path d="M9.5 4 12 6.5 9.5 9"/></svg>Redo</button>
           </div>
 
           <div class="filter-pills" id="categoryFilters" role="group" aria-label="Filter by category"></div>
@@ -176,7 +209,7 @@
       <aside class="ai-chat-panel" id="aiChatPanel" aria-label="Planner AI Chat">
         <div class="chat-header">
           <div class="chat-header-left">
-            <div class="sparkle-badge" aria-hidden="true">✦</div>
+            <div class="sparkle-badge" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 6.5h5M5.5 9.5h3.5"/></svg></div>
             <div class="chat-title-wrap">
               <strong>Planner AI</strong>
               <div class="chat-subtitle">
@@ -222,9 +255,9 @@
 
     <!-- Mobile iOS Safe-Area Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Primary navigation">
-      <button class="nav-item active" id="navSchedule"><span>▦</span>Schedule</button>
-      <button class="nav-item-cta" id="navAdd"><span>✦</span>AI Chat</button>
-      <button class="nav-item" id="navSettings"><span>⚙</span>Settings</button>
+      <button class="nav-item active" id="navSchedule"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2"/><path d="M2.5 6.5h11M5.5 1.8v2.2M10.5 1.8v2.2"/></svg>Schedule</button>
+      <button class="nav-item-cta" id="navAdd"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6.5L3.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/></svg>AI Chat</button>
+      <button class="nav-item" id="navSettings"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.75 3.75l1.1 1.1M11.15 11.15l1.1 1.1M12.25 3.75l-1.1 1.1M4.85 11.15l-1.1 1.1"/></svg>Settings</button>
     </nav>
   </div>
 
@@ -492,7 +525,7 @@
           </select>
         </div>
         <div class="chat-card-actions" style="justify-content:space-between">
-          <button type="button" class="secondary-btn" id="autoPlaceAllBtn">✦ Auto-place all open</button>
+          <button type="button" class="secondary-btn" id="autoPlaceAllBtn"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2"/><path d="M2.5 6.5h11M8 8.5v3M6.5 10h3"/></svg>Auto-place all open</button>
           <button type="submit" class="primary-btn" id="addTaskSubmitBtn">+ Add task</button>
         </div>
       </form>
@@ -506,16 +539,20 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="worlds/registry.js?v=17"></script>
-  <script src="worlds/world-e.js?v=17"></script>
-  <script src="worlds/world-f.js?v=17"></script>
-  <script src="worlds/world-g.js?v=17"></script>
-  <script src="worlds/world-h.js?v=17"></script>
-  <script src="worlds/world-i.js?v=17"></script>
-  <script src="worlds/world-j.js?v=17"></script>
-  <script src="worlds/world-k.js?v=17"></script>
-  <script src="worlds/world-l.js?v=17"></script>
-  <script type="module" src="app.js?v=17"></script>
+  <script src="worlds/registry.js?v=18"></script>
+  <script src="worlds/world-e.js?v=18"></script>
+  <script src="worlds/world-f.js?v=18"></script>
+  <script src="worlds/world-g.js?v=18"></script>
+  <script src="worlds/world-h.js?v=18"></script>
+  <script src="worlds/world-i.js?v=18"></script>
+  <script src="worlds/world-j.js?v=18"></script>
+  <script src="worlds/world-k.js?v=18"></script>
+  <script src="worlds/world-l.js?v=18"></script>
+  <script src="worlds/world-m.js?v=18"></script>
+  <script src="worlds/world-n.js?v=18"></script>
+  <script src="worlds/world-o.js?v=18"></script>
+  <script src="worlds/world-p.js?v=18"></script>
+  <script type="module" src="app.js?v=18"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

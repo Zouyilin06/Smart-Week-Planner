@@ -1,0 +1,742 @@
+/* ==========================================================================
+   WORLD P — Cupertino Native
+   macOS Sequoia / Apple HIG · Native OS System Typography · #0071e3 / #0a84ff
+   System Red Today/Now Indicator (#ff3b30 / #ff453a) · Specular 6px Pills
+   ========================================================================== */
+
+body[data-style="p"] {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-2: #f5f5f7;
+  --surface-glass: rgba(255, 255, 255, 0.84);
+  --ink: #1d1d1f;
+  --muted: #5c5c61;
+  --line: rgba(0, 0, 0, 0.1);
+  --line-subtle: rgba(0, 0, 0, 0.055);
+
+  --accent: #0071e3;
+  --accent-hover: #0066cc;
+  --accent-soft: rgba(0, 113, 227, 0.11);
+  --accent-ink: #005bb5;
+  --coral: #ff3b30;
+  --coral-soft: rgba(255, 59, 48, 0.12);
+
+  --btn-primary-bg: #0071e3;
+  --btn-primary-ink: #ffffff;
+  --now-bg: #ff3b30;
+  --now-ink: #000000;
+
+  --warning-bg: #fff6e0;
+  --warning-ink: #734400;
+  --warning-line: rgba(255, 149, 0, 0.35);
+  --danger: #c62018;
+  --danger-soft: rgba(255, 59, 48, 0.12);
+
+  --weekend-bg: rgba(0, 0, 0, 0.018);
+  --today-wash: rgba(255, 59, 48, 0.035);
+  --slot-hover: rgba(0, 113, 227, 0.035);
+
+  /* Apple Calendar Native Event Palette (Light) */
+  --ev-mint-bg: #e1f6e8;
+  --ev-mint-ink: #114d24;
+  --ev-mint-bar: #28cd41;
+
+  --ev-peach-bg: #fff0dc;
+  --ev-peach-ink: #663400;
+  --ev-peach-bar: #ff9500;
+
+  --ev-lilac-bg: #f3e8fa;
+  --ev-lilac-ink: #4d1f66;
+  --ev-lilac-bar: #af52de;
+
+  --ev-blue-bg: #e0f0ff;
+  --ev-blue-ink: #004182;
+  --ev-blue-bar: #007aff;
+
+  --ev-rose-bg: #ffe5ea;
+  --ev-rose-ink: #731227;
+  --ev-rose-bar: #ff2d55;
+
+  --ev-slate-bg: #ececef;
+  --ev-slate-ink: #2c2c2e;
+  --ev-slate-bar: #8e8e93;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.16);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+body.dark[data-style="p"] {
+  --bg: #1c1c1e;
+  --surface: #141416;
+  --surface-2: #1c1c1e;
+  --surface-glass: rgba(34, 34, 38, 0.84);
+  --ink: #f5f5f7;
+  --muted: #98989f;
+  --line: rgba(255, 255, 255, 0.11);
+  --line-subtle: rgba(255, 255, 255, 0.06);
+
+  --accent: #0a84ff;
+  --accent-hover: #409cff;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --accent-ink: #6eb6ff;
+  --coral: #ff453a;
+  --coral-soft: rgba(255, 69, 58, 0.18);
+
+  --btn-primary-bg: #0a84ff;
+  --btn-primary-ink: #0a0a0c;
+  --now-bg: #ff453a;
+  --now-ink: #0a0a0c;
+
+  --warning-bg: rgba(255, 159, 10, 0.16);
+  --warning-ink: #ffd799;
+  --warning-line: rgba(255, 159, 10, 0.35);
+  --danger: #ff6961;
+  --danger-soft: rgba(255, 69, 58, 0.18);
+
+  --weekend-bg: rgba(255, 255, 255, 0.02);
+  --today-wash: rgba(255, 69, 58, 0.055);
+  --slot-hover: rgba(10, 132, 255, 0.055);
+
+  /* Apple Calendar Native Event Palette (Dark) */
+  --ev-mint-bg: rgba(48, 209, 88, 0.2);
+  --ev-mint-ink: #a8f5bc;
+  --ev-mint-bar: #30d158;
+
+  --ev-peach-bg: rgba(255, 159, 10, 0.2);
+  --ev-peach-ink: #ffd799;
+  --ev-peach-bar: #ff9f0a;
+
+  --ev-lilac-bg: rgba(191, 90, 242, 0.22);
+  --ev-lilac-ink: #ecc7ff;
+  --ev-lilac-bar: #bf5af2;
+
+  --ev-blue-bg: rgba(10, 132, 255, 0.22);
+  --ev-blue-ink: #b8dcff;
+  --ev-blue-bar: #0a84ff;
+
+  --ev-rose-bg: rgba(255, 55, 95, 0.22);
+  --ev-rose-ink: #ffc2cf;
+  --ev-rose-bar: #ff375f;
+
+  --ev-slate-bg: rgba(142, 142, 147, 0.22);
+  --ev-slate-ink: #e5e5ea;
+  --ev-slate-bar: #98989d;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.65);
+
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   Suppress Decorative Stage & Allow Translucency Strictly on Floating Overlays
+   ========================================================================== */
+
+body[data-style="p"] .ambient-backdrop,
+body[data-style="p"] .ambient-backdrop .orb,
+body[data-style="p"] .world-canvas,
+body[data-style="p"] .world-stage {
+  display: none;
+}
+
+body[data-style="p"] .modal,
+body[data-style="p"] .drawer,
+body[data-style="p"] .toast,
+body[data-style="p"] .bottom-nav {
+  background: var(--surface-glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+body[data-style="p"] .modal-backdrop,
+body[data-style="p"] .drawer-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ==========================================================================
+   Solid Primary Controls, System Red Today/Now & WCAG >= 4.5:1 Contrast
+   ========================================================================== */
+
+body[data-style="p"] .primary-btn,
+body[data-style="p"] .avatar-btn,
+body[data-style="p"] .chat-send-btn,
+body[data-style="p"] .day-head.today .day-num,
+body[data-style="p"] .filter-pill.active,
+body[data-style="p"] .strip-day-btn.selected,
+body[data-style="p"] .day-pill-btn.active,
+body[data-style="p"] .style-original-btn.active,
+body[data-style="p"] .seg-btn.active,
+body[data-style="p"] .nav-item-cta,
+body[data-style="p"] .drag-axis-pill,
+body[data-style="p"] .drag-time-badge,
+body[data-style="p"] .chat-toggle-btn,
+body[data-style="p"] .mini-day-btn.is-today {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  box-shadow: none;
+}
+
+body[data-style="p"] .primary-btn:hover:not(:disabled),
+body[data-style="p"] .avatar-btn:hover,
+body[data-style="p"] .chat-send-btn:hover:not(:disabled),
+body[data-style="p"] .chat-toggle-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+body[data-style="p"] .filter-pill.active .cat-dot,
+body[data-style="p"] .strip-day-btn.selected.has-events .s-dot {
+  background: var(--btn-primary-ink) !important;
+}
+
+body[data-style="p"] .strip-day-btn.selected .s-name {
+  color: var(--btn-primary-ink);
+  opacity: 0.9;
+}
+
+/* System Red Today & Current-Time Indicators */
+body[data-style="p"] .now-pill,
+body[data-style="p"] .day-head.today .day-num {
+  background: var(--now-bg);
+  border-color: var(--now-bg);
+  color: var(--now-ink);
+  box-shadow: none;
+}
+
+body[data-style="p"] .day-head.today .day-name {
+  color: var(--danger);
+}
+
+body[data-style="p"] .toast {
+  background: rgba(29, 29, 31, 0.9);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+}
+
+body[data-style="p"] .toast-undo {
+  color: #6eb6ff;
+  font-weight: 600;
+}
+
+body.dark[data-style="p"] .toast {
+  background: rgba(245, 245, 247, 0.92);
+  color: #141416;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+body.dark[data-style="p"] .toast-undo {
+  color: #005bb5;
+  font-weight: 700;
+}
+
+body[data-style="p"] .danger-btn {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid rgba(198, 32, 24, 0.24);
+}
+
+body.dark[data-style="p"] .danger-btn {
+  border-color: rgba(255, 69, 58, 0.34);
+}
+
+body[data-style="p"] .chat-delete-confirm {
+  background: #c62018;
+  color: #ffffff;
+  border: 1px solid #c62018;
+  font-weight: 600;
+}
+
+body.dark[data-style="p"] .chat-delete-confirm {
+  background: #ff6961;
+  color: #0a0a0c;
+  border: 1px solid #ff6961;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Typography — Native System Stack
+   ========================================================================== */
+
+body[data-style="p"] h1,
+body[data-style="p"] h2,
+body[data-style="p"] #weekTitle {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+body[data-style="p"] .topbar h1 {
+  font-size: 16.5px;
+  font-weight: 650;
+}
+
+body[data-style="p"] .time-axis-label,
+body[data-style="p"] .event .ev-time,
+body[data-style="p"] .day-head .day-num,
+body[data-style="p"] .kpi-pill strong,
+body[data-style="p"] .now-pill,
+body[data-style="p"] .tz-corner {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Desktop Workspace Layout (Mobile/Tablet Drawer & Bottom Nav Safe)
+   ========================================================================== */
+
+@media (min-width: 1060px) {
+  body[data-style="p"] .workspace-grid {
+    grid-template-columns: minmax(0, 1fr) 352px;
+    gap: 16px;
+  }
+
+  body[data-style="p"] .ai-chat-panel {
+    position: sticky;
+    top: 18px;
+    height: calc(100vh - 168px);
+    min-height: 480px;
+    max-height: 760px;
+  }
+}
+
+@media (min-width: 1200px) {
+  body[data-style="p"] .workspace-grid {
+    grid-template-columns: 220px minmax(0, 1fr) 352px;
+    gap: 16px;
+  }
+
+  body[data-style="p"] .editorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: sticky;
+    top: 18px;
+  }
+
+  body[data-style="p"] .controls-bar .filter-pills {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   macOS Sequoia Chrome: Borderless Hover-Pills, Segmented Control & Rail
+   ========================================================================== */
+
+body[data-style="p"] .topbar {
+  padding: 6px 4px 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="p"] .brand-mark {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+body[data-style="p"] .brand-mark span {
+  background: var(--accent);
+}
+
+body[data-style="p"] .schedule-card,
+body[data-style="p"] .agenda-day,
+body[data-style="p"] .day-strip,
+body[data-style="p"] .style-switcher-bar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="p"] .rail-card,
+body[data-style="p"] .ai-chat-panel {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="p"] .modal,
+body[data-style="p"] .drawer {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Borderless hover-pill toolbar buttons */
+body[data-style="p"] .btn-pill,
+body[data-style="p"] .week-nav-btn,
+body[data-style="p"] .icon-btn,
+body[data-style="p"] .chat-clear-btn,
+body[data-style="p"] .mini-nav-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--ink);
+  border-radius: 9999px;
+}
+
+body[data-style="p"] .btn-pill:hover:not(:disabled),
+body[data-style="p"] .week-nav-btn:hover,
+body[data-style="p"] .icon-btn:hover,
+body[data-style="p"] .chat-clear-btn:hover,
+body[data-style="p"] .mini-nav-btn:hover {
+  background: rgba(0, 0, 0, 0.055);
+}
+
+body.dark[data-style="p"] .btn-pill:hover:not(:disabled),
+body.dark[data-style="p"] .week-nav-btn:hover,
+body.dark[data-style="p"] .icon-btn:hover,
+body.dark[data-style="p"] .chat-clear-btn:hover,
+body.dark[data-style="p"] .mini-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Crisp Apple Segmented Control */
+body[data-style="p"] .view-toggle {
+  background: rgba(0, 0, 0, 0.055);
+  border: 1px solid var(--line-subtle);
+  border-radius: 9px;
+  padding: 2.5px;
+}
+
+body.dark[data-style="p"] .view-toggle {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+body[data-style="p"] .view-btn {
+  border-radius: 7px;
+  font-weight: 500;
+}
+
+body[data-style="p"] .view-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+body[data-style="p"] .topbar-style-select {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+}
+
+body[data-style="p"] .secondary-btn,
+body[data-style="p"] .style-original-btn,
+body[data-style="p"] .kpi-pill,
+body[data-style="p"] .filter-pill,
+body[data-style="p"] .starter-chip {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  border-radius: var(--radius-md);
+}
+
+body[data-style="p"] .filter-pill {
+  border-radius: 9999px;
+}
+
+body[data-style="p"] .style-active-badge,
+body[data-style="p"] .style-stop.active,
+body[data-style="p"] .rail-cat-btn.active,
+body[data-style="p"] .mini-day-btn.in-week:not(.is-today) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+body[data-style="p"] .mini-day-btn:not(.is-today):hover,
+body[data-style="p"] .rail-cat-btn:not(.active):hover {
+  background: var(--surface);
+}
+
+/* ==========================================================================
+   Calendar Grid & 6px Specular Event Pills
+   ========================================================================== */
+
+body[data-style="p"] .cal-header-row {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="p"] .tz-corner,
+body[data-style="p"] .day-head,
+body[data-style="p"] .time-axis,
+body[data-style="p"] .day-column {
+  border-right-color: var(--line);
+}
+
+body[data-style="p"] .hour-slot {
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+body[data-style="p"] .hour-slot::after {
+  border-bottom-color: var(--line-subtle);
+  opacity: 0.4;
+}
+
+body[data-style="p"] .current-line {
+  background: var(--coral);
+  height: 1.5px;
+}
+
+body[data-style="p"] .current-line::before {
+  background: var(--coral);
+  width: 8px;
+  height: 8px;
+  top: -3.25px;
+  left: -4px;
+  box-shadow: none;
+}
+
+body[data-style="p"] #scheduleView .event:not(.event-ghost),
+body[data-style="p"] .day-column .event:not(.event-ghost),
+body[data-style="p"] .ios-drag-floating {
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-left-width: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    left 180ms var(--spring-smooth),
+    width 180ms var(--spring-smooth),
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+body.dark[data-style="p"] #scheduleView .event:not(.event-ghost),
+body.dark[data-style="p"] .day-column .event:not(.event-ghost),
+body.dark[data-style="p"] .ios-drag-floating {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  border-right-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body[data-style="p"] #scheduleView .event.mint,
+body[data-style="p"] .day-column .event.mint,
+body[data-style="p"] .ios-drag-floating.mint,
+body[data-style="p"] .agenda-event.mint {
+  border-left-color: var(--ev-mint-bar);
+}
+
+body[data-style="p"] #scheduleView .event.peach,
+body[data-style="p"] .day-column .event.peach,
+body[data-style="p"] .ios-drag-floating.peach,
+body[data-style="p"] .agenda-event.peach {
+  border-left-color: var(--ev-peach-bar);
+}
+
+body[data-style="p"] #scheduleView .event.lilac,
+body[data-style="p"] .day-column .event.lilac,
+body[data-style="p"] .ios-drag-floating.lilac,
+body[data-style="p"] .agenda-event.lilac {
+  border-left-color: var(--ev-lilac-bar);
+}
+
+body[data-style="p"] #scheduleView .event.blue,
+body[data-style="p"] .day-column .event.blue,
+body[data-style="p"] .ios-drag-floating.blue,
+body[data-style="p"] .agenda-event.blue {
+  border-left-color: var(--ev-blue-bar);
+}
+
+body[data-style="p"] #scheduleView .event.rose,
+body[data-style="p"] .day-column .event.rose,
+body[data-style="p"] .ios-drag-floating.rose,
+body[data-style="p"] .agenda-event.rose {
+  border-left-color: var(--ev-rose-bar);
+}
+
+body[data-style="p"] #scheduleView .event.slate,
+body[data-style="p"] .day-column .event.slate,
+body[data-style="p"] .ios-drag-floating.slate,
+body[data-style="p"] .agenda-event.slate {
+  border-left-color: var(--ev-slate-bar);
+}
+
+body[data-style="p"] #scheduleView .event:not(.event-compact),
+body[data-style="p"] .day-column .event:not(.event-compact) {
+  padding: 5px 8px;
+}
+
+body[data-style="p"] .event strong {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+body[data-style="p"] #scheduleView .event:not(.is-resizing):not(.drag-origin):not(.event-ghost):hover,
+body[data-style="p"] .day-column .event:not(.is-resizing):not(.drag-origin):not(.event-ghost):hover {
+  transform: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 15;
+}
+
+body.dark[data-style="p"] #scheduleView .event:not(.is-resizing):not(.drag-origin):not(.event-ghost):hover,
+body.dark[data-style="p"] .day-column .event:not(.is-resizing):not(.drag-origin):not(.event-ghost):hover {
+  transform: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.36);
+  z-index: 15;
+}
+
+body[data-style="p"] #scheduleView .event.drag-origin,
+body[data-style="p"] .day-column .event.drag-origin {
+  opacity: 0.28;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft) !important;
+  color: transparent !important;
+  transform: none;
+  box-shadow: none;
+}
+
+body[data-style="p"] .ios-drag-floating {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--shadow-lg);
+}
+
+body.dark[data-style="p"] .ios-drag-floating {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), var(--shadow-lg);
+}
+
+body[data-style="p"] .ios-snap-target,
+body[data-style="p"] .event-ghost,
+body[data-style="p"] #scheduleView .day-column .event.event-ghost,
+body.dark[data-style="p"] #scheduleView .day-column .event.event-ghost {
+  border-radius: 6px;
+  border: 1.5px dashed var(--accent);
+  border-left: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+body[data-style="p"] .agenda-event {
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-left-width: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+body.dark[data-style="p"] .agenda-event {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  border-right-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+body[data-style="p"] .agenda-event:hover {
+  transform: none;
+}
+
+/* ==========================================================================
+   Native AI Chat Panel & Form Controls
+   ========================================================================== */
+
+body[data-style="p"] .chat-header {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+
+body[data-style="p"] .sparkle-badge {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+body[data-style="p"] .chat-ai-avatar {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-radius: 7px;
+}
+
+body[data-style="p"] .chat-ai-bubble {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px 12px 12px 12px;
+}
+
+body[data-style="p"] .chat-user-bubble {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  border-radius: 12px 6px 12px 12px;
+  box-shadow: none;
+}
+
+body[data-style="p"] .chat-event-card {
+  border-radius: 10px;
+  border: 1.5px solid var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+body[data-style="p"] .chat-event-card.settled {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+body[data-style="p"] .chat-composer {
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+}
+
+body[data-style="p"] .composer-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+body[data-style="p"] .field-control,
+body[data-style="p"] .day-pill-btn,
+body[data-style="p"] .settings-section,
+body[data-style="p"] .segmented-2,
+body[data-style="p"] .segmented-3,
+body[data-style="p"] .seg-btn {
+  border-radius: var(--radius-md);
+}
+
+/* ==========================================================================
+   Responsive & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  body[data-style="p"] .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 4px 0 10px;
+  }
+
+  body[data-style="p"] .nav-item.active {
+    color: var(--accent-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="p"] .topbar,
+  body[data-style="p"] .schedule-card,
+  body[data-style="p"] .ai-chat-panel,
+  body[data-style="p"] #scheduleView .event,
+  body[data-style="p"] .day-column .event,
+  body[data-style="p"] .btn-pill,
+  body[data-style="p"] .primary-btn {
+    transition: none !important;
+  }
+
+  body[data-style="p"] .event-ghost,
+  body[data-style="p"] #scheduleView .event.just-dropped {
+    animation: none !important;
+  }
+}

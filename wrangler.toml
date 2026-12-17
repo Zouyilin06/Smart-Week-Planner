@@ -10,15 +10,12 @@ run_worker_first = ["/api/*"]
 [ai]
 binding = "AI"
 
-# Cloudflare D1 account database (uncomment and paste your real database_id after creating it):
-#   npx wrangler d1 create smart-week-planner-db
-#   npx wrangler d1 migrations apply smart-week-planner-db --remote
-# Or bind a D1 database named "DB" in Cloudflare Dashboard -> Workers & Pages -> Settings -> Bindings.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "smart-week-planner-db"
-# database_id = "YOUR_D1_DATABASE_ID"
-# migrations_dir = "migrations"
+# Cloudflare D1 account database (schema in migrations/0001_init_accounts.sql)
+[[d1_databases]]
+binding = "DB"
+database_name = "smart-week-planner-db"
+database_id = "829675fb-677f-44f9-9002-076199f24ee0"
+migrations_dir = "migrations"
 
 [observability]
 enabled = true

@@ -4,8 +4,19 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executeParseRequest, getModelsCatalogResponse } from './ai-providers.mjs';
+import { createD1AccountStore, handleAuthAndAccountRequest, isAuthOrAccountPath } from './auth.mjs';
+import { createLocalAccountStore } from './local-db.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+let defaultLocalAccountStore = null;
+
+function getDefaultLocalAccountStore() {
+  if (!defaultLocalAccountStore) {
+    const customPath = process.env.LOCAL_ACCOUNTS_DB_PATH?.trim();
+    defaultLocalAccountStore = createLocalAccountStore(customPath || join(root, '.local-accounts.json'));
+  }
+  return defaultLocalAccountStore;
+}
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -21,6 +32,8 @@ const mime = {
 
 const BLOCKED_EXACT_FILES = new Set([
   'ai-providers.mjs',
+  'auth.mjs',
+  'local-db.mjs',
   'schedule-solver.mjs',
   'wrangler.toml',
   'package.json',
@@ -29,7 +42,7 @@ const BLOCKED_EXACT_FILES = new Set([
   'worker.mjs'
 ]);
 
-const BLOCKED_PREFIXES = ['functions/', 'api/', 'tests/'];
+const BLOCKED_PREFIXES = ['functions/', 'api/', 'tests/', 'migrations/'];
 
 export function loadEnvFile(envPath = join(root, '.env')) {
   let raw;
@@ -79,10 +92,72 @@ export function isBlockedStaticPath(pathname) {
   return false;
 }
 
-export async function handleHttpRequest(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+export async function handleHttpRequest(req, res, options = {}) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
+
+  if (isAuthOrAccountPath(pathname)) {
+    const method = (req.method || 'GET').toUpperCase();
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers || {})) {
+      if (Array.isArray(v)) {
+        for (const item of v) headers.append(k, item);
+      } else if (v !== undefined && v !== null) {
+        headers.set(k, String(v));
+      }
+    }
+
+    let bodyText;
+    if (!['GET', 'HEAD'].includes(method) && req && typeof req[Symbol.asyncIterator] === 'function') {
+      const chunks = [];
+      let total = 0;
+      for await (const chunk of req) {
+        const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+        total += buf.byteLength;
+        if (total > 1600000) {
+          res.statusCode = 413;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ error: 'Request body too large.' }));
+          return;
+        }
+        chunks.push(buf);
+      }
+      bodyText = Buffer.concat(chunks);
+    }
+
+    const webRequest = new Request(url.toString(), {
+      method,
+      headers,
+      ...(bodyText !== undefined ? { body: bodyText } : {})
+    });
+
+    const env = options.env || process.env;
+    const store = options.accountStore !== undefined
+      ? options.accountStore
+      : (createD1AccountStore(env?.DB) || getDefaultLocalAccountStore());
+
+    const webResponse = await handleAuthAndAccountRequest(webRequest, env, null, {
+      store,
+      fetchImpl: options.fetchImpl
+    });
+
+    res.statusCode = webResponse.status;
+    const setCookies = typeof webResponse.headers.getSetCookie === 'function'
+      ? webResponse.headers.getSetCookie()
+      : [];
+    webResponse.headers.forEach((value, key) => {
+      if (key.toLowerCase() === 'set-cookie') return;
+      res.setHeader(key, value);
+    });
+    if (setCookies.length) {
+      res.setHeader('Set-Cookie', setCookies.length === 1 ? setCookies[0] : setCookies);
+    }
+    const respBuf = Buffer.from(await webResponse.arrayBuffer());
+    res.end(respBuf.toString('utf8'));
+    return;
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', '*');
 
   if (pathname === '/api/models') {
     if (req.method !== 'GET') {

@@ -1,10 +1,15 @@
 import { executeParseRequest } from './ai-providers.mjs';
+import { handleAuthAndAccountRequest, isAuthOrAccountPath } from './auth.mjs';
 import { onRequestGet as onModelsGet } from './functions/api/models.js';
 import { onRequestPost as onParsePost } from './functions/api/parse.js';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (isAuthOrAccountPath(url.pathname)) {
+      return handleAuthAndAccountRequest(request, env || {}, ctx);
+    }
 
     if (url.pathname === '/api/models') {
       if (request.method !== 'GET') {

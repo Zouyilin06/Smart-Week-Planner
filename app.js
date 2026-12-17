@@ -28,7 +28,11 @@ const STORAGE_EVENTS = 'smart-planner-events';
 const STORAGE_SETTINGS = 'smart-planner-settings';
 const STORAGE_TASKS = 'smart-planner-tasks';
 const STORAGE_NOTIFIED = 'smart-planner-notified';
+const STORAGE_GUEST = 'smart-planner-guest';
+const STORAGE_SYNC_USER = 'smart-planner-sync-user';
+const STORAGE_SYNC_VERSION = 'smart-planner-sync-version';
 const HOUR_HEIGHT = 56; // 14px per 15-minute increment
+let suppressCloudSync = false;
 
 const DAYS = [
   { index: 0, short: 'MON', pill: 'Mo', full: 'Monday' },
@@ -243,6 +247,7 @@ function loadSettings() {
 
 function saveSettings() {
   localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
+  if (!suppressCloudSync) scheduleCloudSync();
 }
 
 function makeId() {
@@ -282,10 +287,12 @@ function loadTasks() {
 
 function saveTasks(tasks = state.tasks) {
   localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
+  if (!suppressCloudSync) scheduleCloudSync();
 }
 
 function saveEvents(events = state.events) {
   localStorage.setItem(STORAGE_EVENTS, JSON.stringify(events));
+  if (!suppressCloudSync) scheduleCloudSync();
 }
 
 function cloneEventsList(list = state.events) {
@@ -490,7 +497,23 @@ const state = {
   inspectorColor: 'mint',
   undoStack: [],
   redoStack: [],
-  toastTimer: null
+  toastTimer: null,
+  auth: {
+    checked: false,
+    user: null,
+    dbConfigured: true,
+    googleConfigured: false,
+    mode: 'login',
+    canDismissGate: false,
+    busy: false,
+    syncStatus: 'idle',
+    syncVersion: 0,
+    lastSyncedAt: null,
+    syncTimer: null,
+    syncInFlight: false,
+    profileTimer: null,
+    dirty: false
+  }
 };
 
 /* ==========================================================================
@@ -653,6 +676,11 @@ function applyTheme() {
     btn.innerHTML = dark ? UI_ICONS.sun : UI_ICONS.moon;
     btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
   }
+  const authThemeBtn = document.getElementById('authThemeBtn');
+  if (authThemeBtn) {
+    authThemeBtn.innerHTML = dark ? UI_ICONS.sun : UI_ICONS.moon;
+    authThemeBtn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  }
   if (lastThemeDark !== dark) {
     lastThemeDark = dark;
     const plugin = activePluginKey ? window.WORLD_PLUGINS?.[activePluginKey] : null;
@@ -741,7 +769,16 @@ function renderHeaderMeta() {
   }
   const avatarBtn = document.getElementById('avatarBtn');
   if (avatarBtn) {
-    avatarBtn.textContent = (state.settings.initials || 'AM').slice(0, 3).toUpperCase();
+    const avatarUrl = state.auth?.user?.avatarUrl;
+    const initials = (state.settings.initials || state.auth?.user?.initials || 'AM').slice(0, 3).toUpperCase();
+    if (avatarUrl && /^https:\/\//i.test(avatarUrl)) {
+      avatarBtn.innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(state.settings.name || 'Account')}" referrerpolicy="no-referrer" />`;
+    } else {
+      avatarBtn.textContent = initials;
+    }
+    avatarBtn.title = state.auth?.user
+      ? `${state.auth.user.name} (${state.auth.user.email}) · Account & Settings`
+      : 'Profile & Settings';
   }
 }
 
@@ -4791,6 +4828,7 @@ function openSettings() {
     b.classList.toggle('active', b.dataset.weekstart === state.settings.weekStart);
   });
   syncNotificationButton();
+  renderAccountUi();
 
   document.getElementById('settingsBackdrop').classList.remove('hidden');
 }
@@ -5415,11 +5453,13 @@ function bindEvents() {
     state.settings.name = e.target.value.trim() || 'Alex';
     saveSettings();
     renderHeaderMeta();
+    scheduleProfileSync();
   };
   document.getElementById('setInitials').oninput = (e) => {
     state.settings.initials = e.target.value.trim().toUpperCase() || 'AM';
     saveSettings();
     renderHeaderMeta();
+    scheduleProfileSync();
   };
   document.querySelectorAll('#setThemeSeg .seg-btn').forEach((btn) => {
     btn.onclick = () => {
@@ -5569,6 +5609,18 @@ function bindEvents() {
 
   // Global keyboard shortcuts
   document.addEventListener('keydown', (e) => {
+    const authGateEl = document.getElementById('authGate');
+    if (authGateEl && !authGateEl.classList.contains('hidden')) {
+      if (e.key === 'Escape' && state.auth.canDismissGate) {
+        hideAuthGate();
+      }
+      return;
+    }
+    const delAccEl = document.getElementById('deleteAccountBackdrop');
+    if (delAccEl && !delAccEl.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeDeleteAccountModal();
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       openChatDrawer();
@@ -5976,14 +6028,1066 @@ if (typeof window !== 'undefined') {
 }
 
 /* ==========================================================================
+   Accounts, Login Gate & Cloudflare D1 Cloud Sync
+   ========================================================================== */
+
+const AUTH_ERROR_MESSAGES = {
+  db_unconfigured: 'Cloud database is not connected yet. Continue as guest to use Planner locally.',
+  google_unconfigured: 'Google Sign-In is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Cloudflare.',
+  google_cancelled: 'Google Sign-In was cancelled.',
+  google_failed: 'Google Sign-In failed. Please try again.',
+  invalid_state: 'Sign-in session expired or mismatched. Please try again.',
+  google_token_failed: 'Could not complete Google token exchange. Check your redirect URI and credentials.',
+  google_profile_failed: 'Could not fetch your Google profile. Please try again.',
+  google_email_unverified: 'Your Google account must have a verified email address to sign in.'
+};
+
+function safeStorageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore storage quota / privacy errors
+  }
+}
+
+function safeStorageRemove(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
+function setAuthBanner(message = '', tone = 'info') {
+  const el = document.getElementById('authBanner');
+  if (!el) return;
+  if (!message) {
+    el.textContent = '';
+    el.className = 'auth-banner hidden';
+    return;
+  }
+  el.textContent = message;
+  el.className = `auth-banner${tone === 'error' ? ' is-error' : tone === 'success' ? ' is-success' : ''}`;
+}
+
+function setAuthMode(mode) {
+  const next = mode === 'register' ? 'register' : 'login';
+  state.auth.mode = next;
+  document.querySelectorAll('#authModeSeg .seg-btn').forEach((btn) => {
+    const active = btn.dataset.authMode === next;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const titleEl = document.getElementById('authCardTitle');
+  const subEl = document.getElementById('authCardSub');
+  const nameGroup = document.getElementById('authNameGroup');
+  const pwInput = document.getElementById('authPassword');
+  const submitBtn = document.getElementById('authSubmitBtn');
+
+  if (next === 'register') {
+    if (titleEl) titleEl.textContent = 'Create your account';
+    if (subEl) subEl.textContent = 'Sync your schedule, tasks, and preferences everywhere.';
+    if (nameGroup) nameGroup.classList.remove('hidden');
+    if (pwInput) pwInput.setAttribute('autocomplete', 'new-password');
+    if (submitBtn && !state.auth.busy) submitBtn.textContent = 'Create account';
+  } else {
+    if (titleEl) titleEl.textContent = 'Welcome back';
+    if (subEl) subEl.textContent = 'Sign in to load your synced schedule.';
+    if (nameGroup) nameGroup.classList.add('hidden');
+    if (pwInput) pwInput.setAttribute('autocomplete', 'current-password');
+    if (submitBtn && !state.auth.busy) submitBtn.textContent = 'Sign in';
+  }
+  syncAuthFormAvailability();
+}
+
+function syncAuthFormAvailability() {
+  const { dbConfigured, googleConfigured, busy } = state.auth;
+  const submitBtn = document.getElementById('authSubmitBtn');
+  const googleBtn = document.getElementById('authGoogleBtn');
+  const googleLabel = document.getElementById('authGoogleLabel');
+  const emailInput = document.getElementById('authEmail');
+  const pwInput = document.getElementById('authPassword');
+  const nameInput = document.getElementById('authName');
+
+  if (submitBtn) {
+    submitBtn.disabled = busy || !dbConfigured;
+    submitBtn.textContent = busy
+      ? (state.auth.mode === 'register' ? 'Creating account...' : 'Signing in...')
+      : (state.auth.mode === 'register' ? 'Create account' : 'Sign in');
+  }
+  if (emailInput) emailInput.disabled = busy || !dbConfigured;
+  if (pwInput) pwInput.disabled = busy || !dbConfigured;
+  if (nameInput) nameInput.disabled = busy || !dbConfigured;
+
+  if (googleBtn) {
+    googleBtn.disabled = busy || !dbConfigured || !googleConfigured;
+    googleBtn.title = !dbConfigured
+      ? 'Cloud database not connected yet'
+      : (!googleConfigured ? 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to enable Google Sign-In' : 'Continue with Google');
+  }
+  if (googleLabel) {
+    googleLabel.textContent = (!googleConfigured && state.auth.checked)
+      ? 'Google Sign-In (not configured)'
+      : 'Continue with Google';
+  }
+}
+
+function showAuthGate({ mode = null, canDismiss = false, message = '', tone = 'info' } = {}) {
+  state.auth.canDismissGate = Boolean(canDismiss);
+  if (mode) setAuthMode(mode);
+  const gate = document.getElementById('authGate');
+  const backBtn = document.getElementById('authBackBtn');
+  if (backBtn) backBtn.classList.toggle('hidden', !state.auth.canDismissGate);
+  if (message) setAuthBanner(message, tone);
+  if (gate) gate.classList.remove('hidden');
+  document.body.classList.add('auth-gate-open');
+  syncAuthFormAvailability();
+}
+
+function hideAuthGate() {
+  const gate = document.getElementById('authGate');
+  if (gate) gate.classList.add('hidden');
+  document.body.classList.remove('auth-gate-open');
+  setAuthBanner('');
+}
+
+function formatSyncTimeLabel(iso) {
+  if (!iso) return 'Synced';
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return 'Synced';
+  const diffSec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (diffSec < 45) return 'Synced just now';
+  if (diffSec < 3600) return `Synced ${Math.floor(diffSec / 60)}m ago`;
+  return `Synced ${new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+function renderAccountUi() {
+  const user = state.auth.user;
+  const openBtn = document.getElementById('authOpenBtn');
+  const syncPill = document.getElementById('syncStatusPill');
+  const guestView = document.getElementById('accountGuestView');
+  const signedInView = document.getElementById('accountSignedInView');
+
+  if (!user) {
+    if (openBtn) openBtn.classList.remove('hidden');
+    if (syncPill) syncPill.classList.add('hidden');
+    if (guestView) guestView.classList.remove('hidden');
+    if (signedInView) signedInView.classList.add('hidden');
+    renderHeaderMeta();
+    return;
+  }
+
+  if (openBtn) openBtn.classList.add('hidden');
+  if (guestView) guestView.classList.add('hidden');
+  if (signedInView) signedInView.classList.remove('hidden');
+
+  if (syncPill) {
+    syncPill.classList.remove('hidden', 'is-synced', 'is-error');
+    const st = state.auth.syncStatus;
+    if (st === 'saving') {
+      syncPill.textContent = 'Saving...';
+      syncPill.title = 'Saving changes to your account';
+    } else if (st === 'offline') {
+      syncPill.textContent = 'Offline';
+      syncPill.title = 'Saved locally; will sync when back online';
+    } else if (st === 'conflict') {
+      syncPill.textContent = 'Sync conflict';
+      syncPill.classList.add('is-error');
+      syncPill.title = 'Updated on another device';
+    } else if (st === 'error') {
+      syncPill.textContent = 'Sync error';
+      syncPill.classList.add('is-error');
+      syncPill.title = 'Could not reach account server; saved locally';
+    } else {
+      syncPill.textContent = 'Synced';
+      syncPill.classList.add('is-synced');
+      syncPill.title = formatSyncTimeLabel(state.auth.lastSyncedAt);
+    }
+  }
+
+  const avatarEl = document.getElementById('accountAvatar');
+  if (avatarEl) {
+    if (user.avatarUrl && /^https:\/\//i.test(user.avatarUrl)) {
+      avatarEl.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="${escapeHtml(user.name)}" referrerpolicy="no-referrer" />`;
+    } else {
+      avatarEl.textContent = (user.initials || 'U').slice(0, 3).toUpperCase();
+    }
+  }
+  const nameEl = document.getElementById('accountName');
+  if (nameEl) nameEl.textContent = user.name || 'User';
+  const emailEl = document.getElementById('accountEmail');
+  if (emailEl) emailEl.textContent = user.email || '';
+  const provEl = document.getElementById('accountProviders');
+  if (provEl) {
+    const labels = (user.providers || []).map((p) => (p === 'google' ? 'Google' : p === 'password' ? 'Email' : p));
+    provEl.textContent = labels.length ? labels.join(' + ') : 'Account';
+  }
+  const syncMetaEl = document.getElementById('accountSyncMeta');
+  if (syncMetaEl) {
+    const st = state.auth.syncStatus;
+    syncMetaEl.textContent = st === 'saving'
+      ? 'Saving...'
+      : st === 'offline'
+        ? 'Offline (local cache)'
+        : st === 'error'
+          ? 'Retry with Sync now'
+          : st === 'conflict'
+            ? 'Conflict — review in modal'
+            : formatSyncTimeLabel(state.auth.lastSyncedAt);
+  }
+
+  const curPwGroup = document.getElementById('accCurrentPwGroup');
+  const newPwLabel = document.getElementById('accNewPwLabel');
+  const savePwBtn = document.getElementById('accPwSaveBtn');
+  if (curPwGroup) curPwGroup.classList.toggle('hidden', !user.hasPassword);
+  if (newPwLabel) newPwLabel.textContent = user.hasPassword ? 'New password' : 'Set a password (optional)';
+  if (savePwBtn) savePwBtn.textContent = user.hasPassword ? 'Update password' : 'Set password';
+
+  renderHeaderMeta();
+}
+
+function hasCustomLocalGuestData(targetUserId) {
+  const previousOwner = safeStorageGet(STORAGE_SYNC_USER);
+  if (previousOwner && previousOwner === targetUserId) return false;
+  const rawEvents = safeStorageGet(STORAGE_EVENTS);
+  const rawTasks = safeStorageGet(STORAGE_TASKS);
+  const rawSettings = safeStorageGet(STORAGE_SETTINGS);
+  if (rawEvents !== null) return true;
+  if (rawSettings !== null) return true;
+  if (rawTasks) {
+    try {
+      const parsed = JSON.parse(rawTasks);
+      if (Array.isArray(parsed) && parsed.length > 0) return true;
+    } catch {
+      // ignore
+    }
+  }
+  return false;
+}
+
+function normalizeSyncedSettings(raw, user = null) {
+  const merged = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
+  if (!VALID_UI_STYLES.has(merged.uiStyle)) merged.uiStyle = DEFAULT_SETTINGS.uiStyle;
+  if (typeof merged.aiModel !== 'string' || !merged.aiModel.trim()) merged.aiModel = DEFAULT_SETTINGS.aiModel;
+  if (user && (!raw || !raw.name)) merged.name = user.name || merged.name;
+  if (user && (!raw || !raw.initials)) merged.initials = user.initials || merged.initials;
+  return merged;
+}
+
+function normalizeSyncedTasks(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((t, i) => ({
+    id: String(t?.id || `task-${i}-${Date.now()}`),
+    title: String(t?.title || 'Untitled task'),
+    durationMinutes: Number(t?.durationMinutes) || 60,
+    category: CATEGORY_TO_COLOR[t?.category] ? t.category : 'study',
+    done: Boolean(t?.done),
+    scheduledEventId: t?.scheduledEventId || null
+  }));
+}
+
+function applyCloudSnapshot(snapshot, user) {
+  suppressCloudSync = true;
+  try {
+    const nextSettings = normalizeSyncedSettings(snapshot.settings, user);
+    const refWeek = getStartOfWeek(state.weekStart || new Date(), nextSettings.weekStart);
+    const nextEvents = Array.isArray(snapshot.events)
+      ? snapshot.events.map((ev, i) => normalizeEventRecord(ev, i, refWeek, nextSettings.weekStart))
+      : [];
+    const nextTasks = normalizeSyncedTasks(snapshot.tasks);
+
+    state.settings = nextSettings;
+    state.events = nextEvents;
+    state.tasks = nextTasks;
+    state.undoStack = [];
+    state.redoStack = [];
+
+    saveSettings();
+    saveEvents();
+    saveTasks();
+
+    if (user?.id) safeStorageSet(STORAGE_SYNC_USER, user.id);
+    const ver = Number(snapshot.version) || 0;
+    state.auth.syncVersion = ver;
+    state.auth.lastSyncedAt = snapshot.updatedAt || new Date().toISOString();
+    state.auth.syncStatus = 'synced';
+    state.auth.dirty = false;
+    safeStorageSet(STORAGE_SYNC_VERSION, String(ver));
+  } finally {
+    suppressCloudSync = false;
+  }
+
+  syncUndoButtons();
+  populateModelSelect(state.modelCatalog || getFallbackModelsCatalog());
+  syncModelStatusUi();
+  renderAll();
+  renderChatMessages();
+  renderAccountUi();
+}
+
+function mergeEventLists(localEvents, cloudEvents) {
+  const byId = new Map();
+  for (const ev of cloudEvents) {
+    if (ev?.id) byId.set(ev.id, ev);
+  }
+  for (const ev of localEvents) {
+    if (ev?.id && !byId.has(ev.id)) byId.set(ev.id, ev);
+  }
+  return [...byId.values()];
+}
+
+function mergeTaskLists(localTasks, cloudTasks) {
+  const byId = new Map();
+  for (const t of cloudTasks) {
+    if (t?.id) byId.set(t.id, t);
+  }
+  for (const t of localTasks) {
+    if (t?.id && !byId.has(t.id)) byId.set(t.id, t);
+  }
+  return [...byId.values()];
+}
+
+function openSyncMigrationModal({ mode = 'migrate', cloudData, localEvents, localTasks, onChoice }) {
+  const backdrop = document.getElementById('syncMigrationBackdrop');
+  if (!backdrop) return;
+  const eyebrow = document.getElementById('syncMigEyebrow');
+  const heading = document.getElementById('syncMigHeading');
+  const body = document.getElementById('syncMigBody');
+  const counts = document.getElementById('syncMigCounts');
+  const useCloudBtn = document.getElementById('syncMigUseCloudBtn');
+  const mergeBtn = document.getElementById('syncMigMergeBtn');
+  const useLocalBtn = document.getElementById('syncMigUseLocalBtn');
+
+  const cloudEventsCount = Array.isArray(cloudData?.events) ? cloudData.events.length : 0;
+  const cloudTasksCount = Array.isArray(cloudData?.tasks) ? cloudData.tasks.length : 0;
+
+  if (mode === 'new_account') {
+    if (eyebrow) eyebrow.textContent = 'IMPORT LOCAL DATA';
+    if (heading) heading.textContent = 'Import your local schedule?';
+    if (body) body.textContent = 'Your new account is empty, and you have a saved schedule in this browser. Import it into your account or start with a fresh week.';
+    if (useCloudBtn) useCloudBtn.textContent = 'Start fresh (empty cloud)';
+    if (mergeBtn) mergeBtn.classList.add('hidden');
+    if (useLocalBtn) {
+      useLocalBtn.textContent = 'Import local schedule';
+      useLocalBtn.className = 'primary-btn';
+    }
+    if (useCloudBtn) useCloudBtn.className = 'secondary-btn';
+  } else if (mode === 'conflict') {
+    if (eyebrow) eyebrow.textContent = 'SYNC CONFLICT';
+    if (heading) heading.textContent = 'Updated on another device';
+    if (body) body.textContent = 'Your account changed elsewhere before these edits finished saving. Choose how to reconcile both copies.';
+    if (useCloudBtn) {
+      useCloudBtn.textContent = 'Use cloud schedule';
+      useCloudBtn.className = 'primary-btn';
+    }
+    if (mergeBtn) mergeBtn.classList.remove('hidden');
+    if (useLocalBtn) {
+      useLocalBtn.textContent = 'Replace cloud with local';
+      useLocalBtn.className = 'secondary-btn';
+    }
+  } else {
+    if (eyebrow) eyebrow.textContent = 'EXISTING LOCAL DATA';
+    if (heading) heading.textContent = 'Choose which schedule to keep';
+    if (body) body.textContent = 'Both your cloud account and this browser have saved schedules. Pick which copy to load or combine them.';
+    if (useCloudBtn) {
+      useCloudBtn.textContent = 'Use cloud schedule';
+      useCloudBtn.className = 'primary-btn';
+    }
+    if (mergeBtn) mergeBtn.classList.remove('hidden');
+    if (useLocalBtn) {
+      useLocalBtn.textContent = 'Replace cloud with local';
+      useLocalBtn.className = 'secondary-btn';
+    }
+  }
+
+  if (counts) {
+    counts.innerHTML = `
+      <div class="sync-mig-stat">
+        <span>This browser</span>
+        <strong>${localEvents.length} events · ${localTasks.length} tasks</strong>
+      </div>
+      <div class="sync-mig-stat">
+        <span>Cloud account</span>
+        <strong>${cloudEventsCount} events · ${cloudTasksCount} tasks</strong>
+      </div>
+    `;
+  }
+
+  const choose = async (choice) => {
+    backdrop.classList.add('hidden');
+    await onChoice(choice);
+  };
+
+  if (useCloudBtn) useCloudBtn.onclick = () => choose('cloud');
+  if (mergeBtn) mergeBtn.onclick = () => choose('merge');
+  if (useLocalBtn) useLocalBtn.onclick = () => choose('local');
+  backdrop.classList.remove('hidden');
+}
+
+function scheduleCloudSync() {
+  if (!state.auth.user || !state.auth.dbConfigured) return;
+  state.auth.dirty = true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    state.auth.syncStatus = 'offline';
+    renderAccountUi();
+    return;
+  }
+  state.auth.syncStatus = 'saving';
+  renderAccountUi();
+  clearTimeout(state.auth.syncTimer);
+  state.auth.syncTimer = setTimeout(() => {
+    pushCloudSync({ force: false });
+  }, 1200);
+}
+
+async function pushCloudSync({ force = false } = {}) {
+  const user = state.auth.user;
+  if (!user || !state.auth.dbConfigured) return false;
+  if (state.auth.syncInFlight) {
+    state.auth.dirty = true;
+    return false;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    state.auth.syncStatus = 'offline';
+    renderAccountUi();
+    return false;
+  }
+
+  clearTimeout(state.auth.syncTimer);
+  state.auth.syncInFlight = true;
+  state.auth.dirty = false;
+  state.auth.syncStatus = 'saving';
+  renderAccountUi();
+
+  try {
+    const resp = await fetch('/api/account/data', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        events: state.events,
+        tasks: state.tasks,
+        settings: state.settings,
+        baseVersion: force ? null : state.auth.syncVersion,
+        force
+      })
+    });
+
+    if (resp.status === 401) {
+      state.auth.user = null;
+      state.auth.syncStatus = 'idle';
+      safeStorageRemove(STORAGE_SYNC_USER);
+      renderAccountUi();
+      showToast('Session expired — please sign in again.');
+      return false;
+    }
+
+    const data = await resp.json().catch(() => ({}));
+    if (resp.status === 409 && data?.data) {
+      state.auth.syncStatus = 'conflict';
+      renderAccountUi();
+      openSyncMigrationModal({
+        mode: 'conflict',
+        cloudData: data.data,
+        localEvents: state.events,
+        localTasks: state.tasks,
+        onChoice: async (choice) => {
+          if (choice === 'cloud') {
+            applyCloudSnapshot(data.data, user);
+            showToast('Loaded cloud schedule.');
+          } else if (choice === 'merge') {
+            const merged = {
+              events: mergeEventLists(state.events, data.data.events || []),
+              tasks: mergeTaskLists(state.tasks, data.data.tasks || []),
+              settings: state.settings,
+              version: data.data.version
+            };
+            applyCloudSnapshot(merged, user);
+            await pushCloudSync({ force: true });
+            showToast('Merged local and cloud schedules.');
+          } else {
+            await pushCloudSync({ force: true });
+            showToast('Saved local schedule to cloud.');
+          }
+        }
+      });
+      return false;
+    }
+
+    if (!resp.ok) {
+      state.auth.syncStatus = 'error';
+      state.auth.dirty = true;
+      renderAccountUi();
+      return false;
+    }
+
+    state.auth.syncVersion = Number(data.version) || state.auth.syncVersion + 1;
+    state.auth.lastSyncedAt = data.updatedAt || new Date().toISOString();
+    state.auth.syncStatus = 'synced';
+    safeStorageSet(STORAGE_SYNC_USER, user.id);
+    safeStorageSet(STORAGE_SYNC_VERSION, String(state.auth.syncVersion));
+    renderAccountUi();
+    return true;
+  } catch {
+    state.auth.syncStatus = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'error';
+    state.auth.dirty = true;
+    renderAccountUi();
+    return false;
+  } finally {
+    state.auth.syncInFlight = false;
+    if (state.auth.dirty && state.auth.user && state.auth.syncStatus !== 'conflict' && state.auth.syncStatus !== 'offline') {
+      scheduleCloudSync();
+    }
+  }
+}
+
+function scheduleProfileSync() {
+  if (!state.auth.user || !state.auth.dbConfigured) return;
+  clearTimeout(state.auth.profileTimer);
+  state.auth.profileTimer = setTimeout(async () => {
+    if (!state.auth.user) return;
+    try {
+      const resp = await fetch('/api/account/profile', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: state.settings.name,
+          initials: state.settings.initials
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json().catch(() => null);
+        if (data?.user) {
+          state.auth.user = data.user;
+          renderAccountUi();
+        }
+      }
+    } catch {
+      // ignore offline profile sync errors
+    }
+  }, 900);
+}
+
+async function hydrateAccountAfterAuth(user, { isFreshSignIn = false, isNewUser = false } = {}) {
+  state.auth.user = user;
+  safeStorageRemove(STORAGE_GUEST);
+  hideAuthGate();
+  renderAccountUi();
+
+  const localHasCustom = isFreshSignIn && hasCustomLocalGuestData(user.id);
+  const localEventsSnapshot = cloneEventsList(state.events);
+  const localTasksSnapshot = state.tasks.map((t) => ({ ...t }));
+
+  let cloudData = null;
+  try {
+    const resp = await fetch('/api/account/data', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    if (resp.status === 401) {
+      state.auth.user = null;
+      renderAccountUi();
+      showAuthGate({ mode: 'login', canDismiss: false });
+      return;
+    }
+    if (resp.ok) {
+      cloudData = await resp.json();
+    }
+  } catch {
+    state.auth.syncStatus = 'offline';
+    renderAccountUi();
+    return;
+  }
+
+  if (!cloudData) {
+    state.auth.syncStatus = 'error';
+    renderAccountUi();
+    return;
+  }
+
+  if (cloudData.hasData) {
+    if (localHasCustom) {
+      openSyncMigrationModal({
+        mode: 'migrate',
+        cloudData,
+        localEvents: localEventsSnapshot,
+        localTasks: localTasksSnapshot,
+        onChoice: async (choice) => {
+          if (choice === 'cloud') {
+            applyCloudSnapshot(cloudData, user);
+            showToast('Loaded your cloud schedule.');
+          } else if (choice === 'merge') {
+            const merged = {
+              events: mergeEventLists(localEventsSnapshot, cloudData.events || []),
+              tasks: mergeTaskLists(localTasksSnapshot, cloudData.tasks || []),
+              settings: cloudData.settings || state.settings,
+              version: cloudData.version
+            };
+            applyCloudSnapshot(merged, user);
+            await pushCloudSync({ force: true });
+            showToast('Merged local and cloud schedules.');
+          } else {
+            state.auth.syncVersion = cloudData.version;
+            safeStorageSet(STORAGE_SYNC_USER, user.id);
+            await pushCloudSync({ force: true });
+            showToast('Replaced cloud schedule with local copy.');
+          }
+        }
+      });
+    } else {
+      applyCloudSnapshot(cloudData, user);
+    }
+    return;
+  }
+
+  // Brand-new / empty cloud account (version === 0)
+  if (localHasCustom && (localEventsSnapshot.length > 0 || localTasksSnapshot.length > 0)) {
+    openSyncMigrationModal({
+      mode: 'new_account',
+      cloudData: { events: [], tasks: [], settings: {}, version: 0 },
+      localEvents: localEventsSnapshot,
+      localTasks: localTasksSnapshot,
+      onChoice: async (choice) => {
+        if (choice === 'local') {
+          suppressCloudSync = true;
+          try {
+            state.settings = normalizeSyncedSettings({
+              ...state.settings,
+              name: user.name || state.settings.name,
+              initials: user.initials || state.settings.initials
+            }, user);
+            saveSettings();
+          } finally {
+            suppressCloudSync = false;
+          }
+          state.auth.syncVersion = 0;
+          safeStorageSet(STORAGE_SYNC_USER, user.id);
+          await pushCloudSync({ force: true });
+          renderAll();
+          showToast('Imported your local schedule.');
+        } else {
+          applyCloudSnapshot({
+            events: createSampleEvents(state.weekStart, DEFAULT_SETTINGS.weekStart),
+            tasks: [],
+            settings: { name: user.name, initials: user.initials },
+            version: 0
+          }, user);
+          await pushCloudSync({ force: true });
+          showToast('Started fresh with your new account.');
+        }
+      }
+    });
+    return;
+  }
+
+  // Brand-new empty browser -> seed initial profile & push version 1
+  if (isNewUser || isFreshSignIn) {
+    applyCloudSnapshot({
+      events: state.events,
+      tasks: state.tasks,
+      settings: { ...state.settings, name: user.name, initials: user.initials },
+      version: 0
+    }, user);
+    await pushCloudSync({ force: true });
+  } else {
+    state.auth.syncVersion = 0;
+    state.auth.syncStatus = 'synced';
+    safeStorageSet(STORAGE_SYNC_USER, user.id);
+    renderAccountUi();
+  }
+}
+
+function resetLocalWorkspaceForSignOut() {
+  suppressCloudSync = true;
+  try {
+    safeStorageRemove(STORAGE_EVENTS);
+    safeStorageRemove(STORAGE_TASKS);
+    safeStorageRemove(STORAGE_SETTINGS);
+    safeStorageRemove(STORAGE_SYNC_USER);
+    safeStorageRemove(STORAGE_SYNC_VERSION);
+    safeStorageRemove(STORAGE_GUEST);
+    state.settings = { ...DEFAULT_SETTINGS };
+    state.events = createSampleEvents(getStartOfWeek(new Date(), DEFAULT_SETTINGS.weekStart), DEFAULT_SETTINGS.weekStart);
+    state.tasks = [];
+    state.undoStack = [];
+    state.redoStack = [];
+    state.aiDraft = null;
+    state.aiBatchDrafts = [];
+    state.pendingClarification = null;
+    state.chatMessages = [createWelcomeMessage()];
+  } finally {
+    suppressCloudSync = false;
+  }
+  syncUndoButtons();
+  renderChatMessages();
+  renderAll();
+}
+
+function openDeleteAccountModal() {
+  const user = state.auth.user;
+  if (!user) return;
+  const backdrop = document.getElementById('deleteAccountBackdrop');
+  const pwGroup = document.getElementById('delAccPasswordGroup');
+  const confirmGroup = document.getElementById('delAccConfirmGroup');
+  const pwInput = document.getElementById('delAccPassword');
+  const confirmInput = document.getElementById('delAccConfirm');
+  const errEl = document.getElementById('delAccError');
+  if (pwInput) pwInput.value = '';
+  if (confirmInput) confirmInput.value = '';
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  if (pwGroup) pwGroup.classList.toggle('hidden', !user.hasPassword);
+  if (confirmGroup) confirmGroup.classList.toggle('hidden', user.hasPassword);
+  if (backdrop) backdrop.classList.remove('hidden');
+}
+
+function closeDeleteAccountModal() {
+  const backdrop = document.getElementById('deleteAccountBackdrop');
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+function bindAuthEvents() {
+  document.querySelectorAll('#authModeSeg .seg-btn').forEach((btn) => {
+    btn.onclick = () => {
+      setAuthBanner('');
+      setAuthMode(btn.dataset.authMode);
+    };
+  });
+
+  document.getElementById('authTogglePwBtn')?.addEventListener('click', () => {
+    const pw = document.getElementById('authPassword');
+    const btn = document.getElementById('authTogglePwBtn');
+    if (!pw || !btn) return;
+    const isHidden = pw.type === 'password';
+    pw.type = isHidden ? 'text' : 'password';
+    btn.textContent = isHidden ? 'Hide' : 'Show';
+    btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+  });
+
+  document.getElementById('authThemeBtn')?.addEventListener('click', () => {
+    document.getElementById('themeBtn')?.click();
+  });
+
+  document.getElementById('authBackBtn')?.addEventListener('click', () => {
+    hideAuthGate();
+  });
+
+  document.getElementById('authGuestBtn')?.addEventListener('click', () => {
+    safeStorageSet(STORAGE_GUEST, '1');
+    hideAuthGate();
+    renderAccountUi();
+    showToast('Continuing as guest — data stays in this browser.');
+  });
+
+  document.getElementById('authOpenBtn')?.addEventListener('click', () => {
+    setAuthBanner('');
+    showAuthGate({ mode: 'login', canDismiss: true });
+  });
+
+  document.getElementById('settingsSignInBtn')?.addEventListener('click', () => {
+    closeSettings();
+    setAuthBanner('');
+    showAuthGate({ mode: 'login', canDismiss: true });
+  });
+
+  document.getElementById('authGoogleBtn')?.addEventListener('click', () => {
+    if (!state.auth.dbConfigured || !state.auth.googleConfigured || state.auth.busy) return;
+    state.auth.busy = true;
+    syncAuthFormAvailability();
+    window.location.assign('/api/auth/google');
+  });
+
+  document.getElementById('authForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.auth.busy || !state.auth.dbConfigured) return;
+
+    const email = (document.getElementById('authEmail')?.value || '').trim();
+    const password = document.getElementById('authPassword')?.value || '';
+    const name = (document.getElementById('authName')?.value || '').trim();
+    const isRegister = state.auth.mode === 'register';
+
+    if (!email || !email.includes('@')) {
+      setAuthBanner('Please enter a valid email address.', 'error');
+      return;
+    }
+    if (password.length < 8) {
+      setAuthBanner('Password must be at least 8 characters long.', 'error');
+      return;
+    }
+
+    state.auth.busy = true;
+    setAuthBanner('');
+    syncAuthFormAvailability();
+
+    try {
+      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
+      const payload = isRegister ? { email, password, name } : { email, password };
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data?.user) {
+        setAuthBanner(data?.error || 'Authentication failed. Please try again.', 'error');
+        return;
+      }
+
+      const pwInput = document.getElementById('authPassword');
+      if (pwInput) pwInput.value = '';
+      await hydrateAccountAfterAuth(data.user, {
+        isFreshSignIn: true,
+        isNewUser: Boolean(data.isNewUser || isRegister)
+      });
+      showToast(isRegister ? `Welcome, ${data.user.name}.` : `Signed in as ${data.user.name}.`);
+    } catch {
+      setAuthBanner('Could not reach the server. Check your connection or continue as guest.', 'error');
+    } finally {
+      state.auth.busy = false;
+      syncAuthFormAvailability();
+    }
+  });
+
+  document.getElementById('accountSyncNowBtn')?.addEventListener('click', async () => {
+    const ok = await pushCloudSync({ force: false });
+    if (ok) showToast('Schedule synced to cloud.');
+  });
+
+  document.getElementById('accountSignOutBtn')?.addEventListener('click', async () => {
+    clearTimeout(state.auth.syncTimer);
+    clearTimeout(state.auth.profileTimer);
+    if (state.auth.dirty && state.auth.user) {
+      await pushCloudSync({ force: false }).catch(() => {});
+    }
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    state.auth.user = null;
+    state.auth.syncStatus = 'idle';
+    state.auth.syncVersion = 0;
+    state.auth.lastSyncedAt = null;
+    state.auth.dirty = false;
+    closeSettings();
+    resetLocalWorkspaceForSignOut();
+    renderAccountUi();
+    showAuthGate({ mode: 'login', canDismiss: false, message: 'You have been signed out.', tone: 'success' });
+  });
+
+  document.getElementById('accountPasswordForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = state.auth.user;
+    if (!user) return;
+    const curPw = document.getElementById('accCurrentPw')?.value || '';
+    const newPw = document.getElementById('accNewPw')?.value || '';
+    const msgEl = document.getElementById('accPwMsg');
+    const setMsg = (txt, isErr = false) => {
+      if (!msgEl) return;
+      msgEl.textContent = txt;
+      msgEl.className = `account-inline-msg${isErr ? ' is-error' : ''}`;
+    };
+    if (newPw.length < 8) {
+      setMsg('New password must be at least 8 characters.', true);
+      return;
+    }
+    try {
+      const resp = await fetch('/api/account/profile', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(user.hasPassword ? { currentPassword: curPw, newPassword: newPw } : { newPassword: newPw })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setMsg(data?.error || 'Could not update password.', true);
+        return;
+      }
+      if (data?.user) state.auth.user = data.user;
+      const curEl = document.getElementById('accCurrentPw');
+      const newEl = document.getElementById('accNewPw');
+      if (curEl) curEl.value = '';
+      if (newEl) newEl.value = '';
+      setMsg(user.hasPassword ? 'Password updated.' : 'Password added to your account.');
+      renderAccountUi();
+    } catch {
+      setMsg('Network error while updating password.', true);
+    }
+  });
+
+  document.getElementById('accountDeleteOpenBtn')?.addEventListener('click', openDeleteAccountModal);
+  document.getElementById('delAccClose')?.addEventListener('click', closeDeleteAccountModal);
+  document.getElementById('delAccCancelBtn')?.addEventListener('click', closeDeleteAccountModal);
+  document.getElementById('deleteAccountBackdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'deleteAccountBackdrop') closeDeleteAccountModal();
+  });
+
+  document.getElementById('deleteAccountForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = state.auth.user;
+    if (!user) return;
+    const errEl = document.getElementById('delAccError');
+    const setErr = (txt) => {
+      if (!errEl) return;
+      errEl.textContent = txt;
+      errEl.classList.toggle('hidden', !txt);
+    };
+    const payload = user.hasPassword
+      ? { password: document.getElementById('delAccPassword')?.value || '' }
+      : { confirm: (document.getElementById('delAccConfirm')?.value || '').trim() };
+
+    if (user.hasPassword && !payload.password) {
+      setErr('Please enter your password.');
+      return;
+    }
+    if (!user.hasPassword && payload.confirm !== 'DELETE') {
+      setErr('Type DELETE to confirm.');
+      return;
+    }
+
+    setErr('');
+    try {
+      const resp = await fetch('/api/account', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setErr(data?.error || 'Could not delete account.');
+        return;
+      }
+      closeDeleteAccountModal();
+      closeSettings();
+      state.auth.user = null;
+      state.auth.syncStatus = 'idle';
+      state.auth.syncVersion = 0;
+      state.auth.dirty = false;
+      resetLocalWorkspaceForSignOut();
+      renderAccountUi();
+      showAuthGate({ mode: 'register', canDismiss: false, message: 'Your account has been permanently deleted.', tone: 'info' });
+    } catch {
+      setErr('Network error while deleting account.');
+    }
+  });
+
+  window.addEventListener('online', () => {
+    if (state.auth.user && state.auth.dirty) {
+      pushCloudSync({ force: false });
+    } else if (state.auth.user && state.auth.syncStatus === 'offline') {
+      state.auth.syncStatus = 'synced';
+      renderAccountUi();
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    if (state.auth.user) {
+      state.auth.syncStatus = 'offline';
+      renderAccountUi();
+    }
+  });
+}
+
+async function initAuth() {
+  state.auth.syncVersion = Number(safeStorageGet(STORAGE_SYNC_VERSION) || 0) || 0;
+  setAuthMode('login');
+
+  const params = new URLSearchParams(window.location.search);
+  const authStatusParam = params.get('auth');
+  const authErrorParam = params.get('auth_error');
+  const isNewUserParam = params.get('new_user') === '1';
+  if (authStatusParam || authErrorParam || isNewUserParam) {
+    params.delete('auth');
+    params.delete('auth_error');
+    params.delete('new_user');
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+  }
+
+  const isGuestSaved = safeStorageGet(STORAGE_GUEST) === '1';
+  if (!isGuestSaved && authStatusParam !== 'google_ok') {
+    showAuthGate({ mode: 'login', canDismiss: false });
+  }
+
+  try {
+    const resp = await fetch('/api/auth/me', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    const data = resp.ok ? await resp.json() : null;
+    state.auth.checked = true;
+    state.auth.dbConfigured = Boolean(data?.dbConfigured);
+    state.auth.googleConfigured = Boolean(data?.googleConfigured);
+
+    if (data?.authenticated && data?.user) {
+      await hydrateAccountAfterAuth(data.user, {
+        isFreshSignIn: authStatusParam === 'google_ok',
+        isNewUser: isNewUserParam
+      });
+      if (authStatusParam === 'google_ok') {
+        showToast(`Signed in with Google as ${data.user.name}.`);
+      }
+      return;
+    }
+
+    state.auth.user = null;
+    renderAccountUi();
+    syncAuthFormAvailability();
+
+    if (authErrorParam) {
+      showAuthGate({
+        mode: 'login',
+        canDismiss: isGuestSaved,
+        message: AUTH_ERROR_MESSAGES[authErrorParam] || 'Authentication failed. Please try again.',
+        tone: 'error'
+      });
+    } else if (!isGuestSaved) {
+      if (!state.auth.dbConfigured) {
+        setAuthBanner(AUTH_ERROR_MESSAGES.db_unconfigured, 'info');
+      }
+      showAuthGate({ mode: 'login', canDismiss: false });
+    }
+  } catch {
+    state.auth.checked = true;
+    state.auth.dbConfigured = false;
+    state.auth.googleConfigured = false;
+    state.auth.user = null;
+    renderAccountUi();
+    syncAuthFormAvailability();
+    if (!isGuestSaved) {
+      showAuthGate({
+        mode: 'login',
+        canDismiss: false,
+        message: 'Could not reach the account server. Continue as guest to use Planner offline.',
+        tone: 'info'
+      });
+    }
+  }
+}
+
+/* ==========================================================================
    Boot
    ========================================================================== */
 
 bindEvents();
+bindAuthEvents();
 syncUndoButtons();
 initWorldCanvas();
 renderChatMessages();
 renderAll();
+initAuth();
 initAiModels();
 checkUpcomingReminders();
 setInterval(checkUpcomingReminders, 20000);

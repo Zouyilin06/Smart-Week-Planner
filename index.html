@@ -12,19 +12,19 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Outfit:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bricolage+Grotesque:wght@400;500;600;700&family=Bungee+Shade&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400..700&family=Geist+Mono:wght@400..700&family=Geist:wght@300..700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Shippori+Mincho:wght@600;700;800&family=Silkscreen:wght@400;700&family=Sora:wght@400;500;600;700&family=Syne+Mono&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-e.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-f.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-g.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-h.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-i.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-j.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-k.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-l.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-m.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-n.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-o.css?v=18" />
-  <link rel="stylesheet" href="worlds/world-p.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-e.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-f.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-g.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-h.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-i.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-j.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-k.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-l.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-m.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-n.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-o.css?v=19" />
+  <link rel="stylesheet" href="worlds/world-p.css?v=19" />
   <title>Smart Week Planner</title>
 </head>
 <body>
@@ -103,6 +103,8 @@
         <button class="chat-toggle-btn" id="openChatBtn" aria-label="Open AI Planner Chat"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H6.5L3.5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/></svg>AI Chat</button>
         <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle theme"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8Z"/></svg></button>
         <button class="icon-btn" id="settingsBtn" aria-label="Open settings" title="Settings"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.75 3.75l1.1 1.1M11.15 11.15l1.1 1.1M12.25 3.75l-1.1 1.1M4.85 11.15l-1.1 1.1"/></svg></button>
+        <span class="sync-status-pill hidden" id="syncStatusPill" role="status" aria-live="polite" title="Cloud sync status">Synced</span>
+        <button type="button" class="btn-pill auth-signin-pill hidden" id="authOpenBtn" title="Sign in or create an account">Sign in</button>
         <button class="avatar-btn" id="avatarBtn" aria-label="Open profile and settings" title="Profile &amp; Settings">AM</button>
       </div>
     </header>
@@ -395,6 +397,52 @@
         <button class="close-btn" id="settingsClose" aria-label="Close settings">×</button>
       </div>
 
+      <div class="settings-section" id="accountSection">
+        <span class="field-label">Account &amp; Sync</span>
+        <div id="accountGuestView" class="account-guest-view">
+          <div class="account-guest-copy">
+            <strong>Guest mode</strong>
+            <p class="muted">Saved only in this browser. Sign in to sync events, tasks, and settings across devices.</p>
+          </div>
+          <button type="button" class="primary-btn" id="settingsSignInBtn">Sign in / Create account</button>
+        </div>
+        <div id="accountSignedInView" class="account-signed-in hidden">
+          <div class="account-profile-row">
+            <div class="account-avatar" id="accountAvatar" aria-hidden="true">AM</div>
+            <div class="account-profile-meta">
+              <strong id="accountName">Alex</strong>
+              <span class="muted" id="accountEmail">alex@example.com</span>
+              <div class="account-badges-row">
+                <span class="account-provider-pill" id="accountProviders">Email</span>
+                <span class="muted account-sync-meta" id="accountSyncMeta">Synced</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <button type="button" class="secondary-btn" id="accountSyncNowBtn">Sync now</button>
+            <button type="button" class="secondary-btn" id="accountSignOutBtn">Sign out</button>
+          </div>
+          <details class="account-security-details" id="accountSecurityDetails">
+            <summary>Password &amp; account</summary>
+            <form id="accountPasswordForm" class="account-password-form" novalidate>
+              <div class="field-group" id="accCurrentPwGroup">
+                <label class="field-label" for="accCurrentPw">Current password</label>
+                <input type="password" id="accCurrentPw" class="field-control" autocomplete="current-password" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="accNewPw" id="accNewPwLabel">New password</label>
+                <input type="password" id="accNewPw" class="field-control" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" />
+              </div>
+              <p class="account-inline-msg hidden" id="accPwMsg" role="status"></p>
+              <button type="submit" class="secondary-btn" id="accPwSaveBtn">Update password</button>
+            </form>
+            <div class="account-danger-zone">
+              <button type="button" class="danger-btn" id="accountDeleteOpenBtn">Delete account</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
       <div class="settings-section">
         <div class="form-row-2">
           <div class="field-group">
@@ -452,6 +500,52 @@
               <option value="23">11:00 PM</option>
             </select>
           </div>
+        </div>
+      </div>
+
+      <div class="settings-section" id="accountSection">
+        <span class="field-label">Account &amp; Sync</span>
+        <div id="accountGuestView" class="account-guest-view">
+          <div class="account-guest-copy">
+            <strong>Guest mode</strong>
+            <p class="muted">Saved only in this browser. Sign in to sync events, tasks, and settings across devices.</p>
+          </div>
+          <button type="button" class="primary-btn" id="settingsSignInBtn">Sign in / Create account</button>
+        </div>
+        <div id="accountSignedInView" class="account-signed-in hidden">
+          <div class="account-profile-row">
+            <div class="account-avatar" id="accountAvatar" aria-hidden="true">AM</div>
+            <div class="account-profile-meta">
+              <strong id="accountName">Alex</strong>
+              <span class="muted" id="accountEmail">alex@example.com</span>
+              <div class="account-badges-row">
+                <span class="account-provider-pill" id="accountProviders">Email</span>
+                <span class="muted account-sync-meta" id="accountSyncMeta">Synced</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <button type="button" class="secondary-btn" id="accountSyncNowBtn">Sync now</button>
+            <button type="button" class="secondary-btn" id="accountSignOutBtn">Sign out</button>
+          </div>
+          <details class="account-security-details" id="accountSecurityDetails">
+            <summary>Password &amp; account</summary>
+            <form id="accountPasswordForm" class="account-password-form" novalidate>
+              <div class="field-group" id="accCurrentPwGroup">
+                <label class="field-label" for="accCurrentPw">Current password</label>
+                <input type="password" id="accCurrentPw" class="field-control" autocomplete="current-password" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="accNewPw" id="accNewPwLabel">New password</label>
+                <input type="password" id="accNewPw" class="field-control" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters" />
+              </div>
+              <p class="account-inline-msg hidden" id="accPwMsg" role="status"></p>
+              <button type="submit" class="secondary-btn" id="accPwSaveBtn">Update password</button>
+            </form>
+            <div class="account-danger-zone">
+              <button type="button" class="danger-btn" id="accountDeleteOpenBtn">Delete account</button>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -533,26 +627,197 @@
     </section>
   </div>
 
+  <!-- Dedicated Full-Screen Login & Registration Page -->
+  <div class="auth-gate hidden" id="authGate" role="dialog" aria-modal="true" aria-labelledby="authCardTitle">
+    <div class="auth-shell">
+      <header class="auth-topbar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div>
+            <strong class="auth-brand-name">Smart Week Planner</strong>
+            <span class="eyebrow auth-brand-sub">YOUR WEEK, IN FOCUS</span>
+          </div>
+        </div>
+        <div class="auth-topbar-actions">
+          <button type="button" class="secondary-btn hidden" id="authBackBtn">Back to calendar</button>
+          <button type="button" class="icon-btn" id="authThemeBtn" aria-label="Toggle dark mode" title="Toggle theme"><svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8Z"/></svg></button>
+        </div>
+      </header>
+
+      <div class="auth-grid">
+        <section class="auth-intro" aria-label="Account benefits">
+          <p class="eyebrow">ACCOUNT &amp; CLOUD SYNC</p>
+          <h2 class="auth-headline">One schedule, every device.</h2>
+          <p class="auth-lead">Sign in to keep your weekly events, tasks, and theme preferences synced in Cloudflare D1, or stay local in this browser as a guest.</p>
+
+          <ul class="auth-feature-list">
+            <li>
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.2 2.8 2.8 6.2-6.2"/></svg>
+              <span>Automatic background sync for events, tasks, and settings</span>
+            </li>
+            <li>
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.2 2.8 2.8 6.2-6.2"/></svg>
+              <span>Email &amp; password (salted PBKDF2) or Google Sign-In with HttpOnly sessions</span>
+            </li>
+            <li>
+              <svg class="ui-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.2 2.8 2.8 6.2-6.2"/></svg>
+              <span>Offline-first local cache with one-click import from guest mode</span>
+            </li>
+          </ul>
+
+          <div class="auth-mini-preview" aria-hidden="true">
+            <div class="auth-mini-head">
+              <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span>
+            </div>
+            <div class="auth-mini-cols">
+              <div class="auth-mini-col">
+                <span class="auth-mini-block is-lilac" style="top:10%;height:26%"></span>
+                <span class="auth-mini-block is-mint" style="top:56%;height:22%"></span>
+              </div>
+              <div class="auth-mini-col">
+                <span class="auth-mini-block is-peach" style="top:28%;height:30%"></span>
+              </div>
+              <div class="auth-mini-col">
+                <span class="auth-mini-block is-lilac" style="top:18%;height:32%"></span>
+                <span class="auth-mini-block is-blue" style="top:64%;height:20%"></span>
+              </div>
+              <div class="auth-mini-col">
+                <span class="auth-mini-block is-mint" style="top:14%;height:22%"></span>
+                <span class="auth-mini-block is-blue" style="top:50%;height:26%"></span>
+              </div>
+              <div class="auth-mini-col">
+                <span class="auth-mini-block is-rose" style="top:34%;height:24%"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="auth-card" aria-label="Authentication form">
+          <div class="segmented-2" id="authModeSeg" role="tablist" aria-label="Authentication mode">
+            <button type="button" class="seg-btn active" data-auth-mode="login" role="tab" aria-selected="true">Sign in</button>
+            <button type="button" class="seg-btn" data-auth-mode="register" role="tab" aria-selected="false">Create account</button>
+          </div>
+
+          <div class="auth-card-head">
+            <h3 id="authCardTitle">Welcome back</h3>
+            <p class="muted auth-card-sub" id="authCardSub">Sign in to load your synced schedule.</p>
+          </div>
+
+          <div class="auth-banner hidden" id="authBanner" role="alert"></div>
+
+          <button type="button" class="google-auth-btn" id="authGoogleBtn">
+            <svg class="google-ico" viewBox="0 0 18 18" aria-hidden="true">
+              <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"/>
+              <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z"/>
+              <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33Z"/>
+              <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z"/>
+            </svg>
+            <span id="authGoogleLabel">Continue with Google</span>
+          </button>
+
+          <div class="auth-divider"><span>or continue with email</span></div>
+
+          <form id="authForm" class="modal-form" novalidate>
+            <div class="field-group hidden" id="authNameGroup">
+              <label class="field-label" for="authName">Full name</label>
+              <input type="text" id="authName" class="field-control" maxlength="40" autocomplete="name" placeholder="Alex Morgan" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="authEmail">Email</label>
+              <input type="email" id="authEmail" class="field-control" required maxlength="254" autocomplete="email" placeholder="you@example.com" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="authPassword">Password</label>
+              <div class="password-input-wrap">
+                <input type="password" id="authPassword" class="field-control" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="At least 8 characters" />
+                <button type="button" class="password-toggle-btn" id="authTogglePwBtn" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <button type="submit" class="primary-btn auth-submit-btn" id="authSubmitBtn">Sign in</button>
+          </form>
+
+          <div class="auth-card-foot">
+            <button type="button" class="secondary-btn auth-guest-btn" id="authGuestBtn">Continue as guest</button>
+            <p class="muted auth-foot-note">Guest schedules stay in your browser and can be imported after signing in.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sync Migration / Conflict Modal -->
+  <div class="modal-backdrop hidden" id="syncMigrationBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="syncMigHeading">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" id="syncMigEyebrow">SYNC SCHEDULE</p>
+          <h2 id="syncMigHeading">Choose which schedule to keep</h2>
+        </div>
+      </div>
+      <p class="muted" id="syncMigBody" style="margin:0 0 12px;font-size:13px;line-height:1.5"></p>
+      <div class="sync-mig-counts" id="syncMigCounts"></div>
+      <div class="sync-mig-actions">
+        <button type="button" class="primary-btn" id="syncMigUseCloudBtn">Use cloud schedule</button>
+        <button type="button" class="secondary-btn" id="syncMigMergeBtn">Merge local and cloud</button>
+        <button type="button" class="secondary-btn" id="syncMigUseLocalBtn">Keep local schedule</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Delete Account Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="deleteAccountBackdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="delAccHeading">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">DANGER ZONE</p>
+          <h2 id="delAccHeading">Delete account</h2>
+        </div>
+        <button type="button" class="close-btn" id="delAccClose" aria-label="Close">×</button>
+      </div>
+      <p class="muted" style="margin:0 0 14px;font-size:13px;line-height:1.5">
+        This permanently deletes your account, active sessions, and all cloud-synced events, tasks, and preferences. Export a JSON or .ics backup first if you want a copy.
+      </p>
+      <form id="deleteAccountForm" class="modal-form" novalidate>
+        <div class="field-group" id="delAccPasswordGroup">
+          <label class="field-label" for="delAccPassword">Enter your password to confirm</label>
+          <input type="password" id="delAccPassword" class="field-control" autocomplete="current-password" />
+        </div>
+        <div class="field-group hidden" id="delAccConfirmGroup">
+          <label class="field-label" for="delAccConfirm">Type DELETE to confirm</label>
+          <input type="text" id="delAccConfirm" class="field-control" autocomplete="off" placeholder="DELETE" />
+        </div>
+        <p class="account-inline-msg is-error hidden" id="delAccError" role="alert"></p>
+        <div class="modal-footer" style="margin-top:6px">
+          <button type="button" class="secondary-btn" id="delAccCancelBtn">Cancel</button>
+          <button type="submit" class="danger-btn" id="delAccSubmitBtn">Delete permanently</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
   <!-- Undo / Action Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite">
     <span id="toastMessage"></span>
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="worlds/registry.js?v=18"></script>
-  <script src="worlds/world-e.js?v=18"></script>
-  <script src="worlds/world-f.js?v=18"></script>
-  <script src="worlds/world-g.js?v=18"></script>
-  <script src="worlds/world-h.js?v=18"></script>
-  <script src="worlds/world-i.js?v=18"></script>
-  <script src="worlds/world-j.js?v=18"></script>
-  <script src="worlds/world-k.js?v=18"></script>
-  <script src="worlds/world-l.js?v=18"></script>
-  <script src="worlds/world-m.js?v=18"></script>
-  <script src="worlds/world-n.js?v=18"></script>
-  <script src="worlds/world-o.js?v=18"></script>
-  <script src="worlds/world-p.js?v=18"></script>
-  <script type="module" src="app.js?v=18"></script>
+  <script src="worlds/registry.js?v=19"></script>
+  <script src="worlds/world-e.js?v=19"></script>
+  <script src="worlds/world-f.js?v=19"></script>
+  <script src="worlds/world-g.js?v=19"></script>
+  <script src="worlds/world-h.js?v=19"></script>
+  <script src="worlds/world-i.js?v=19"></script>
+  <script src="worlds/world-j.js?v=19"></script>
+  <script src="worlds/world-k.js?v=19"></script>
+  <script src="worlds/world-l.js?v=19"></script>
+  <script src="worlds/world-m.js?v=19"></script>
+  <script src="worlds/world-n.js?v=19"></script>
+  <script src="worlds/world-o.js?v=19"></script>
+  <script src="worlds/world-p.js?v=19"></script>
+  <script type="module" src="app.js?v=19"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

@@ -676,3 +676,17 @@ test('server.mjs blocks auth/db/migration files and forwards local-db auth cooki
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('index.html has zero duplicate element IDs and a single #accountSection', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const seen = new Set();
+  const duplicates = [];
+  for (const m of html.matchAll(/\bid="([^"]+)"/g)) {
+    const id = m[1];
+    if (seen.has(id)) duplicates.push(id);
+    seen.add(id);
+  }
+  assert.deepEqual(duplicates, [], `Duplicate IDs found in index.html: ${duplicates.join(', ')}`);
+  assert.equal((html.match(/\bid="accountSection"/g) || []).length, 1);
+  assert.equal((html.match(/\bid="authGate"/g) || []).length, 1);
+});

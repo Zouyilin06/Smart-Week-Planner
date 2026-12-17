@@ -35,3 +35,5 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 GROQ_MODEL = "openai/gpt-oss-20b"
 SAMBANOVA_MODEL = "gpt-oss-120b"
 WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
+# Public OAuth client ID (GOOGLE_CLIENT_SECRET is stored strictly as an encrypted Cloudflare Secret)
+GOOGLE_CLIENT_ID = "262118799293-umo8al7kciv3bp1d7r900jb96oc3np34.apps.googleusercontent.com"

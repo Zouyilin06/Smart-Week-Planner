@@ -31,8 +31,42 @@ const STORAGE_NOTIFIED = 'smart-planner-notified';
 const STORAGE_GUEST = 'smart-planner-guest';
 const STORAGE_SYNC_USER = 'smart-planner-sync-user';
 const STORAGE_SYNC_VERSION = 'smart-planner-sync-version';
+const STORAGE_GUEST_EDITS = 'smart-planner-guest-edits';
+const STORAGE_GUEST_BANNER_DISMISSED = 'smart-planner-guest-banner-dismissed';
 const HOUR_HEIGHT = 56; // 14px per 15-minute increment
 let suppressCloudSync = false;
+let activeParseController = null;
+let activeParseTimer = null;
+let activeParseStartedAt = 0;
+const loadedThemeFontKeys = new Set();
+
+const THEME_FONT_STYLESHEETS = {
+  n: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap',
+  o: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap',
+  a: 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap',
+  b: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap',
+  c: 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap',
+  d: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Outfit:wght@400;500;600;700&display=swap',
+  e: 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bricolage+Grotesque:wght@400;500;600;700&family=Share+Tech+Mono&display=swap',
+  f: 'https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Sora:wght@400;500;600;700&family=Syne+Mono&display=swap',
+  g: 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Shippori+Mincho:wght@600;700;800&family=Zen+Maru+Gothic:wght@400;500;700&display=swap',
+  h: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap',
+  i: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap',
+  j: 'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..700&family=Geist:wght@300..700&family=JetBrains+Mono:wght@400;500;600;700&display=swap',
+  k: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap',
+  l: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap'
+};
+
+function ensureThemeFontsLoaded(styleKey) {
+  const href = THEME_FONT_STYLESHEETS[styleKey];
+  if (!href || loadedThemeFontKeys.has(styleKey) || typeof document === 'undefined') return;
+  loadedThemeFontKeys.add(styleKey);
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  link.dataset.themeFont = styleKey;
+  document.head.appendChild(link);
+}
 
 const DAYS = [
   { index: 0, short: 'MON', pill: 'Mo', full: 'Monday' },
@@ -225,6 +259,34 @@ function createSampleEvents(refDate = new Date(), weekStartPref = DEFAULT_SETTIN
   return baseSamples.map((ev, i) => normalizeEventRecord(ev, i, refDate, weekStartPref));
 }
 
+function createTemplateEvents(templateName, refDate = new Date(), weekStartPref = DEFAULT_SETTINGS.weekStart) {
+  const key = String(templateName || '').trim().toLowerCase();
+  if (key === 'student' || key === 'sample') {
+    return createSampleEvents(refDate, weekStartPref);
+  }
+  if (key === 'work') {
+    const workSamples = [
+      { id: 'tpl-w1', title: 'Daily standup', day: 0, start: 9.5, duration: 0.5, color: 'peach', category: 'work', repeat: 'Weekdays', location: '', notes: '' },
+      { id: 'tpl-w2', title: 'Deep work block', day: 0, start: 10.5, duration: 2, color: 'mint', category: 'work', repeat: 'Weekdays', location: 'Focus mode', notes: '' },
+      { id: 'tpl-w3', title: '1:1 Sync', day: 1, start: 14, duration: 0.75, color: 'rose', category: 'appointments', repeat: 'Weekly', location: '', notes: '' },
+      { id: 'tpl-w4', title: 'Workout', day: 2, start: 18, duration: 1, color: 'blue', category: 'exercise', repeat: 'Weekly', location: 'Gym', notes: '' },
+      { id: 'tpl-w5', title: 'Weekly review & plan', day: 4, start: 15.5, duration: 1, color: 'lilac', category: 'personal', repeat: 'Weekly', location: '', notes: '' }
+    ];
+    return workSamples.map((ev, i) => normalizeEventRecord(ev, i, refDate, weekStartPref));
+  }
+  if (key === 'minimal') {
+    const minimalSamples = [
+      { id: 'tpl-m1', title: 'Morning focus', day: 0, start: 9, duration: 1.5, color: 'mint', category: 'study', repeat: 'Once', location: '', notes: '' },
+      { id: 'tpl-m2', title: 'Afternoon block', day: 2, start: 14, duration: 1, color: 'peach', category: 'work', repeat: 'Once', location: '', notes: '' }
+    ];
+    return minimalSamples.map((ev, i) => normalizeEventRecord(ev, i, refDate, weekStartPref));
+  }
+  if (key === 'empty' || key === 'blank') {
+    return [];
+  }
+  return null;
+}
+
 /* ==========================================================================
    Persistence & Migration
    ========================================================================== */
@@ -268,31 +330,55 @@ function loadEvents(settingsObj = DEFAULT_SETTINGS) {
   }
 }
 
+function normalizeTaskRecord(t, i = 0) {
+  const done = Boolean(t?.done);
+  const scheduledEventId = t?.scheduledEventId || null;
+  const rawStatus = typeof t?.status === 'string' ? t.status : '';
+  const status = ['backlog', 'scheduled', 'done'].includes(rawStatus)
+    ? (done ? 'done' : rawStatus)
+    : (done ? 'done' : (scheduledEventId ? 'scheduled' : 'backlog'));
+  return {
+    id: String(t?.id || `task-${i}-${Date.now()}`),
+    title: String(t?.title || 'Untitled task'),
+    durationMinutes: Number(t?.durationMinutes) || 60,
+    category: CATEGORY_TO_COLOR[t?.category] ? t.category : 'study',
+    done,
+    status,
+    scheduledEventId
+  };
+}
+
 function loadTasks() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_TASKS) || '[]');
     if (!Array.isArray(raw)) return [];
-    return raw.map((t, i) => ({
-      id: String(t?.id || `task-${i}-${Date.now()}`),
-      title: String(t?.title || 'Untitled task'),
-      durationMinutes: Number(t?.durationMinutes) || 60,
-      category: CATEGORY_TO_COLOR[t?.category] ? t.category : 'study',
-      done: Boolean(t?.done),
-      scheduledEventId: t?.scheduledEventId || null
-    }));
+    return raw.map((t, i) => normalizeTaskRecord(t, i));
   } catch {
     return [];
   }
 }
 
+function recordGuestEdit() {
+  if (state.auth?.user || suppressCloudSync) return;
+  const cur = Number(safeStorageGet(STORAGE_GUEST_EDITS) || 0) || 0;
+  safeStorageSet(STORAGE_GUEST_EDITS, String(cur + 1));
+  updateGuestSyncBanner();
+}
+
 function saveTasks(tasks = state.tasks) {
   localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
-  if (!suppressCloudSync) scheduleCloudSync();
+  if (!suppressCloudSync) {
+    recordGuestEdit();
+    scheduleCloudSync();
+  }
 }
 
 function saveEvents(events = state.events) {
   localStorage.setItem(STORAGE_EVENTS, JSON.stringify(events));
-  if (!suppressCloudSync) scheduleCloudSync();
+  if (!suppressCloudSync) {
+    recordGuestEdit();
+    scheduleCloudSync();
+  }
 }
 
 function cloneEventsList(list = state.events) {
@@ -601,6 +687,7 @@ function getActiveStyleMeta() {
 
 function applyUiStyle() {
   const styleKey = state.settings.uiStyle || 'm';
+  ensureThemeFontsLoaded(styleKey);
   if (styleKey === 'organic') {
     delete document.body.dataset.style;
   } else {
@@ -1259,29 +1346,31 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
         snapTargetEl.style.height = `${Math.max(26, ev.duration * HOUR_HEIGHT - 4)}px`;
 
         lastFrameTs = performance.now();
-        const springProf = getDragSpringProfile();
-        const tickFrame = (nowTs) => {
-          if (!isDragging || !floatingEl) return;
-          const dt = (nowTs - lastFrameTs) / 1000;
-          lastFrameTs = nowTs;
+        if (!isReducedMotionActive()) {
+          const springProf = getDragSpringProfile();
+          const tickFrame = (nowTs) => {
+            if (!isDragging || !floatingEl) return;
+            const dt = (nowTs - lastFrameTs) / 1000;
+            lastFrameTs = nowTs;
 
-          const destX = pointerX - pointerOffsetX;
-          const destY = pointerY - pointerOffsetY;
+            const destX = pointerX - pointerOffsetX;
+            const destY = pointerY - pointerOffsetY;
 
-          [sx, vx] = stepSpring(sx, destX, vx, springProf.stiffness, springProf.damping, dt);
-          [sy, vy] = stepSpring(sy, destY, vy, springProf.stiffness, springProf.damping, dt);
-          [sScale, vScale] = stepSpring(sScale, springProf.liftScale, vScale, springProf.stiffness * 0.78, springProf.damping * 0.78, dt);
+            [sx, vx] = stepSpring(sx, destX, vx, springProf.stiffness, springProf.damping, dt);
+            [sy, vy] = stepSpring(sy, destY, vy, springProf.stiffness, springProf.damping, dt);
+            [sScale, vScale] = stepSpring(sScale, springProf.liftScale, vScale, springProf.stiffness * 0.78, springProf.damping * 0.78, dt);
 
-          const rawTilt = vx * springProf.tiltFactor;
-          const targetTilt = springProf.maxTilt > 0
-            ? Math.max(-springProf.maxTilt, Math.min(springProf.maxTilt, rawTilt))
-            : 0;
-          [sTilt, vTilt] = stepSpring(sTilt, targetTilt, vTilt, 320, 24, dt);
+            const rawTilt = vx * springProf.tiltFactor;
+            const targetTilt = springProf.maxTilt > 0
+              ? Math.max(-springProf.maxTilt, Math.min(springProf.maxTilt, rawTilt))
+              : 0;
+            [sTilt, vTilt] = stepSpring(sTilt, targetTilt, vTilt, 320, 24, dt);
 
-          floatingEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) scale(${sScale.toFixed(4)}) rotate(${sTilt.toFixed(2)}deg)`;
+            floatingEl.style.transform = `translate3d(${sx.toFixed(2)}px, ${sy.toFixed(2)}px, 0) scale(${sScale.toFixed(4)}) rotate(${sTilt.toFixed(2)}deg)`;
+            rafId = requestAnimationFrame(tickFrame);
+          };
           rafId = requestAnimationFrame(tickFrame);
-        };
-        rafId = requestAnimationFrame(tickFrame);
+        }
       };
 
       const updateDropTarget = (clientX, clientY) => {
@@ -1355,6 +1444,9 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
           startDragVisuals();
           updateDropTarget(pointerX, pointerY);
         } else if (isDragging) {
+          if (isReducedMotionActive() && floatingEl) {
+            floatingEl.style.transform = `translate3d(${(pointerX - pointerOffsetX).toFixed(2)}px, ${(pointerY - pointerOffsetY).toFixed(2)}px, 0) scale(1) rotate(0deg)`;
+          }
           updateDropTarget(pointerX, pointerY);
         }
       };
@@ -1371,8 +1463,43 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
           return;
         }
 
+        const commitDropMove = () => {
+          card.classList.remove('drag-origin');
+          if (finalDay !== origDay || Math.abs(finalStart - origStart) > 0.001) {
+            const origStartDate = ev.startDate;
+            const nextDateIso = toIsoDate(getDateForDayIndex(finalDay));
+            pushUndoState(`move "${ev.title}"`);
+            ev.day = finalDay;
+            ev.start = finalStart;
+            if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
+              ev.startDate = nextDateIso;
+            }
+            saveEvents();
+            renderAll();
+
+            if (!isReducedMotionActive()) {
+              const landed = [...container.querySelectorAll('.event[data-event-id]')].find((el) => el.dataset.eventId === eventId);
+              if (landed) {
+                landed.classList.add('just-dropped');
+                setTimeout(() => landed.classList.remove('just-dropped'), 360);
+              }
+            }
+
+            showToast(
+              `Moved "${ev.title}" to ${DAYS[finalDay].short} · ${fmtHourFloat(finalStart, false)}`,
+              () => {
+                ev.day = origDay;
+                ev.start = origStart;
+                ev.startDate = origStartDate;
+                saveEvents();
+                renderAll();
+              }
+            );
+          }
+        };
+
         // Style-specific spring settle from lifted floating position into the exact slot rect
-        if (floatingEl && dropCol) {
+        if (floatingEl && dropCol && !isReducedMotionActive()) {
           const dropProf = getDragSpringProfile();
           const dropRect = dropCol.getBoundingClientRect();
           const destX = dropRect.left + 3;
@@ -1390,41 +1517,11 @@ function attachEventDragHandlers(container, gridStart, gridEnd) {
 
           setTimeout(() => {
             settlingCard.remove();
-            card.classList.remove('drag-origin');
-
-            if (finalDay !== origDay || Math.abs(finalStart - origStart) > 0.001) {
-              const origStartDate = ev.startDate;
-              const nextDateIso = toIsoDate(getDateForDayIndex(finalDay));
-              pushUndoState(`move "${ev.title}"`);
-              ev.day = finalDay;
-              ev.start = finalStart;
-              if (ev.repeat === 'Once' || ev.repeat === 'Biweekly') {
-                ev.startDate = nextDateIso;
-              }
-              saveEvents();
-              renderAll();
-
-              const landed = [...container.querySelectorAll('.event[data-event-id]')].find((el) => el.dataset.eventId === eventId);
-              if (landed) {
-                landed.classList.add('just-dropped');
-                setTimeout(() => landed.classList.remove('just-dropped'), 360);
-              }
-
-              showToast(
-                `Moved "${ev.title}" to ${DAYS[finalDay].short} · ${fmtHourFloat(finalStart, false)}`,
-                () => {
-                  ev.day = origDay;
-                  ev.start = origStart;
-                  ev.startDate = origStartDate;
-                  saveEvents();
-                  renderAll();
-                }
-              );
-            }
+            commitDropMove();
           }, dropProf.settleMs);
         } else {
           floatingEl?.remove();
-          card.classList.remove('drag-origin');
+          commitDropMove();
         }
       };
 
@@ -2026,6 +2123,7 @@ function buildTasksContext() {
     durationMinutes: Number(t.durationMinutes) || 60,
     category: t.category || 'study',
     done: Boolean(t.done),
+    status: t.status || (t.done ? 'done' : (t.scheduledEventId ? 'scheduled' : 'backlog')),
     scheduledEventId: t.scheduledEventId || null
   }));
 }
@@ -2303,17 +2401,34 @@ async function parseEventPrompt(prompt, options = {}) {
   const fetchStartedAt = Date.now();
   let lastStatus = null;
   let lastErrorDetail = '';
+  let lastFallbackReason = 'provider_error';
+  let lastServerMessage = '';
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const response = await fetch('/api/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        ...(options.signal ? { signal: options.signal } : {})
       });
       if (!response.ok) {
         lastStatus = response.status;
         lastErrorDetail = `HTTP ${response.status}`;
+        try {
+          const errJson = await response.json();
+          if (errJson?.error) lastServerMessage = String(errJson.error);
+          if (errJson?.code === 'rate_limited') lastFallbackReason = 'rate_limited';
+        } catch {
+          // ignore non-JSON error bodies
+        }
+        if (response.status === 429) {
+          lastFallbackReason = 'rate_limited';
+          break;
+        }
+        if (response.status === 413) {
+          break;
+        }
         if (response.status >= 500 && attempt === 0) {
           await new Promise((resolve) => setTimeout(resolve, 350));
           continue;
@@ -2347,6 +2462,9 @@ async function parseEventPrompt(prompt, options = {}) {
         source
       };
     } catch (err) {
+      if (err?.name === 'AbortError' || options.signal?.aborted) {
+        return { cancelled: true };
+      }
       if (!lastErrorDetail && err?.message) {
         lastErrorDetail = String(err.message);
       }
@@ -2364,15 +2482,19 @@ async function parseEventPrompt(prompt, options = {}) {
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   const warningText = offline
     ? 'Browser is offline — used local rules.'
-    : lastStatus
-      ? `AI server returned HTTP ${lastStatus} — used local rules.`
-      : `Could not reach AI server (${lastErrorDetail || 'network error'}) — used local rules.`;
+    : lastStatus === 429
+      ? `${lastServerMessage || 'Rate limit reached'} Used local rules.`
+      : lastStatus === 413
+        ? 'Request was too large — used local rules.'
+        : lastStatus
+          ? `AI server returned HTTP ${lastStatus} — used local rules.`
+          : `Could not reach AI server (${lastErrorDetail || 'network error'}) — used local rules.`;
   return normalizeLocalPlannerResponse(localRes, prompt, payload, {
     source: 'local-rules',
     modelId: 'local/rules',
     provider: 'local',
     fallbackUsed: true,
-    fallbackReason: 'provider_error',
+    fallbackReason: lastFallbackReason,
     warning: warningText,
     attempts: [{
       modelId: selectedModelId,
@@ -3292,6 +3414,7 @@ function executeTaskAction(op, items) {
         durationMinutes: item.durationMinutes || 60,
         category: CATEGORY_TO_COLOR[item.category] ? item.category : 'study',
         done: false,
+        status: 'backlog',
         scheduledEventId: null
       });
       count++;
@@ -3303,13 +3426,15 @@ function executeTaskAction(op, items) {
         || state.tasks.find((t) => t.title.trim().toLowerCase() === q);
       if (target) {
         target.done = true;
+        target.status = 'done';
         count++;
       }
     } else if (normOp === 'auto_place') {
       const q = String(item.title || '').trim().toLowerCase();
       let target = (item.id && state.tasks.find((t) => t.id === item.id))
-        || state.tasks.find((t) => !t.done && t.title.trim().toLowerCase() === q)
-        || state.tasks.find((t) => !t.done && q && t.title.trim().toLowerCase().includes(q));
+        || state.tasks.find((t) => !t.done && t.status !== 'scheduled' && t.title.trim().toLowerCase() === q)
+        || state.tasks.find((t) => !t.done && t.status !== 'scheduled' && q && t.title.trim().toLowerCase().includes(q))
+        || state.tasks.find((t) => !t.done && t.title.trim().toLowerCase() === q);
       let createdNew = false;
       if (!target) {
         target = {
@@ -3318,6 +3443,7 @@ function executeTaskAction(op, items) {
           durationMinutes: item.durationMinutes || 60,
           category: CATEGORY_TO_COLOR[item.category] ? item.category : 'study',
           done: false,
+          status: 'backlog',
           scheduledEventId: null
         };
         state.tasks.push(target);
@@ -3822,12 +3948,17 @@ function renderChatMessages() {
     }
 
     if (msg.typing) {
+      const elapsedSec = activeParseStartedAt ? Math.max(0, Math.floor((Date.now() - activeParseStartedAt) / 1000)) : 0;
       return `
         <div class="chat-msg assistant">
           <div class="chat-ai-avatar" aria-hidden="true">${UI_ICONS.assistant}</div>
           <div class="chat-ai-content">
             <div class="chat-ai-bubble">
-              <div class="typing-dots" aria-label="Thinking"><span></span><span></span><span></span></div>
+              <div class="typing-status-row">
+                <div class="typing-dots" aria-label="Thinking"><span></span><span></span><span></span></div>
+                <span class="typing-elapsed tabular" id="typingElapsed">${elapsedSec}s</span>
+                <button type="button" class="secondary-btn typing-cancel-btn" id="typingCancelBtn">Cancel</button>
+              </div>
             </div>
           </div>
         </div>
@@ -3916,10 +4047,18 @@ function renderChatMessages() {
         durOptions.sort((a, b) => a - b);
 
         const conflicts = ready ? detectDraftConflicts(weekOccs, d) : [];
+        const firstConflict = conflicts[0] || null;
+        const fitMins = firstConflict && d.start !== null && firstConflict.start > d.start + 0.24
+          ? Math.max(15, Math.floor(((firstConflict.start - d.start) * 60) / 15) * 15)
+          : 0;
         const conflictHtml = conflicts.length ? `
           <div class="chat-conflict-banner">
-            <span>⚠ Overlaps with "${escapeHtml(conflicts[0].title)}"</span>
-            <button type="button" class="secondary-btn chat-shift-free-btn">Shift to next open slot</button>
+            <span>⚠ Overlaps with "${escapeHtml(firstConflict.title)}"</span>
+            <div class="chat-conflict-actions">
+              <button type="button" class="secondary-btn chat-conflict-plus30-btn">+30m</button>
+              <button type="button" class="secondary-btn chat-shift-free-btn">Next open slot</button>
+              ${fitMins >= 15 && fitMins < d.durationMinutes ? `<button type="button" class="secondary-btn chat-conflict-shorten-btn" data-fit-mins="${fitMins}">Shorten to ${fitMins}m</button>` : ''}
+            </div>
           </div>
         ` : '';
 
@@ -4020,6 +4159,11 @@ function renderChatMessages() {
       </div>
     `;
   }).join('');
+
+  // Wire cancel button for active AI request
+  list.querySelector('#typingCancelBtn')?.addEventListener('click', () => {
+    if (activeParseController) activeParseController.abort();
+  });
 
   // Wire starter chips & reply suggestion chips
   list.querySelectorAll('.starter-chip').forEach((chip) => {
@@ -4196,6 +4340,25 @@ function renderChatMessages() {
       };
     });
 
+    cardEl.querySelector('.chat-conflict-plus30-btn')?.addEventListener('click', () => {
+      if (d.start === null) return;
+      d.start = Math.min(23.75, snap15(d.start + 0.5));
+      const split = computeDraftMidnightSplit({ ...d, overflowMinutes: 0, crossesMidnight: false });
+      d.overflowMinutes = split.overflowMinutes;
+      d.crossesMidnight = split.crossesMidnight;
+      syncDraftUi(true);
+    });
+
+    cardEl.querySelector('.chat-conflict-shorten-btn')?.addEventListener('click', (e) => {
+      const nextMins = Number(e.currentTarget?.dataset?.fitMins) || 0;
+      if (nextMins < 15) return;
+      d.durationMinutes = nextMins;
+      const split = computeDraftMidnightSplit({ ...d, overflowMinutes: 0, crossesMidnight: false });
+      d.overflowMinutes = split.overflowMinutes;
+      d.crossesMidnight = split.crossesMidnight;
+      syncDraftUi(true);
+    });
+
     cardEl.querySelector('.chat-shift-free-btn')?.addEventListener('click', () => {
       const nextSlots = findOpenSlots(getWeekOccurrences(false), {
         weekStartPref: state.settings.weekStart,
@@ -4326,17 +4489,53 @@ async function sendChatMessage(overrideText) {
 
   state.isSendingChat = true;
   document.getElementById('chatSendBtn').disabled = true;
+  if (activeParseController) {
+    try { activeParseController.abort(); } catch { /* ignore */ }
+  }
+  const controller = new AbortController();
+  activeParseController = controller;
+  activeParseStartedAt = Date.now();
+  if (activeParseTimer) clearInterval(activeParseTimer);
+  activeParseTimer = setInterval(() => {
+    const el = document.getElementById('typingElapsed');
+    if (el && activeParseStartedAt) {
+      el.textContent = `${Math.max(0, Math.floor((Date.now() - activeParseStartedAt) / 1000))}s`;
+    }
+  }, 1000);
 
   const typingId = `typing-${Date.now()}`;
   state.chatMessages.push({ id: typingId, role: 'assistant', typing: true });
   renderChatMessages();
 
-  const res = await parseEventPrompt(text, { conversationHistory, activeProposal });
+  let res;
+  try {
+    res = await parseEventPrompt(text, { conversationHistory, activeProposal, signal: controller.signal });
+  } finally {
+    if (activeParseTimer) {
+      clearInterval(activeParseTimer);
+      activeParseTimer = null;
+    }
+    if (activeParseController === controller) activeParseController = null;
+    activeParseStartedAt = 0;
+  }
+
   const typingIdx = state.chatMessages.findIndex((m) => m.id === typingId);
   const replaceTyping = (replyMsg) => {
     if (typingIdx >= 0) state.chatMessages.splice(typingIdx, 1, replyMsg);
     else state.chatMessages.push(replyMsg);
   };
+
+  if (res?.cancelled) {
+    replaceTyping({
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      html: '<p class="muted">Request cancelled.</p>'
+    });
+    state.isSendingChat = false;
+    document.getElementById('chatSendBtn').disabled = false;
+    renderChatMessages();
+    return;
+  }
   const dismissOpenProposals = ({ includePendingClarification = false } = {}) => {
     for (const m of state.chatMessages) {
       if (m.draft?.status === 'draft' && (includePendingClarification || m.draft !== state.pendingClarification)) {
@@ -4812,6 +5011,15 @@ function syncNotificationButton() {
   else btn.textContent = 'Enable Reminders';
 }
 
+function syncIosInstallHint() {
+  const hint = document.getElementById('iosInstallHint');
+  if (!hint) return;
+  const ua = navigator.userAgent || '';
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone);
+  hint.classList.toggle('hidden', !(isIos && !isStandalone));
+}
+
 function openSettings() {
   document.getElementById('setName').value = state.settings.name;
   document.getElementById('setInitials').value = state.settings.initials;
@@ -4828,6 +5036,7 @@ function openSettings() {
     b.classList.toggle('active', b.dataset.weekstart === state.settings.weekStart);
   });
   syncNotificationButton();
+  syncIosInstallHint();
   renderAccountUi();
 
   document.getElementById('settingsBackdrop').classList.remove('hidden');
@@ -4920,6 +5129,37 @@ function importJsonFromText(jsonText) {
   }
 }
 
+function dispatchBrowserNotification(title, options = {}) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const swOptions = {
+    icon: './apple-touch-icon.png',
+    badge: './apple-touch-icon.png',
+    ...options
+  };
+  if (typeof navigator !== 'undefined' && navigator.serviceWorker?.ready) {
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        if (reg && typeof reg.showNotification === 'function') {
+          return reg.showNotification(title, swOptions);
+        }
+        throw new Error('showNotification unavailable');
+      })
+      .catch(() => {
+        try {
+          new Notification(title, options);
+        } catch {
+          // ignore Notification construction errors in headless/sandbox environments
+        }
+      });
+    return;
+  }
+  try {
+    new Notification(title, options);
+  } catch {
+    // ignore Notification construction errors in headless/sandbox environments
+  }
+}
+
 function checkUpcomingReminders() {
   const now = new Date();
   const todayIso = toIsoDate(now);
@@ -4946,15 +5186,9 @@ function checkUpcomingReminders() {
         ? `Starting now: ${occ.title}`
         : `In ${minsLeft}m: ${occ.title}`;
       showToast(msgText);
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try {
-          new Notification(occ.title, {
-            body: `${minsLeft === 0 ? 'Starting now' : `Starts in ${minsLeft} minutes`} (${fmtRange(occ.start, occ.duration)})`
-          });
-        } catch {
-          // ignore Notification construction errors in headless/sandbox environments
-        }
-      }
+      dispatchBrowserNotification(occ.title, {
+        body: `${minsLeft === 0 ? 'Starting now' : `Starts in ${minsLeft} minutes`} (${fmtRange(occ.start, occ.duration)})`
+      });
     }
   }
   if (changed) {
@@ -5069,7 +5303,8 @@ function autoPlaceSingleTask(task) {
   }, state.events.length, state.weekStart, state.settings.weekStart);
 
   state.events.push(newEv);
-  task.done = true;
+  task.status = 'scheduled';
+  task.done = false;
   task.scheduledEventId = newEv.id;
   return { newEv, slot };
 }
@@ -5082,7 +5317,15 @@ function renderTasksModal() {
     return;
   }
 
-  list.innerHTML = state.tasks.map((t) => `
+  list.innerHTML = state.tasks.map((t) => {
+    const taskStatus = t.done ? 'done' : (t.status === 'scheduled' ? 'scheduled' : 'backlog');
+    const linkedEv = t.scheduledEventId ? state.events.find((ev) => ev.id === t.scheduledEventId) : null;
+    const statusPillHtml = taskStatus === 'scheduled'
+      ? (linkedEv
+        ? `<button type="button" class="task-status-pill task-jump-ev-btn" data-ev-id="${escapeHtml(linkedEv.id)}">Scheduled</button>`
+        : '<span class="task-status-pill">Scheduled</span>')
+      : '';
+    return `
     <div class="task-row ${t.done ? 'is-done' : ''}" data-task-id="${escapeHtml(t.id)}">
       <label class="task-row-left">
         <input type="checkbox" class="task-check" ${t.done ? 'checked' : ''} />
@@ -5092,20 +5335,31 @@ function renderTasksModal() {
         </div>
       </label>
       <div class="task-row-actions">
-        ${!t.done ? `<button type="button" class="secondary-btn task-autoplace-btn">${UI_ICONS.autoplace}Auto-place</button>` : ''}
+        ${statusPillHtml}
+        ${taskStatus === 'backlog' ? `<button type="button" class="secondary-btn task-autoplace-btn">${UI_ICONS.autoplace}Auto-place</button>` : ''}
         <button type="button" class="secondary-btn task-del-btn" aria-label="Remove task">×</button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   list.querySelectorAll('.task-row').forEach((row) => {
     const task = state.tasks.find((x) => x.id === row.dataset.taskId);
     if (!task) return;
     row.querySelector('.task-check').onchange = (e) => {
       task.done = e.target.checked;
+      const hasLinked = task.scheduledEventId && state.events.some((ev) => ev.id === task.scheduledEventId);
+      task.status = task.done ? 'done' : (hasLinked ? 'scheduled' : 'backlog');
       saveTasks();
       renderTasksModal();
     };
+    row.querySelector('.task-jump-ev-btn')?.addEventListener('click', (e) => {
+      const ev = state.events.find((x) => x.id === e.currentTarget.dataset.evId);
+      if (ev) {
+        closeTasksModal();
+        jumpToEvent(ev);
+      }
+    });
     row.querySelector('.task-autoplace-btn')?.addEventListener('click', () => {
       pushUndoState(`schedule task "${task.title}"`);
       const placed = autoPlaceSingleTask(task);
@@ -5536,6 +5790,7 @@ function bindEvents() {
 
   // Search Modal
   document.getElementById('searchBtn')?.addEventListener('click', openSearchModal);
+  document.getElementById('copyFreeTimesBtn')?.addEventListener('click', copyFreeTimesToClipboard);
   document.getElementById('searchClose')?.addEventListener('click', closeSearchModal);
   document.getElementById('searchBackdrop')?.addEventListener('click', (e) => {
     if (e.target.id === 'searchBackdrop') closeSearchModal();
@@ -5563,6 +5818,7 @@ function bindEvents() {
       durationMinutes,
       category,
       done: false,
+      status: 'backlog',
       scheduledEventId: null
     });
     titleInput.value = '';
@@ -5570,7 +5826,7 @@ function bindEvents() {
     renderTasksModal();
   });
   document.getElementById('autoPlaceAllBtn')?.addEventListener('click', () => {
-    const pending = state.tasks.filter((t) => !t.done);
+    const pending = state.tasks.filter((t) => !t.done && t.status !== 'scheduled');
     if (!pending.length) {
       showToast('No open tasks to place.');
       return;
@@ -6169,6 +6425,19 @@ function formatSyncTimeLabel(iso) {
   return `Synced ${new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
 
+function updateGuestSyncBanner() {
+  const banner = document.getElementById('guestSyncBanner');
+  if (!banner) return;
+  const dismissed = safeStorageGet(STORAGE_GUEST_BANNER_DISMISSED) === '1';
+  const edits = Number(safeStorageGet(STORAGE_GUEST_EDITS) || 0) || 0;
+  const show = !state.auth.user
+    && state.auth.checked
+    && state.auth.dbConfigured
+    && !dismissed
+    && (edits >= 2 || hasCustomLocalGuestData(null));
+  banner.classList.toggle('hidden', !show);
+}
+
 function renderAccountUi() {
   const user = state.auth.user;
   const openBtn = document.getElementById('authOpenBtn');
@@ -6181,9 +6450,12 @@ function renderAccountUi() {
     if (syncPill) syncPill.classList.add('hidden');
     if (guestView) guestView.classList.remove('hidden');
     if (signedInView) signedInView.classList.add('hidden');
+    updateGuestSyncBanner();
     renderHeaderMeta();
     return;
   }
+
+  updateGuestSyncBanner();
 
   if (openBtn) openBtn.classList.add('hidden');
   if (guestView) guestView.classList.add('hidden');
@@ -6282,16 +6554,78 @@ function normalizeSyncedSettings(raw, user = null) {
   return merged;
 }
 
+function formatFreeTimesText() {
+  const weekOccs = getWeekOccurrences(false);
+  const startB = Number(state.settings.startHour) || 8;
+  const endB = Number(state.settings.endHour) || 20;
+  const order = getDisplayDayOrder();
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
+  const lines = [];
+
+  for (const dayIdx of order) {
+    const busy = weekOccs
+      .filter((e) => e.day === dayIdx)
+      .map((e) => [Math.max(startB, e.start), Math.min(endB, e.start + e.duration)])
+      .filter(([s, e]) => e > s)
+      .sort((a, b) => a[0] - b[0]);
+
+    const merged = [];
+    for (const [s, e] of busy) {
+      if (!merged.length || s > merged[merged.length - 1][1]) {
+        merged.push([s, e]);
+      } else {
+        merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], e);
+      }
+    }
+
+    const gaps = [];
+    let cursor = startB;
+    for (const [s, e] of merged) {
+      if (s - cursor >= 0.5) gaps.push(`${fmtHourFloat(cursor, false)}–${fmtHourFloat(s, false)}`);
+      cursor = Math.max(cursor, e);
+    }
+    if (endB - cursor >= 0.5) gaps.push(`${fmtHourFloat(cursor, false)}–${fmtHourFloat(endB, false)}`);
+
+    if (gaps.length) {
+      const dateObj = getDateForDayIndex(dayIdx);
+      const dateShort = dateObj.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      lines.push(`- ${DAYS[dayIdx].full.slice(0, 3)} ${dateShort}: ${gaps.join(', ')}`);
+    }
+  }
+
+  if (!lines.length) return '';
+  return `Available times (${tz}):\n${lines.join('\n')}`;
+}
+
+async function copyFreeTimesToClipboard() {
+  const text = formatFreeTimesText();
+  if (!text) {
+    showToast('No open 30m+ windows this week.');
+    return;
+  }
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast('Copied open times for this week');
+  } catch {
+    showToast('Could not copy automatically — please check clipboard permission.');
+  }
+}
+
 function normalizeSyncedTasks(raw) {
   if (!Array.isArray(raw)) return [];
-  return raw.map((t, i) => ({
-    id: String(t?.id || `task-${i}-${Date.now()}`),
-    title: String(t?.title || 'Untitled task'),
-    durationMinutes: Number(t?.durationMinutes) || 60,
-    category: CATEGORY_TO_COLOR[t?.category] ? t.category : 'study',
-    done: Boolean(t?.done),
-    scheduledEventId: t?.scheduledEventId || null
-  }));
+  return raw.map((t, i) => normalizeTaskRecord(t, i));
 }
 
 function applyCloudSnapshot(snapshot, user) {
@@ -6597,7 +6931,7 @@ async function hydrateAccountAfterAuth(user, { isFreshSignIn = false, isNewUser 
     if (resp.status === 401) {
       state.auth.user = null;
       renderAccountUi();
-      showAuthGate({ mode: 'login', canDismiss: false });
+      showAuthGate({ mode: 'login', canDismiss: true });
       return;
     }
     if (resp.ok) {
@@ -6794,6 +7128,16 @@ function bindAuthEvents() {
   document.getElementById('authOpenBtn')?.addEventListener('click', () => {
     setAuthBanner('');
     showAuthGate({ mode: 'login', canDismiss: true });
+  });
+
+  document.getElementById('guestBannerSignInBtn')?.addEventListener('click', () => {
+    setAuthBanner('');
+    showAuthGate({ mode: 'login', canDismiss: true });
+  });
+
+  document.getElementById('guestBannerDismissBtn')?.addEventListener('click', () => {
+    safeStorageSet(STORAGE_GUEST_BANNER_DISMISSED, '1');
+    updateGuestSyncBanner();
   });
 
   document.getElementById('settingsSignInBtn')?.addEventListener('click', () => {
@@ -7016,9 +7360,6 @@ async function initAuth() {
   }
 
   const isGuestSaved = safeStorageGet(STORAGE_GUEST) === '1';
-  if (!isGuestSaved && authStatusParam !== 'google_ok') {
-    showAuthGate({ mode: 'login', canDismiss: false });
-  }
 
   try {
     const resp = await fetch('/api/auth/me', {
@@ -7049,15 +7390,12 @@ async function initAuth() {
     if (authErrorParam) {
       showAuthGate({
         mode: 'login',
-        canDismiss: isGuestSaved,
+        canDismiss: true,
         message: AUTH_ERROR_MESSAGES[authErrorParam] || 'Authentication failed. Please try again.',
         tone: 'error'
       });
     } else if (!isGuestSaved) {
-      if (!state.auth.dbConfigured) {
-        setAuthBanner(AUTH_ERROR_MESSAGES.db_unconfigured, 'info');
-      }
-      showAuthGate({ mode: 'login', canDismiss: false });
+      safeStorageSet(STORAGE_GUEST, '1');
     }
   } catch {
     state.auth.checked = true;
@@ -7067,13 +7405,46 @@ async function initAuth() {
     renderAccountUi();
     syncAuthFormAvailability();
     if (!isGuestSaved) {
-      showAuthGate({
-        mode: 'login',
-        canDismiss: false,
-        message: 'Could not reach the account server. Continue as guest to use Planner offline.',
-        tone: 'info'
+      safeStorageSet(STORAGE_GUEST, '1');
+    }
+  }
+}
+
+function handleStartupDeepLinks() {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  const templateParam = params.get('template');
+  const quickParam = params.get('quick');
+  if (!templateParam && !quickParam) return;
+
+  params.delete('template');
+  params.delete('quick');
+  const cleanQuery = params.toString();
+  const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+  window.history.replaceState({}, '', cleanUrl);
+
+  if (templateParam) {
+    const tplEvents = createTemplateEvents(templateParam, state.weekStart, state.settings.weekStart);
+    if (tplEvents !== null) {
+      const previous = cloneEventsList(state.events);
+      pushUndoState(`load ${templateParam} template`);
+      state.events = tplEvents;
+      saveEvents();
+      renderAll();
+      showToast(`Loaded "${templateParam}" template`, () => {
+        state.events = previous;
+        saveEvents();
+        renderAll();
       });
     }
+  }
+
+  if (quickParam && quickParam.trim()) {
+    const clippedPrompt = quickParam.trim().slice(0, 500);
+    openChatDrawer();
+    setTimeout(() => {
+      sendChatMessage(clippedPrompt);
+    }, 150);
   }
 }
 
@@ -7081,12 +7452,16 @@ async function initAuth() {
    Boot
    ========================================================================== */
 
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 bindEvents();
 bindAuthEvents();
 syncUndoButtons();
 initWorldCanvas();
 renderChatMessages();
 renderAll();
+handleStartupDeepLinks();
 initAuth();
 initAiModels();
 checkUpcomingReminders();

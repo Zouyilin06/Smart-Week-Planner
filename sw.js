@@ -1,40 +1,41 @@
-const CACHE_NAME = 'smart-planner-v21';
+const CACHE_NAME = 'smart-planner-v22';
 
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=21',
+  './styles.css?v=22',
   './calendar-engine.mjs',
   './ics-codec.mjs',
   './parser.mjs',
-  './app.js?v=21',
+  './app.js?v=22',
   './manifest.webmanifest',
   './icon.svg',
-  './worlds/registry.js?v=21',
-  './worlds/world-e.css?v=21',
-  './worlds/world-e.js?v=21',
-  './worlds/world-f.css?v=21',
-  './worlds/world-f.js?v=21',
-  './worlds/world-g.css?v=21',
-  './worlds/world-g.js?v=21',
-  './worlds/world-h.css?v=21',
-  './worlds/world-h.js?v=21',
-  './worlds/world-i.css?v=21',
-  './worlds/world-i.js?v=21',
-  './worlds/world-j.css?v=21',
-  './worlds/world-j.js?v=21',
-  './worlds/world-k.css?v=21',
-  './worlds/world-k.js?v=21',
-  './worlds/world-l.css?v=21',
-  './worlds/world-l.js?v=21',
-  './worlds/world-m.css?v=21',
-  './worlds/world-m.js?v=21',
-  './worlds/world-n.css?v=21',
-  './worlds/world-n.js?v=21',
-  './worlds/world-o.css?v=21',
-  './worlds/world-o.js?v=21',
-  './worlds/world-p.css?v=21',
-  './worlds/world-p.js?v=21'
+  './apple-touch-icon.png',
+  './worlds/registry.js?v=22',
+  './worlds/world-e.css?v=22',
+  './worlds/world-e.js?v=22',
+  './worlds/world-f.css?v=22',
+  './worlds/world-f.js?v=22',
+  './worlds/world-g.css?v=22',
+  './worlds/world-g.js?v=22',
+  './worlds/world-h.css?v=22',
+  './worlds/world-h.js?v=22',
+  './worlds/world-i.css?v=22',
+  './worlds/world-i.js?v=22',
+  './worlds/world-j.css?v=22',
+  './worlds/world-j.js?v=22',
+  './worlds/world-k.css?v=22',
+  './worlds/world-k.js?v=22',
+  './worlds/world-l.css?v=22',
+  './worlds/world-l.js?v=22',
+  './worlds/world-m.css?v=22',
+  './worlds/world-m.js?v=22',
+  './worlds/world-n.css?v=22',
+  './worlds/world-n.js?v=22',
+  './worlds/world-o.css?v=22',
+  './worlds/world-o.js?v=22',
+  './worlds/world-p.css?v=22',
+  './worlds/world-p.js?v=22'
 ];
 
 self.addEventListener('install', (event) => {
@@ -50,6 +51,23 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./');
+      }
+      return undefined;
+    })
   );
 });
 

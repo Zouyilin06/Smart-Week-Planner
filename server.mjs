@@ -27,8 +27,18 @@ const mime = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2'
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8'
 };
+
+const MAX_PARSE_BODY_BYTES = 128 * 1024;
+
+function applyLocalSecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+}
 
 const BLOCKED_EXACT_FILES = new Set([
   'ai-providers.mjs',
@@ -39,7 +49,8 @@ const BLOCKED_EXACT_FILES = new Set([
   'package.json',
   'package-lock.json',
   'server.mjs',
-  'worker.mjs'
+  'worker.mjs',
+  '_headers'
 ]);
 
 const BLOCKED_PREFIXES = ['functions/', 'api/', 'tests/', 'migrations/'];
@@ -93,6 +104,7 @@ export function isBlockedStaticPath(pathname) {
 }
 
 export async function handleHttpRequest(req, res, options = {}) {
+  applyLocalSecurityHeaders(res);
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
 
@@ -183,8 +195,30 @@ export async function handleHttpRequest(req, res, options = {}) {
       return;
     }
 
-    let rawBody = '';
-    for await (const chunk of req) rawBody += chunk;
+    const declaredLen = Number(req.headers?.['content-length']);
+    if (Number.isFinite(declaredLen) && declaredLen > MAX_PARSE_BODY_BYTES) {
+      res.statusCode = 413;
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(JSON.stringify({ error: 'Request payload is too large.', code: 'payload_too_large' }));
+      return;
+    }
+
+    const chunks = [];
+    let totalBytes = 0;
+    for await (const chunk of req) {
+      const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      totalBytes += buf.byteLength;
+      if (totalBytes > MAX_PARSE_BODY_BYTES) {
+        res.statusCode = 413;
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(JSON.stringify({ error: 'Request payload is too large.', code: 'payload_too_large' }));
+        return;
+      }
+      chunks.push(buf);
+    }
+    const rawBody = Buffer.concat(chunks).toString('utf8');
     let body;
     try {
       body = JSON.parse(rawBody);
@@ -231,7 +265,12 @@ export async function handleHttpRequest(req, res, options = {}) {
     return;
   }
 
-  const requested = pathname === '/' ? '/index.html' : pathname;
+  const cleanRoutes = {
+    '/': '/index.html',
+    '/privacy': '/privacy.html',
+    '/terms': '/terms.html'
+  };
+  const requested = cleanRoutes[pathname] || pathname;
   if (isBlockedStaticPath(requested)) {
     res.statusCode = 403;
     res.end('Forbidden');

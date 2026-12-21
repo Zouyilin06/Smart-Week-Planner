@@ -1,6 +1,6 @@
 # Smart Week Planner
 
-A natural-language weekly schedule planner with a multi-provider 100% free AI backend, deterministic local rules fallback, ICS import/export, and 13 visual themes (`Original Sage` + Worlds `A`–`L`).
+A natural-language weekly schedule planner with a multi-provider 100% free AI backend, deterministic local rules fallback, ICS import/export, optional cloud sync (D1 + Google OAuth 2.0 PKCE), and 17 visual themes (`Original Sage` + Craft Studio `M`–`P` + Showcase `A`–`L`).
 
 ---
 
@@ -25,7 +25,7 @@ All 14 entries in `FREE_MODEL_CATALOG` (`ai-providers.mjs`) are verified 100% fr
 | **`sambanova/gpt-oss-120b`** (`sambanova`) | `fast` · Faster (RDU, ~200–500ms) | High-throughput 120B RDU inference; `#5` cloud fallback in `auto` cascade | 20 RPM · 20 RPD · 200k TPD free developer tier | `SAMBANOVA_API_KEY` | [SambaNova Cloud](https://cloud.sambanova.ai/apis) |
 | **`local/rules`** (`local`) | `instant` · Instant (`0ms`, offline) | Deterministic `parsePlannerCommand` rules; works 100% offline with zero keys; terminal fallback for all errors | Unlimited · `0ms` · 100% offline calendar rules | None (built-in) | Built-in (`parser.mjs`) |
 
-> **Auto Cascade Order (`modelId = "auto"`)**: `groq/openai/gpt-oss-20b` → `gemini/gemini-3.5-flash-lite` → `workers-ai/@cf/meta/llama-3.1-8b-instruct-fast` → `openrouter/openrouter/free` → `sambanova/gpt-oss-120b` → `local/rules`. On `429` rate limit, 8s timeout, invalid JSON, or `5xx`, `auto` cascades to the next configured free provider before degrading gracefully (`200 OK`, never `502`) to `local/rules`.
+> **Auto Cascade Order (`modelId = "auto"`)**: `groq/openai/gpt-oss-20b` → `gemini/gemini-3.5-flash-lite` → `workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast` → `workers-ai/@cf/meta/llama-3.1-8b-instruct-fast` → `openrouter/openrouter/free` → `sambanova/gpt-oss-120b` → `local/rules`. Primary requests allow up to `18s` (backups `10s`, total request budget `26s`). On `429` rate limit, timeout, invalid JSON, or `5xx`, `auto` cascades to the next configured free provider before degrading gracefully (`200 OK`, never `502`) to `local/rules`.
 
 ---
 
@@ -33,16 +33,17 @@ All 14 entries in `FREE_MODEL_CATALOG` (`ai-providers.mjs`) are verified 100% fr
 
 1. **Open the Worker in Cloudflare Dashboard**:
    - Navigate to **Workers & Pages** → select **`smart-week-planner`** → **Settings** → **Variables and Secrets**.
-2. **Confirm the Built-In Workers AI Binding**:
-   - Verify `wrangler.toml` includes `[ai] binding = "AI"` and `run_worker_first = ["/api/parse", "/api/models"]` (already configured in `wrangler.toml`).
-   - Under **Bindings** in the dashboard, confirm **`AI`** (Workers AI) is bound so `workers-ai/@cf/meta/llama-3.1-8b-instruct-fast` and `workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast` work with **zero API keys**.
+2. **Confirm the Built-In Workers AI & Rate Limit Bindings**:
+   - Verify `wrangler.toml` includes `[ai] binding = "AI"`, `run_worker_first = ["/api/*"]`, and `[[ratelimits]]` bindings (`PARSE_RATE_LIMITER`: 20 req/60s, `AUTH_RATE_LIMITER`: 10 req/60s — free on Workers Free plan).
+   - Edge security headers (CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are served via `_headers` for static assets and `applySecurityHeaders()` in `worker.mjs` for `/api/*`.
+   - Under **Bindings** in the dashboard, confirm **`AI`** (Workers AI) is bound so `workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `workers-ai/@cf/meta/llama-3.1-8b-instruct-fast` work with **zero API keys**.
 3. **Add Encrypted Provider Secrets (NOT Plaintext Vars)**:
    - Click **+ Add** → select Type: **Secret** (encrypted) for each free provider key you want to enable:
      - `GEMINI_API_KEY` — paste key from [Google AI Studio](https://aistudio.google.com/apikey)
      - `GROQ_API_KEY` — paste key from [GroqCloud Console](https://console.groq.com/keys)
      - `OPENROUTER_API_KEY` — paste key from [OpenRouter Keys](https://openrouter.ai/settings/keys)
      - `SAMBANOVA_API_KEY` — paste key from [SambaNova Cloud](https://cloud.sambanova.ai/apis)
-   - Leave `[vars]` in `wrangler.toml` (`DEFAULT_AI_MODEL`, `OPENROUTER_MODEL`, `GEMINI_MODEL`, `GROQ_MODEL`, `SAMBANOVA_MODEL`, `WORKERS_AI_MODEL`) as non-secret defaults. Never paste API keys into `[vars]`, `index.html`, `app.js`, or client assets.
+   - Leave `[vars]` in `wrangler.toml` (`DEFAULT_AI_MODEL`, `GOOGLE_CLIENT_ID`, and optional `PUBLIC_ORIGIN` once a custom domain is attached for Google OAuth production publishing alongside `/privacy` and `/terms`) as non-secret values. Never paste API keys into `[vars]`, `index.html`, `app.js`, or client assets.
 4. **Deploy / Redeploy**:
    - Run `npx wrangler deploy` (or push to your connected Cloudflare Git branch) so the Worker picks up the updated secrets and `AI` binding.
 5. **Verify Live Endpoints & UI Status**:
@@ -83,6 +84,6 @@ All 14 entries in `FREE_MODEL_CATALOG` (`ai-providers.mjs`) are verified 100% fr
 
 2. **Run Syntax Checks & Full Unit/Contract Test Suite**:
    ```powershell
-   foreach ($f in @('app.js','ai-providers.mjs','server.mjs','parser.mjs','calendar-engine.mjs','ics-codec.mjs','sw.js','worker.mjs','functions/api/parse.js','functions/api/models.js','api/parse.js','api/models.js')) { node --check $f; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
-   node --test tests/calendar-engine.test.mjs tests/ics-codec.test.mjs tests/parser-intents.test.mjs tests/parser-edge-cases.test.mjs tests/ai-providers.test.mjs
+   foreach ($f in @('app.js','ai-providers.mjs','auth.mjs','local-db.mjs','server.mjs','parser.mjs','calendar-engine.mjs','ics-codec.mjs','schedule-solver.mjs','sw.js','worker.mjs','functions/api/parse.js','functions/api/models.js','api/parse.js','api/models.js')) { node --check $f; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+   node --test tests/calendar-engine.test.mjs tests/ics-codec.test.mjs tests/parser-intents.test.mjs tests/parser-edge-cases.test.mjs tests/schedule-solver.test.mjs tests/ai-providers.test.mjs tests/ui-anti-slop.test.mjs tests/auth.test.mjs tests/milestone1.test.mjs
    ```

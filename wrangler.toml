@@ -17,6 +17,17 @@ database_name = "smart-week-planner-db"
 database_id = "829675fb-677f-44f9-9002-076199f24ee0"
 migrations_dir = "migrations"
 
+# Native Workers Rate Limiting bindings (available on Workers Free plan)
+[[ratelimits]]
+name = "PARSE_RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "AUTH_RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
 [observability]
 enabled = true
 
@@ -30,10 +41,7 @@ head_sampling_rate = 0.01
 
 [vars]
 DEFAULT_AI_MODEL = "auto"
-OPENROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free"
-GEMINI_MODEL = "gemini-3.5-flash-lite"
-GROQ_MODEL = "openai/gpt-oss-20b"
-SAMBANOVA_MODEL = "gpt-oss-120b"
-WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
 # Public OAuth client ID (GOOGLE_CLIENT_SECRET is stored strictly as an encrypted Cloudflare Secret)
 GOOGLE_CLIENT_ID = "262118799293-umo8al7kciv3bp1d7r900jb96oc3np34.apps.googleusercontent.com"
+# Uncomment once a custom domain is attached for Google OAuth production verification:
+# PUBLIC_ORIGIN = "https://your-custom-domain.example"

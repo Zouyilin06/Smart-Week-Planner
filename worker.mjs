@@ -1,5 +1,6 @@
 import { executeParseRequest } from './ai-providers.mjs';
-import { handleAuthAndAccountRequest, isAuthOrAccountPath } from './auth.mjs';
+import { createD1AccountStore, getPublicOrigin, handleAuthAndAccountRequest, isAuthOrAccountPath } from './auth.mjs';
+import { runScheduledMaintenanceAndPush } from './push.mjs';
 import { handlePublicFeedRequest, isWebCalFeedPath } from './webcal.mjs';
 import { onRequestGet as onModelsGet } from './functions/api/models.js';
 import { onRequestPost as onParsePost } from './functions/api/parse.js';
@@ -161,5 +162,12 @@ export default {
     }
 
     return finish(await env.ASSETS.fetch(request));
+  },
+
+  async scheduled(_event, env, ctx) {
+    const store = createD1AccountStore(env?.DB);
+    const fakeReq = new Request('https://smart-week-planner.wilsondharmazou.workers.dev/');
+    const origin = getPublicOrigin(fakeReq, env || {});
+    ctx.waitUntil(runScheduledMaintenanceAndPush(env || {}, { store, origin }));
   }
 };

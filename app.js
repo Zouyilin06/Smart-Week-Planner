@@ -5045,6 +5045,7 @@ function openSettings() {
   syncIosInstallHint();
   renderAccountUi();
   refreshWebCalStatus();
+  refreshPushStatus();
 
   document.getElementById('settingsBackdrop').classList.remove('hidden');
 }
@@ -7203,6 +7204,8 @@ function bindAuthEvents() {
 
   document.getElementById('webcalGenerateBtn')?.addEventListener('click', generateWebCalFeed);
   document.getElementById('webcalRevokeBtn')?.addEventListener('click', revokeWebCalFeed);
+  document.getElementById('pushToggleBtn')?.addEventListener('click', togglePushSubscription);
+  document.getElementById('pushTestBtn')?.addEventListener('click', sendTestPushNotification);
   document.getElementById('webcalCopyBtn')?.addEventListener('click', async () => {
     const urlInput = document.getElementById('webcalUrlInput');
     const urlVal = urlInput?.value?.trim() || '';
@@ -7417,6 +7420,9 @@ function bindAuthEvents() {
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      if (typeof navigator !== 'undefined' && typeof navigator.clearAppBadge === 'function') {
+        navigator.clearAppBadge().catch(() => {});
+      }
       flushPendingOutbox();
     }
   });
@@ -7583,6 +7589,151 @@ async function revokeWebCalFeed() {
   }
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+let cachedVapidPublicKey = null;
+let isPushSubscribedLocal = false;
+
+async function refreshPushStatus() {
+  const guestHint = document.getElementById('pushGuestHint');
+  const controls = document.getElementById('pushControls');
+  const pill = document.getElementById('pushStatusPill');
+  const meta = document.getElementById('pushMeta');
+  const hint = document.getElementById('pushHint');
+  const toggleBtn = document.getElementById('pushToggleBtn');
+  const testBtn = document.getElementById('pushTestBtn');
+  if (!guestHint || !controls) return;
+
+  if (!state.auth.user || !state.auth.dbConfigured) {
+    guestHint.classList.remove('hidden');
+    controls.classList.add('hidden');
+    return;
+  }
+
+  guestHint.classList.add('hidden');
+  controls.classList.remove('hidden');
+
+  const supportsPush = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
+  try {
+    const resp = await fetch('/api/account/push', { credentials: 'same-origin', cache: 'no-store' });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    cachedVapidPublicKey = data?.vapidPublicKey || null;
+
+    if (!data?.pushConfigured) {
+      if (pill) pill.textContent = 'Not configured';
+      if (meta) meta.textContent = '';
+      if (hint) {
+        hint.textContent = 'Server VAPID keys are not set yet. Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to enable background push.';
+        hint.classList.remove('hidden');
+      }
+      if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = 'Push unavailable'; }
+      if (testBtn) testBtn.classList.add('hidden');
+      return;
+    }
+
+    if (!supportsPush) {
+      if (pill) pill.textContent = 'Unsupported';
+      if (hint) {
+        hint.textContent = 'On iPhone / iPad, add this site to your Home Screen first (Share → Add to Home Screen) to unlock Web Push.';
+        hint.classList.remove('hidden');
+      }
+      if (toggleBtn) { toggleBtn.disabled = true; toggleBtn.textContent = 'Home Screen required'; }
+      if (testBtn) testBtn.classList.add('hidden');
+      return;
+    }
+
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    isPushSubscribedLocal = Boolean(sub);
+    if (pill) pill.textContent = sub ? 'Active' : 'Off';
+    if (meta) meta.textContent = data.subscriptionCount ? `${data.subscriptionCount} device${data.subscriptionCount > 1 ? 's' : ''}` : '';
+    if (hint) hint.classList.add('hidden');
+    if (toggleBtn) {
+      toggleBtn.disabled = false;
+      toggleBtn.textContent = sub ? 'Disable Push' : 'Enable Push';
+    }
+    if (testBtn) testBtn.classList.toggle('hidden', !sub && !data.subscriptionCount);
+  } catch {
+    // ignore offline errors
+  }
+}
+
+async function togglePushSubscription() {
+  if (!state.auth.user || !cachedVapidPublicKey) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      const endpoint = existing.endpoint;
+      await existing.unsubscribe().catch(() => {});
+      await fetch('/api/account/push/unsubscribe', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint })
+      });
+      isPushSubscribedLocal = false;
+      showToast('Background push disabled for this device.');
+      refreshPushStatus();
+      return;
+    }
+
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      showToast('Notification permission denied.');
+      return;
+    }
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(cachedVapidPublicKey)
+    });
+    const jsonSub = sub.toJSON();
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const resp = await fetch('/api/account/push/subscribe', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: jsonSub.endpoint, keys: jsonSub.keys, timezone })
+    });
+    if (!resp.ok) {
+      showToast('Could not save push subscription.');
+      return;
+    }
+    isPushSubscribedLocal = true;
+    showToast('Background push reminders enabled.');
+    refreshPushStatus();
+  } catch {
+    showToast('Could not enable Web Push on this browser.');
+  }
+}
+
+async function sendTestPushNotification() {
+  if (!state.auth.user) return;
+  try {
+    const resp = await fetch('/api/account/push/test', {
+      method: 'POST',
+      credentials: 'same-origin'
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      showToast(data?.error || 'Could not send test push.');
+      return;
+    }
+    showToast(`Sent test push (${data.sent || 0} delivered${data.pruned ? `, ${data.pruned} pruned` : ''}).`);
+    refreshPushStatus();
+  } catch {
+    showToast('Network error sending test push.');
+  }
+}
+
 function handleStartupDeepLinks() {
   if (typeof window === 'undefined') return;
   const params = new URLSearchParams(window.location.search);
@@ -7627,6 +7778,9 @@ function handleStartupDeepLinks() {
 
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+if (typeof navigator !== 'undefined' && typeof navigator.clearAppBadge === 'function') {
+  navigator.clearAppBadge().catch(() => {});
 }
 bindEvents();
 bindAuthEvents();

@@ -4,6 +4,13 @@
  * Never stores mutable request-scoped state at module level.
  */
 
+import {
+  buildDeclarativePushPayload,
+  isPushConfigured,
+  sanitizeTimeZone,
+  sendWebPushNotification
+} from './push.mjs';
+
 export const SESSION_COOKIE_NAME = 'swp_session';
 export const OAUTH_STATE_COOKIE_NAME = 'swp_oauth_state';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -1282,6 +1289,124 @@ export async function handleAuthAndAccountRequest(request, env = {}, ctx = null,
       }
 
       return jsonResponse({ error: 'Use GET, POST, or DELETE.' }, 405, { Allow: 'GET, POST, DELETE' });
+    }
+
+    if (
+      pathname === '/api/account/push' ||
+      pathname === '/api/account/push/subscribe' ||
+      pathname === '/api/account/push/unsubscribe' ||
+      pathname === '/api/account/push/test'
+    ) {
+      const resolved = await resolveAuthenticatedSession(request, store, ctx);
+      if (!resolved || !resolved.user) {
+        return jsonResponse({ error: 'Authentication required.', code: 'unauthorized' }, 401);
+      }
+      const pushConfigured = isPushConfigured(env);
+
+      if (pathname === '/api/account/push') {
+        if (method !== 'GET') return jsonResponse({ error: 'Use GET.' }, 405, { Allow: 'GET' });
+        const subs = await store.listPushSubscriptionsByUserId(resolved.user.id);
+        return jsonResponse({
+          pushConfigured,
+          vapidPublicKey: pushConfigured ? env.VAPID_PUBLIC_KEY.trim() : null,
+          subscriptionCount: subs.length,
+          subscriptions: subs.map((s) => ({
+            id: s.id,
+            timezone: s.timezone || 'UTC',
+            updatedAt: s.updated_at
+          }))
+        });
+      }
+
+      if (pathname === '/api/account/push/subscribe') {
+        if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+        if (!pushConfigured) {
+          return jsonResponse({ error: 'Server Web Push keys (VAPID) are not configured yet.', code: 'push_unconfigured' }, 503);
+        }
+        const parsed = await readBoundedJson(request, MAX_AUTH_BODY_BYTES);
+        if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+
+        const endpoint = typeof parsed.data.endpoint === 'string' ? parsed.data.endpoint.trim() : '';
+        const p256dh = typeof parsed.data.keys?.p256dh === 'string' ? parsed.data.keys.p256dh.trim() : '';
+        const authKey = typeof parsed.data.keys?.auth === 'string' ? parsed.data.keys.auth.trim() : '';
+        const p256Bytes = base64UrlToBytes(p256dh);
+        const authBytes = base64UrlToBytes(authKey);
+
+        let endpointOk = false;
+        try {
+          endpointOk = new URL(endpoint).protocol === 'https:';
+        } catch {
+          endpointOk = false;
+        }
+        if (!endpointOk || endpoint.length > 2048) {
+          return jsonResponse({ error: 'Valid https push endpoint required.', code: 'invalid_subscription' }, 400);
+        }
+        if (!p256Bytes || p256Bytes.byteLength !== 65 || p256Bytes[0] !== 0x04) {
+          return jsonResponse({ error: 'Invalid p256dh key.', code: 'invalid_subscription' }, 400);
+        }
+        if (!authBytes || authBytes.byteLength !== 16) {
+          return jsonResponse({ error: 'Invalid auth key.', code: 'invalid_subscription' }, 400);
+        }
+
+        const timezone = sanitizeTimeZone(parsed.data.timezone || 'UTC');
+        const userAgent = (request.headers.get('user-agent') || '').slice(0, 200) || null;
+        const nowIso = new Date().toISOString();
+        const saved = await store.upsertPushSubscription({
+          id: crypto.randomUUID(),
+          userId: resolved.user.id,
+          endpoint,
+          p256dh,
+          authKey,
+          timezone,
+          userAgent,
+          nowIso
+        });
+        return jsonResponse({ ok: true, id: saved.id, timezone: saved.timezone });
+      }
+
+      if (pathname === '/api/account/push/unsubscribe') {
+        if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+        const parsed = await readBoundedJson(request, MAX_AUTH_BODY_BYTES);
+        if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+        const endpoint = typeof parsed.data.endpoint === 'string' ? parsed.data.endpoint.trim() : '';
+        if (!endpoint) return jsonResponse({ error: 'Endpoint is required.', code: 'invalid_payload' }, 400);
+        await store.deletePushSubscriptionByEndpoint(resolved.user.id, endpoint);
+        return jsonResponse({ ok: true });
+      }
+
+      if (pathname === '/api/account/push/test') {
+        if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+        if (!pushConfigured) {
+          return jsonResponse({ error: 'Server Web Push keys (VAPID) are not configured yet.', code: 'push_unconfigured' }, 503);
+        }
+        const subs = await store.listPushSubscriptionsByUserId(resolved.user.id);
+        const origin = getPublicOrigin(request, env);
+        const payloadObj = buildDeclarativePushPayload({
+          title: 'Smart Week Planner',
+          body: 'Background push reminders are active on this device.',
+          tag: 'swp-test-push',
+          navigate: `${origin}/`,
+          appBadge: '1'
+        });
+        let sent = 0;
+        let failed = 0;
+        let pruned = 0;
+        for (const sub of subs) {
+          try {
+            const res = await sendWebPushNotification({ subscription: sub, payloadObj, env, fetchImpl: fetchFn, origin });
+            if (res.ok) sent++;
+            else if (res.gone) {
+              await store.deletePushSubscriptionById(sub.id);
+              pruned++;
+            } else {
+              failed++;
+            }
+          } catch {
+            failed++;
+          }
+        }
+        return jsonResponse({ ok: true, sent, failed, pruned });
+      }
     }
 
     if (pathname === '/api/account') {

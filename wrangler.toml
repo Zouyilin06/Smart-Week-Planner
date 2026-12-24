@@ -39,9 +39,16 @@ head_sampling_rate = 1
 enabled = true
 head_sampling_rate = 0.01
 
+# Cron Trigger: every minute for server-side Web Push reminders & expired session cleanup
+[triggers]
+crons = ["* * * * *"]
+
 [vars]
 DEFAULT_AI_MODEL = "auto"
 # Public OAuth client ID (GOOGLE_CLIENT_SECRET is stored strictly as an encrypted Cloudflare Secret)
 GOOGLE_CLIENT_ID = "262118799293-umo8al7kciv3bp1d7r900jb96oc3np34.apps.googleusercontent.com"
 # Uncomment once a custom domain is attached for Google OAuth production verification:
 # PUBLIC_ORIGIN = "https://your-custom-domain.example"
+# Optional Web Push VAPID public key & subject (keep VAPID_PRIVATE_KEY strictly as a Cloudflare Secret):
+# VAPID_PUBLIC_KEY = ""
+# VAPID_SUBJECT = "mailto:you@example.com"

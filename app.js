@@ -5038,6 +5038,7 @@ function openSettings() {
   syncNotificationButton();
   syncIosInstallHint();
   renderAccountUi();
+  refreshWebCalStatus();
 
   document.getElementById('settingsBackdrop').classList.remove('hidden');
 }
@@ -7140,6 +7141,21 @@ function bindAuthEvents() {
     updateGuestSyncBanner();
   });
 
+  document.getElementById('webcalGenerateBtn')?.addEventListener('click', generateWebCalFeed);
+  document.getElementById('webcalRevokeBtn')?.addEventListener('click', revokeWebCalFeed);
+  document.getElementById('webcalCopyBtn')?.addEventListener('click', async () => {
+    const urlInput = document.getElementById('webcalUrlInput');
+    const urlVal = urlInput?.value?.trim() || '';
+    if (!urlVal) return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(urlVal);
+      else { urlInput.select(); document.execCommand('copy'); }
+      showToast('Copied WebCal subscription URL');
+    } catch {
+      showToast('Copy failed — select and copy the URL manually.');
+    }
+  });
+
   document.getElementById('settingsSignInBtn')?.addEventListener('click', () => {
     closeSettings();
     setAuthBanner('');
@@ -7407,6 +7423,89 @@ async function initAuth() {
     if (!isGuestSaved) {
       safeStorageSet(STORAGE_GUEST, '1');
     }
+  }
+}
+
+async function refreshWebCalStatus() {
+  const guestHint = document.getElementById('webcalGuestHint');
+  const controls = document.getElementById('webcalControls');
+  const pill = document.getElementById('webcalStatusPill');
+  const meta = document.getElementById('webcalMeta');
+  const genBtn = document.getElementById('webcalGenerateBtn');
+  const revokeBtn = document.getElementById('webcalRevokeBtn');
+  if (!guestHint || !controls) return;
+
+  if (!state.auth.user || !state.auth.dbConfigured) {
+    guestHint.classList.remove('hidden');
+    controls.classList.add('hidden');
+    return;
+  }
+
+  guestHint.classList.add('hidden');
+  controls.classList.remove('hidden');
+  try {
+    const resp = await fetch('/api/account/feed', { credentials: 'same-origin', cache: 'no-store' });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const enabled = Boolean(data?.enabled);
+    if (pill) pill.textContent = enabled ? 'Active' : 'Not enabled';
+    if (genBtn) genBtn.textContent = enabled ? 'Rotate link' : 'Create link';
+    if (revokeBtn) revokeBtn.classList.toggle('hidden', !enabled);
+    if (meta) {
+      meta.textContent = enabled && data.lastAccessedAt
+        ? `Last polled ${new Date(data.lastAccessedAt).toLocaleDateString()}`
+        : (enabled ? 'Ready to subscribe' : '');
+    }
+  } catch {
+    // ignore offline errors
+  }
+}
+
+async function generateWebCalFeed() {
+  if (!state.auth.user) return;
+  try {
+    const resp = await fetch('/api/account/feed', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: `${state.settings.name || 'Smart Week'} Schedule`.slice(0, 40) })
+    });
+    if (!resp.ok) {
+      showToast('Could not generate subscription link.');
+      return;
+    }
+    const data = await resp.json();
+    const urlWrap = document.getElementById('webcalUrlWrap');
+    const urlInput = document.getElementById('webcalUrlInput');
+    const openLink = document.getElementById('webcalOpenLink');
+    if (urlInput) urlInput.value = data.feedUrl || '';
+    if (openLink) openLink.href = data.webcalUrl || '#';
+    if (urlWrap) urlWrap.classList.remove('hidden');
+    refreshWebCalStatus();
+    showToast('WebCal link created — copy it before closing Settings.');
+  } catch {
+    showToast('Network error generating subscription link.');
+  }
+}
+
+async function revokeWebCalFeed() {
+  if (!state.auth.user) return;
+  try {
+    const resp = await fetch('/api/account/feed', {
+      method: 'DELETE',
+      credentials: 'same-origin'
+    });
+    if (!resp.ok) {
+      showToast('Could not revoke subscription link.');
+      return;
+    }
+    document.getElementById('webcalUrlWrap')?.classList.add('hidden');
+    const urlInput = document.getElementById('webcalUrlInput');
+    if (urlInput) urlInput.value = '';
+    refreshWebCalStatus();
+    showToast('Subscription link revoked.');
+  } catch {
+    showToast('Network error revoking subscription link.');
   }
 }
 

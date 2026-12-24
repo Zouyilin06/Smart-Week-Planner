@@ -5,6 +5,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executeParseRequest, getModelsCatalogResponse } from './ai-providers.mjs';
 import { createD1AccountStore, handleAuthAndAccountRequest, isAuthOrAccountPath } from './auth.mjs';
+import { handlePublicFeedRequest, isWebCalFeedPath } from './webcal.mjs';
 import { createLocalAccountStore } from './local-db.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -50,6 +51,7 @@ const BLOCKED_EXACT_FILES = new Set([
   'package-lock.json',
   'server.mjs',
   'worker.mjs',
+  'webcal.mjs',
   '_headers'
 ]);
 
@@ -107,6 +109,24 @@ export async function handleHttpRequest(req, res, options = {}) {
   applyLocalSecurityHeaders(res);
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
+
+  if (isWebCalFeedPath(pathname)) {
+    const env = options.env || process.env;
+    const store = options.accountStore !== undefined
+      ? options.accountStore
+      : (createD1AccountStore(env?.DB) || getDefaultLocalAccountStore());
+    const webRequest = new Request(url.toString(), {
+      method: (req.method || 'GET').toUpperCase(),
+      headers: req.headers['if-none-match'] ? { 'if-none-match': String(req.headers['if-none-match']) } : {}
+    });
+    const webResponse = await handlePublicFeedRequest(webRequest, env, null, { store });
+    res.statusCode = webResponse.status;
+    webResponse.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+    res.end(Buffer.from(await webResponse.arrayBuffer()));
+    return;
+  }
 
   if (isAuthOrAccountPath(pathname)) {
     const method = (req.method || 'GET').toUpperCase();

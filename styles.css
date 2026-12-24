@@ -4677,6 +4677,23 @@ body.auth-gate-open .app-shell {
   color: var(--accent-ink);
 }
 
+.webcal-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.webcal-open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}
+
 @media print {
   @page {
     size: landscape;

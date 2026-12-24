@@ -1230,6 +1230,60 @@ export async function handleAuthAndAccountRequest(request, env = {}, ctx = null,
       return jsonResponse({ ok: true, user: toPublicUser(updated, providers) });
     }
 
+    if (pathname === '/api/account/feed') {
+      const resolved = await resolveAuthenticatedSession(request, store, ctx);
+      if (!resolved || !resolved.user) {
+        return jsonResponse({ error: 'Authentication required.', code: 'unauthorized' }, 401);
+      }
+
+      if (method === 'GET') {
+        const feed = await store.getCalendarFeedByUserId(resolved.user.id);
+        if (!feed) return jsonResponse({ enabled: false });
+        return jsonResponse({
+          enabled: true,
+          label: feed.label || 'Smart Week Planner',
+          createdAt: feed.created_at,
+          rotatedAt: feed.rotated_at,
+          lastAccessedAt: feed.last_accessed_at || null
+        });
+      }
+
+      if (method === 'POST') {
+        const parsed = await readBoundedJson(request, MAX_AUTH_BODY_BYTES);
+        if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+        const label = sanitizeName(parsed.data.label || 'Smart Week Planner', resolved.user.email) || 'Smart Week Planner';
+        const rawToken = randomToken(32);
+        const tokenHash = await sha256Base64Url(rawToken);
+        const nowIso = new Date().toISOString();
+        const saved = await store.upsertCalendarFeed({
+          id: crypto.randomUUID(),
+          userId: resolved.user.id,
+          tokenHash,
+          label,
+          nowIso
+        });
+        const origin = getPublicOrigin(request, env);
+        const feedUrl = `${origin}/api/feed/${rawToken}.ics`;
+        const webcalUrl = feedUrl.replace(/^https?:\/\//i, 'webcal://');
+        return jsonResponse({
+          enabled: true,
+          feedUrl,
+          webcalUrl,
+          label: saved.label,
+          createdAt: saved.created_at,
+          rotatedAt: saved.rotated_at,
+          lastAccessedAt: saved.last_accessed_at || null
+        });
+      }
+
+      if (method === 'DELETE') {
+        await store.deleteCalendarFeedByUserId(resolved.user.id);
+        return jsonResponse({ enabled: false });
+      }
+
+      return jsonResponse({ error: 'Use GET, POST, or DELETE.' }, 405, { Allow: 'GET, POST, DELETE' });
+    }
+
     if (pathname === '/api/account') {
       if (method !== 'DELETE') return jsonResponse({ error: 'Use DELETE.' }, 405, { Allow: 'DELETE' });
       const resolved = await resolveAuthenticatedSession(request, store, ctx);

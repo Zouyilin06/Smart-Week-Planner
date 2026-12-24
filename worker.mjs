@@ -1,5 +1,6 @@
 import { executeParseRequest } from './ai-providers.mjs';
 import { handleAuthAndAccountRequest, isAuthOrAccountPath } from './auth.mjs';
+import { handlePublicFeedRequest, isWebCalFeedPath } from './webcal.mjs';
 import { onRequestGet as onModelsGet } from './functions/api/models.js';
 import { onRequestPost as onParsePost } from './functions/api/parse.js';
 
@@ -48,6 +49,10 @@ export default {
     const url = new URL(request.url);
     const isApi = url.pathname.startsWith('/api/');
     const finish = (response) => applySecurityHeaders(response, url, { isApi });
+
+    if (isWebCalFeedPath(url.pathname)) {
+      return finish(await handlePublicFeedRequest(request, env || {}, ctx));
+    }
 
     if (isAuthOrAccountPath(url.pathname)) {
       if (

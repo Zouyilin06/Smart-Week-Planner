@@ -24,19 +24,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-e.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-f.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-g.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-h.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-i.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-j.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-k.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-l.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-m.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-n.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-o.css?v=22" />
-  <link rel="stylesheet" href="worlds/world-p.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-e.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-f.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-g.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-h.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-i.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-j.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-k.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-l.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-m.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-n.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-o.css?v=23" />
+  <link rel="stylesheet" href="worlds/world-p.css?v=23" />
   <title>Smart Week Planner</title>
 </head>
 <body>
@@ -542,6 +542,29 @@
         <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
       </div>
 
+      <div class="settings-section" id="webcalSection">
+        <span class="field-label">Live Calendar Subscription (WebCal)</span>
+        <p class="muted" id="webcalGuestHint" style="font-size:12px">Sign in to generate a private subscription link for Apple Calendar, Google Calendar, or Outlook.</p>
+        <div id="webcalControls" class="hidden">
+          <div class="webcal-status-row">
+            <span class="status-pill" id="webcalStatusPill">Not enabled</span>
+            <span class="muted" id="webcalMeta" style="font-size:11.5px"></span>
+          </div>
+          <div id="webcalUrlWrap" class="hidden">
+            <input type="text" id="webcalUrlInput" class="field-control tabular" readonly aria-label="WebCal subscription URL" />
+            <p class="muted" style="font-size:11px;margin-top:4px">Shown once — copy it now or rotate to generate a new link.</p>
+            <div class="form-row-2" style="margin-top:6px">
+              <button type="button" class="secondary-btn" id="webcalCopyBtn">Copy URL</button>
+              <a class="secondary-btn webcal-open-link" id="webcalOpenLink" href="#">Open in Apple Cal</a>
+            </div>
+          </div>
+          <div class="form-row-2" style="margin-top:8px">
+            <button type="button" class="primary-btn" id="webcalGenerateBtn">Create link</button>
+            <button type="button" class="danger-btn hidden" id="webcalRevokeBtn">Revoke</button>
+          </div>
+        </div>
+      </div>
+
       <p class="muted" style="font-size:11.5px">
         Shortcuts: <strong>⌘/Ctrl+K</strong> AI chat · <strong>N</strong> New · <strong>/</strong> Search · <strong>⌘/Ctrl+Z</strong> Undo · <strong>←/→</strong> Week · <strong>T</strong> Today · <strong>1/2/3</strong> Views
       </p>
@@ -783,19 +806,19 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="worlds/registry.js?v=22"></script>
-  <script src="worlds/world-e.js?v=22"></script>
-  <script src="worlds/world-f.js?v=22"></script>
-  <script src="worlds/world-g.js?v=22"></script>
-  <script src="worlds/world-h.js?v=22"></script>
-  <script src="worlds/world-i.js?v=22"></script>
-  <script src="worlds/world-j.js?v=22"></script>
-  <script src="worlds/world-k.js?v=22"></script>
-  <script src="worlds/world-l.js?v=22"></script>
-  <script src="worlds/world-m.js?v=22"></script>
-  <script src="worlds/world-n.js?v=22"></script>
-  <script src="worlds/world-o.js?v=22"></script>
-  <script src="worlds/world-p.js?v=22"></script>
-  <script type="module" src="app.js?v=22"></script>
+  <script src="worlds/registry.js?v=23"></script>
+  <script src="worlds/world-e.js?v=23"></script>
+  <script src="worlds/world-f.js?v=23"></script>
+  <script src="worlds/world-g.js?v=23"></script>
+  <script src="worlds/world-h.js?v=23"></script>
+  <script src="worlds/world-i.js?v=23"></script>
+  <script src="worlds/world-j.js?v=23"></script>
+  <script src="worlds/world-k.js?v=23"></script>
+  <script src="worlds/world-l.js?v=23"></script>
+  <script src="worlds/world-m.js?v=23"></script>
+  <script src="worlds/world-n.js?v=23"></script>
+  <script src="worlds/world-o.js?v=23"></script>
+  <script src="worlds/world-p.js?v=23"></script>
+  <script type="module" src="app.js?v=23"></script>
 </body>
 </html>

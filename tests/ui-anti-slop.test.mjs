@@ -744,13 +744,13 @@ test('app.js registers M–P, defaults to uiStyle "m" + collapsed bar, and repla
   }
 });
 
-test('index.html and sw.js maintain exact smart-planner-v22 / ?v=22 parity across all core and world e–p assets', () => {
+test('index.html and sw.js maintain exact smart-planner-v23 / ?v=23 parity across all core and world e–p assets', () => {
   const indexHtml = readWorkspaceFile('index.html');
   const swJs = readWorkspaceFile('sw.js');
 
-  assert.match(swJs, /const\s+CACHE_NAME\s*=\s*['"]smart-planner-v22['"]\s*;/, 'sw.js must define CACHE_NAME = "smart-planner-v22"');
+  assert.match(swJs, /const\s+CACHE_NAME\s*=\s*['"]smart-planner-v23['"]\s*;/, 'sw.js must define CACHE_NAME = "smart-planner-v23"');
 
-  for (const staleVer of ['15', '16', '17', '18', '19', '20', '21']) {
+  for (const staleVer of ['15', '16', '17', '18', '19', '20', '21', '22']) {
     const staleRe = new RegExp(`\\?v=${staleVer}\\b`);
     assert.doesNotMatch(indexHtml, staleRe, `index.html must contain zero ?v=${staleVer} asset query strings`);
     assert.doesNotMatch(swJs, staleRe, `sw.js must contain zero ?v=${staleVer} asset query strings`);
@@ -765,7 +765,7 @@ test('index.html and sw.js maintain exact smart-planner-v22 / ?v=22 parity acros
   ];
 
   for (const asset of expectedAssets) {
-    const versioned = `${asset}?v=22`;
+    const versioned = `${asset}?v=23`;
     assert.ok(indexHtml.includes(versioned), `index.html must reference ${versioned}`);
     assert.ok(swJs.includes(`./${versioned}`), `sw.js PRECACHE_URLS must include ./${versioned}`);
   }

@@ -427,6 +427,10 @@ export function createD1AccountStore(db) {
     async deleteUser(userId) {
       // Explicit child deletes alongside ON DELETE CASCADE in case PRAGMA foreign_keys is off per connection
       const statements = [
+        db.prepare('DELETE FROM push_sent_log WHERE subscription_id IN (SELECT id FROM push_subscriptions WHERE user_id = ?)').bind(userId),
+        db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').bind(userId),
+        db.prepare('DELETE FROM calendar_feeds WHERE user_id = ?').bind(userId),
+        db.prepare('DELETE FROM auth_tokens WHERE user_id = ?').bind(userId),
         db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
         db.prepare('DELETE FROM oauth_accounts WHERE user_id = ?').bind(userId),
         db.prepare('DELETE FROM user_data WHERE user_id = ?').bind(userId),
@@ -437,6 +441,10 @@ export function createD1AccountStore(db) {
       } else {
         for (const stmt of statements) await stmt.run();
       }
+    },
+
+    async deleteAllSessionsForUser(userId) {
+      await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
     },
 
     async createSession({ id, userId, tokenHash, expiresAt, nowIso, userAgent = null }) {
@@ -514,6 +522,147 @@ export function createD1AccountStore(db) {
         ).bind(eventsJson, tasksJson, settingsJson, nextVersion, nowIso, userId).run();
       }
       return { ok: true, version: nextVersion, updatedAt: nowIso };
+    },
+
+    // Calendar WebCal feeds (hashed tokens only)
+    async getCalendarFeedByUserId(userId) {
+      return await db.prepare(
+        'SELECT id, user_id, token_hash, label, created_at, rotated_at, last_accessed_at FROM calendar_feeds WHERE user_id = ?'
+      ).bind(userId).first() || null;
+    },
+
+    async findCalendarFeedByTokenHash(tokenHash) {
+      return await db.prepare(
+        'SELECT id, user_id, token_hash, label, created_at, rotated_at, last_accessed_at FROM calendar_feeds WHERE token_hash = ?'
+      ).bind(tokenHash).first() || null;
+    },
+
+    async upsertCalendarFeed({ id, userId, tokenHash, label = 'Smart Week Planner', nowIso }) {
+      const existing = await this.getCalendarFeedByUserId(userId);
+      if (existing) {
+        await db.prepare(
+          'UPDATE calendar_feeds SET token_hash = ?, label = ?, rotated_at = ? WHERE user_id = ?'
+        ).bind(tokenHash, label, nowIso, userId).run();
+        return this.getCalendarFeedByUserId(userId);
+      }
+      await db.prepare(
+        'INSERT INTO calendar_feeds (id, user_id, token_hash, label, created_at, rotated_at, last_accessed_at) VALUES (?, ?, ?, ?, ?, ?, NULL)'
+      ).bind(id, userId, tokenHash, label, nowIso, nowIso).run();
+      return this.getCalendarFeedByUserId(userId);
+    },
+
+    async touchCalendarFeedAccess(feedId, nowIso) {
+      await db.prepare(
+        'UPDATE calendar_feeds SET last_accessed_at = ? WHERE id = ?'
+      ).bind(nowIso, feedId).run();
+    },
+
+    async deleteCalendarFeedByUserId(userId) {
+      await db.prepare('DELETE FROM calendar_feeds WHERE user_id = ?').bind(userId).run();
+    },
+
+    // Web Push subscriptions & deduplication log
+    async listPushSubscriptionsByUserId(userId) {
+      const res = await db.prepare(
+        'SELECT id, user_id, endpoint, p256dh, auth_key, timezone, user_agent, created_at, updated_at FROM push_subscriptions WHERE user_id = ?'
+      ).bind(userId).all();
+      return res?.results || [];
+    },
+
+    async listActivePushSubscriptionsWithData(limit = 25) {
+      const safeLimit = Math.max(1, Math.min(100, Number(limit) || 25));
+      const res = await db.prepare(
+        'SELECT ps.id, ps.user_id, ps.endpoint, ps.p256dh, ps.auth_key, ps.timezone, ps.user_agent, ud.events_json, ud.settings_json FROM push_subscriptions ps INNER JOIN user_data ud ON ud.user_id = ps.user_id ORDER BY ps.updated_at DESC LIMIT ?'
+      ).bind(safeLimit).all();
+      return (res?.results || []).map((row) => ({
+        id: row.id,
+        user_id: row.user_id,
+        endpoint: row.endpoint,
+        p256dh: row.p256dh,
+        auth_key: row.auth_key,
+        timezone: row.timezone || 'UTC',
+        user_agent: row.user_agent || null,
+        events: safeJsonParse(row.events_json, []),
+        settings: safeJsonParse(row.settings_json, {})
+      }));
+    },
+
+    async upsertPushSubscription({ id, userId, endpoint, p256dh, authKey, timezone = 'UTC', userAgent = null, nowIso }) {
+      const existing = await db.prepare(
+        'SELECT id FROM push_subscriptions WHERE endpoint = ?'
+      ).bind(endpoint).first();
+      if (existing) {
+        await db.prepare(
+          'UPDATE push_subscriptions SET user_id = ?, p256dh = ?, auth_key = ?, timezone = ?, user_agent = ?, updated_at = ? WHERE endpoint = ?'
+        ).bind(userId, p256dh, authKey, timezone, userAgent, nowIso, endpoint).run();
+        return await db.prepare(
+          'SELECT id, user_id, endpoint, p256dh, auth_key, timezone, user_agent, created_at, updated_at FROM push_subscriptions WHERE endpoint = ?'
+        ).bind(endpoint).first();
+      }
+      await db.prepare(
+        'INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth_key, timezone, user_agent, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).bind(id, userId, endpoint, p256dh, authKey, timezone, userAgent, nowIso, nowIso).run();
+      return await db.prepare(
+        'SELECT id, user_id, endpoint, p256dh, auth_key, timezone, user_agent, created_at, updated_at FROM push_subscriptions WHERE id = ?'
+      ).bind(id).first();
+    },
+
+    async deletePushSubscriptionByEndpoint(userId, endpoint) {
+      await db.prepare(
+        'DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?'
+      ).bind(userId, endpoint).run();
+    },
+
+    async deletePushSubscriptionById(id) {
+      await db.prepare('DELETE FROM push_sent_log WHERE subscription_id = ?').bind(id).run();
+      await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(id).run();
+    },
+
+    async hasPushBeenSent(subscriptionId, occurrenceKey) {
+      const row = await db.prepare(
+        'SELECT 1 AS hit FROM push_sent_log WHERE subscription_id = ? AND occurrence_key = ?'
+      ).bind(subscriptionId, occurrenceKey).first();
+      return Boolean(row);
+    },
+
+    async recordPushSent(subscriptionId, occurrenceKey, nowIso) {
+      await db.prepare(
+        'INSERT OR IGNORE INTO push_sent_log (subscription_id, occurrence_key, sent_at) VALUES (?, ?, ?)'
+      ).bind(subscriptionId, occurrenceKey, nowIso).run();
+    },
+
+    async purgeOldPushSentLog(cutoffIso) {
+      await db.prepare('DELETE FROM push_sent_log WHERE sent_at <= ?').bind(cutoffIso).run();
+    },
+
+    // One-time auth tokens (password_reset / email_verify)
+    async createAuthToken({ id, userId, purpose, tokenHash, expiresAt, nowIso }) {
+      await db.prepare(
+        'INSERT INTO auth_tokens (id, user_id, purpose, token_hash, expires_at, used_at, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)'
+      ).bind(id, userId, purpose, tokenHash, expiresAt, nowIso).run();
+      return { id, user_id: userId, purpose, token_hash: tokenHash, expires_at: expiresAt, used_at: null, created_at: nowIso };
+    },
+
+    async invalidateUnusedAuthTokens(userId, purpose, nowIso) {
+      await db.prepare(
+        'UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL'
+      ).bind(nowIso, userId, purpose).run();
+    },
+
+    async findAuthTokenByHash(tokenHash, purpose) {
+      return await db.prepare(
+        'SELECT id, user_id, purpose, token_hash, expires_at, used_at, created_at FROM auth_tokens WHERE token_hash = ? AND purpose = ?'
+      ).bind(tokenHash, purpose).first() || null;
+    },
+
+    async markAuthTokenUsed(tokenId, nowIso) {
+      await db.prepare(
+        'UPDATE auth_tokens SET used_at = ? WHERE id = ?'
+      ).bind(nowIso, tokenId).run();
+    },
+
+    async purgeExpiredAuthTokens(nowIso) {
+      await db.prepare('DELETE FROM auth_tokens WHERE expires_at <= ?').bind(nowIso).run();
     }
   };
 }

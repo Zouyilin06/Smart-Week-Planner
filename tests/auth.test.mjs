@@ -77,6 +77,10 @@ function createMockD1() {
   const oauth = new Map();
   const sessions = new Map();
   const userData = new Map();
+  const calendarFeeds = new Map();
+  const pushSubscriptions = new Map();
+  const pushSentLog = new Map();
+  const authTokens = new Map();
 
   const exec = (sql, params) => {
     const q = sql.replace(/\s+/g, ' ').trim();
@@ -132,6 +136,45 @@ function createMockD1() {
         cols.forEach((col, idx) => { u[col] = params[idx]; });
       }
       return { meta: { changes: u ? 1 : 0 } };
+    }
+    if (q.startsWith('DELETE FROM push_sent_log WHERE subscription_id IN')) {
+      const subIds = new Set([...pushSubscriptions.values()].filter((s) => s.user_id === params[0]).map((s) => s.id));
+      for (const [k, l] of pushSentLog.entries()) if (subIds.has(l.subscription_id)) pushSentLog.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM push_sent_log WHERE subscription_id = ?') {
+      for (const [k, l] of pushSentLog.entries()) if (l.subscription_id === params[0]) pushSentLog.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM push_sent_log WHERE sent_at <= ?') {
+      const cutoff = Date.parse(params[0]);
+      for (const [k, l] of pushSentLog.entries()) if (Date.parse(l.sent_at) <= cutoff) pushSentLog.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM push_subscriptions WHERE user_id = ?') {
+      for (const [k, s] of pushSubscriptions.entries()) if (s.user_id === params[0]) pushSubscriptions.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?') {
+      for (const [k, s] of pushSubscriptions.entries()) if (s.user_id === params[0] && s.endpoint === params[1]) pushSubscriptions.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM push_subscriptions WHERE id = ?') {
+      pushSubscriptions.delete(params[0]);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM calendar_feeds WHERE user_id = ?') {
+      for (const [k, f] of calendarFeeds.entries()) if (f.user_id === params[0]) calendarFeeds.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM auth_tokens WHERE user_id = ?') {
+      for (const [k, t] of authTokens.entries()) if (t.user_id === params[0]) authTokens.delete(k);
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'DELETE FROM auth_tokens WHERE expires_at <= ?') {
+      const cutoff = Date.parse(params[0]);
+      for (const [k, t] of authTokens.entries()) if (Date.parse(t.expires_at) <= cutoff) authTokens.delete(k);
+      return { meta: { changes: 1 } };
     }
     if (q === 'DELETE FROM sessions WHERE user_id = ?') {
       for (const [k, s] of sessions.entries()) if (s.user_id === params[0]) sessions.delete(k);
@@ -192,6 +235,104 @@ function createMockD1() {
       userData.set(user_id, { user_id, events_json, tasks_json, settings_json, version, updated_at });
       return { meta: { changes: 1 } };
     }
+    if (q.startsWith('SELECT id, user_id, token_hash, label')) {
+      if (q.includes('WHERE user_id = ?')) {
+        const found = [...calendarFeeds.values()].find((f) => f.user_id === params[0]);
+        return { first: found ? { ...found } : null };
+      }
+      if (q.includes('WHERE token_hash = ?')) {
+        const found = [...calendarFeeds.values()].find((f) => f.token_hash === params[0]);
+        return { first: found ? { ...found } : null };
+      }
+    }
+    if (q.startsWith('INSERT INTO calendar_feeds ')) {
+      const [id, user_id, token_hash, label, created_at, rotated_at] = params;
+      calendarFeeds.set(id, { id, user_id, token_hash, label, created_at, rotated_at, last_accessed_at: null });
+      return { meta: { changes: 1 } };
+    }
+    if (q.startsWith('UPDATE calendar_feeds SET token_hash = ?')) {
+      const [token_hash, label, rotated_at, user_id] = params;
+      for (const f of calendarFeeds.values()) {
+        if (f.user_id === user_id) { f.token_hash = token_hash; f.label = label; f.rotated_at = rotated_at; }
+      }
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'UPDATE calendar_feeds SET last_accessed_at = ? WHERE id = ?') {
+      const f = calendarFeeds.get(params[1]);
+      if (f) f.last_accessed_at = params[0];
+      return { meta: { changes: f ? 1 : 0 } };
+    }
+    if (q === 'SELECT id FROM push_subscriptions WHERE endpoint = ?') {
+      const found = [...pushSubscriptions.values()].find((s) => s.endpoint === params[0]);
+      return { first: found ? { id: found.id } : null };
+    }
+    if (q.startsWith('SELECT id, user_id, endpoint, p256dh')) {
+      if (q.includes('WHERE user_id = ?')) {
+        return { all: { results: [...pushSubscriptions.values()].filter((s) => s.user_id === params[0]).map((s) => ({ ...s })) } };
+      }
+      if (q.includes('WHERE endpoint = ?')) {
+        const found = [...pushSubscriptions.values()].find((s) => s.endpoint === params[0]);
+        return { first: found ? { ...found } : null };
+      }
+      if (q.includes('WHERE id = ?')) {
+        const found = pushSubscriptions.get(params[0]);
+        return { first: found ? { ...found } : null };
+      }
+    }
+    if (q.startsWith('SELECT ps.id, ps.user_id, ps.endpoint')) {
+      const limit = Number(params[0]) || 25;
+      const results = [...pushSubscriptions.values()]
+        .filter((s) => userData.has(s.user_id))
+        .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+        .slice(0, limit)
+        .map((s) => {
+          const ud = userData.get(s.user_id);
+          return { ...s, events_json: ud.events_json, settings_json: ud.settings_json };
+        });
+      return { all: { results } };
+    }
+    if (q.startsWith('INSERT INTO push_subscriptions ')) {
+      const [id, user_id, endpoint, p256dh, auth_key, timezone, user_agent, created_at, updated_at] = params;
+      pushSubscriptions.set(id, { id, user_id, endpoint, p256dh, auth_key, timezone, user_agent, created_at, updated_at });
+      return { meta: { changes: 1 } };
+    }
+    if (q.startsWith('UPDATE push_subscriptions SET ')) {
+      const [user_id, p256dh, auth_key, timezone, user_agent, updated_at, endpoint] = params;
+      for (const s of pushSubscriptions.values()) {
+        if (s.endpoint === endpoint) {
+          Object.assign(s, { user_id, p256dh, auth_key, timezone, user_agent, updated_at });
+        }
+      }
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'SELECT 1 AS hit FROM push_sent_log WHERE subscription_id = ? AND occurrence_key = ?') {
+      return { first: pushSentLog.has(`${params[0]}::${params[1]}`) ? { hit: 1 } : null };
+    }
+    if (q.startsWith('INSERT OR IGNORE INTO push_sent_log ')) {
+      const key = `${params[0]}::${params[1]}`;
+      if (!pushSentLog.has(key)) pushSentLog.set(key, { subscription_id: params[0], occurrence_key: params[1], sent_at: params[2] });
+      return { meta: { changes: 1 } };
+    }
+    if (q.startsWith('INSERT INTO auth_tokens ')) {
+      const [id, user_id, purpose, token_hash, expires_at, created_at] = params;
+      authTokens.set(id, { id, user_id, purpose, token_hash, expires_at, used_at: null, created_at });
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL') {
+      for (const t of authTokens.values()) {
+        if (t.user_id === params[1] && t.purpose === params[2] && !t.used_at) t.used_at = params[0];
+      }
+      return { meta: { changes: 1 } };
+    }
+    if (q === 'SELECT id, user_id, purpose, token_hash, expires_at, used_at, created_at FROM auth_tokens WHERE token_hash = ? AND purpose = ?') {
+      const found = [...authTokens.values()].find((t) => t.token_hash === params[0] && t.purpose === params[1]);
+      return { first: found ? { ...found } : null };
+    }
+    if (q === 'UPDATE auth_tokens SET used_at = ? WHERE id = ?') {
+      const t = authTokens.get(params[1]);
+      if (t) t.used_at = params[0];
+      return { meta: { changes: t ? 1 : 0 } };
+    }
     throw new Error(`Unhandled mock D1 SQL: ${q}`);
   };
 
@@ -213,7 +354,7 @@ function createMockD1() {
     async batch(stmts) {
       return stmts.map((s) => s._exec());
     },
-    _tables: { users, oauth, sessions, userData }
+    _tables: { users, oauth, sessions, userData, calendarFeeds, pushSubscriptions, pushSentLog, authTokens }
   };
 }
 

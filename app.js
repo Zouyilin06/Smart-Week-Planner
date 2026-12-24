@@ -46,6 +46,7 @@ const loadedThemeFontKeys = new Set();
 const THEME_FONT_STYLESHEETS = {
   n: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap',
   o: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap',
+  q: 'https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Jost:wght@300;400;500;600;700&display=swap',
   a: 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap',
   b: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap',
   c: 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap',
@@ -128,6 +129,15 @@ const BASE_WORLD_META = {
     darkBg: '#1c1c1e',
     dragSpring: { stiffness: 720, damping: 46, liftScale: 1.02, maxTilt: 0, tiltFactor: 0, settleMs: 160 }
   },
+  q: {
+    key: 'q',
+    label: 'Q · Atelier Teal',
+    shortLabel: 'Q · Atelier',
+    dna: 'UI/UX Pro Max · Flat Teal #0F766E · Bodoni Moda & Jost · Zero Shadow',
+    lightBg: '#f0fdfa',
+    darkBg: '#081617',
+    dragSpring: { stiffness: 860, damping: 54, liftScale: 1.015, maxTilt: 0, tiltFactor: 0, settleMs: 150 }
+  },
   e: { key: 'e', label: 'E · Solari Terminal', dna: 'Split-Flap Departure Board · Swiss Clockwork · Bricolage · Mechanical Detent', lightBg: '#efeae0', darkBg: '#111214' },
   f: { key: 'f', label: 'F · Liquid Chrome', dna: 'Iridescent Mercury Shader · Titanium Capsule · Bungee Shade · Surface Tension', lightBg: '#e8ecf2', darkBg: '#090a0f' },
   g: { key: 'g', label: 'G · Kintsugi Ink', dna: 'Sumi-e Wash & Gold Veins · Asymmetric Folio · Shippori Mincho · Calligraphy Silk', lightBg: '#f7f3eb', darkBg: '#121110' },
@@ -188,6 +198,7 @@ const UI_STYLES = [
   resolveWorldStyleMeta('n'),
   resolveWorldStyleMeta('o'),
   resolveWorldStyleMeta('p'),
+  resolveWorldStyleMeta('q'),
   { key: 'a', label: 'A · Astral HUD', dna: 'Starfield Astrolabe · Octagonal Sci-Fi HUD · Orbitron · Zero-G Lock', lightBg: '#eaf1fb', darkBg: '#040711' },
   { key: 'b', label: 'B · Punk Zine', dna: 'Kinetic Marquee · Acid Risograph · Hard Ink Stamps · Sticker Slap', lightBg: '#fffdf2', darkBg: '#0b0b0d' },
   { key: 'c', label: 'C · OP-1 Synth', dna: 'CNC Aluminum Chassis · Left OLED Sequencer · 3D Keycaps · Detent Click', lightBg: '#c6cbc4', darkBg: '#0b0c0e' },
@@ -202,7 +213,7 @@ const UI_STYLES = [
   resolveWorldStyleMeta('l')
 ];
 
-const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p']);
+const VALID_UI_STYLES = new Set(['organic', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q']);
 
 function getDragSpringProfile() {
   const styleKey = state.settings.uiStyle;

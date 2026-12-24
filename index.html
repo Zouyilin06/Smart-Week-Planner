@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="description" content="Smart Week Planner — local-first AI weekly calendar, 15-minute timeboxing, task auto-placement, .ics sync, and 17 craft themes." />
+  <meta name="description" content="Smart Week Planner — local-first AI weekly calendar, 15-minute timeboxing, task auto-placement, .ics sync, and 18 craft themes." />
   <meta name="theme-color" id="themeColorMeta" content="#f4f7f5" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Smart Week Planner" />
-  <meta property="og:description" content="Local-first AI weekly calendar with 15-minute drag/resize, task auto-placement, .ics import/export, and 17 themes." />
+  <meta property="og:description" content="Local-first AI weekly calendar with 15-minute drag/resize, task auto-placement, .ics import/export, and 18 themes." />
   <meta property="og:url" content="https://smart-week-planner.wilsondharmazou.workers.dev/" />
   <meta property="og:image" content="https://smart-week-planner.wilsondharmazou.workers.dev/apple-touch-icon.png" />
   <meta name="twitter:card" content="summary" />
@@ -24,19 +24,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-e.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-f.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-g.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-h.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-i.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-j.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-k.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-l.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-m.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-n.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-o.css?v=26" />
-  <link rel="stylesheet" href="worlds/world-p.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-e.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-f.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-g.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-h.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-i.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-j.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-k.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-l.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-m.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-n.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-o.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-p.css?v=27" />
+  <link rel="stylesheet" href="worlds/world-q.css?v=27" />
   <title>Smart Week Planner</title>
 </head>
 <body>
@@ -88,11 +89,12 @@
           <button class="view-btn" data-view="agenda" role="tab" aria-selected="false">Agenda</button>
         </div>
         <select id="topbarStyleSelect" class="topbar-style-select" aria-label="Appearance style">
-          <optgroup label="Craft Studio (M–P)">
+          <optgroup label="Craft Studio (M–Q)">
             <option value="m" selected>M · Cron Precision</option>
             <option value="n">N · Braun / Rams Grid</option>
             <option value="o">O · Paper &amp; Ink Folio</option>
             <option value="p">P · Cupertino Native</option>
+            <option value="q">Q · Atelier Teal</option>
           </optgroup>
           <optgroup label="Original">
             <option value="organic">Original Sage</option>
@@ -137,7 +139,7 @@
           id="styleSlider"
           class="style-slider"
           min="0"
-          max="15"
+          max="16"
           step="1"
           value="0"
           aria-label="Slide between UI styles"
@@ -147,6 +149,7 @@
           <button type="button" class="style-stop" data-style-stop="n">N · Braun</button>
           <button type="button" class="style-stop" data-style-stop="o">O · Folio</button>
           <button type="button" class="style-stop" data-style-stop="p">P · Native</button>
+          <button type="button" class="style-stop" data-style-stop="q">Q · Atelier</button>
           <button type="button" class="style-stop" data-style-stop="a">A · Astral</button>
           <button type="button" class="style-stop" data-style-stop="b">B · Punk</button>
           <button type="button" class="style-stop" data-style-stop="c">C · OP-1</button>
@@ -845,19 +848,20 @@
     <button type="button" id="toastAction" class="toast-undo hidden">Undo</button>
   </div>
 
-  <script src="worlds/registry.js?v=26"></script>
-  <script src="worlds/world-e.js?v=26"></script>
-  <script src="worlds/world-f.js?v=26"></script>
-  <script src="worlds/world-g.js?v=26"></script>
-  <script src="worlds/world-h.js?v=26"></script>
-  <script src="worlds/world-i.js?v=26"></script>
-  <script src="worlds/world-j.js?v=26"></script>
-  <script src="worlds/world-k.js?v=26"></script>
-  <script src="worlds/world-l.js?v=26"></script>
-  <script src="worlds/world-m.js?v=26"></script>
-  <script src="worlds/world-n.js?v=26"></script>
-  <script src="worlds/world-o.js?v=26"></script>
-  <script src="worlds/world-p.js?v=26"></script>
-  <script type="module" src="app.js?v=26"></script>
+  <script src="worlds/registry.js?v=27"></script>
+  <script src="worlds/world-e.js?v=27"></script>
+  <script src="worlds/world-f.js?v=27"></script>
+  <script src="worlds/world-g.js?v=27"></script>
+  <script src="worlds/world-h.js?v=27"></script>
+  <script src="worlds/world-i.js?v=27"></script>
+  <script src="worlds/world-j.js?v=27"></script>
+  <script src="worlds/world-k.js?v=27"></script>
+  <script src="worlds/world-l.js?v=27"></script>
+  <script src="worlds/world-m.js?v=27"></script>
+  <script src="worlds/world-n.js?v=27"></script>
+  <script src="worlds/world-o.js?v=27"></script>
+  <script src="worlds/world-p.js?v=27"></script>
+  <script src="worlds/world-q.js?v=27"></script>
+  <script type="module" src="app.js?v=27"></script>
 </body>
 </html>

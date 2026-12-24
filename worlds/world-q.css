@@ -1,0 +1,847 @@
+/* ==========================================================================
+   WORLD Q — Atelier Teal (Generated with UI/UX Pro Max)
+   Flat Design · Teal Focus (#0F766E) & Terracotta Action (#C2410C)
+   Bodoni Moda (Display Titles) · Jost (Geometric Controls & Event Blocks)
+   Zero Gradients · Zero Blur · Crisp 2D Borders · WCAG AA/AAA Contrast
+   ========================================================================== */
+
+body[data-style="q"] {
+  --bg: #f0fdfa;
+  --surface: #ffffff;
+  --surface-2: #e6f6f3;
+  --surface-glass: #f7fefc;
+  --ink: #134e4a;
+  --muted: #3f625f;
+  --line: #b2dcd6;
+  --line-subtle: #d6eee9;
+
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: #d5f3ee;
+  --accent-ink: #0f4c46;
+  --coral: #c2410c;
+  --coral-soft: #ffedd5;
+
+  --btn-primary-bg: #0f766e;
+  --btn-primary-ink: #ffffff;
+  --now-bg: #c2410c;
+  --now-ink: #ffffff;
+
+  --warning-bg: #fff4e5;
+  --warning-ink: #7c3807;
+  --warning-line: #f3c898;
+  --danger: #b42318;
+  --danger-soft: #fee4e2;
+
+  --weekend-bg: rgba(15, 118, 110, 0.03);
+  --today-wash: rgba(194, 65, 12, 0.045);
+  --slot-hover: rgba(15, 118, 110, 0.055);
+
+  --ev-mint-bg: #e2f5ec;
+  --ev-mint-ink: #114a32;
+  --ev-mint-bar: #0f766e;
+
+  --ev-peach-bg: #ffedd9;
+  --ev-peach-ink: #6e2e07;
+  --ev-peach-bar: #c2410c;
+
+  --ev-lilac-bg: #efeaf9;
+  --ev-lilac-ink: #3f266e;
+  --ev-lilac-bar: #6d4fc2;
+
+  --ev-blue-bg: #e3f1fb;
+  --ev-blue-ink: #123e68;
+  --ev-blue-bar: #1d6fb8;
+
+  --ev-rose-bg: #fce7ed;
+  --ev-rose-ink: #6e1934;
+  --ev-rose-bar: #be375f;
+
+  --ev-slate-bg: #e7efef;
+  --ev-slate-ink: #233b3b;
+  --ev-slate-bar: #4b6b6b;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Jost", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+body.dark[data-style="q"] {
+  --bg: #081617;
+  --surface: #0e2022;
+  --surface-2: #152d30;
+  --surface-glass: #0e2022;
+  --ink: #ecfdf9;
+  --muted: #99cdc6;
+  --line: #23474a;
+  --line-subtle: #193437;
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: #133b39;
+  --accent-ink: #99f6e4;
+  --coral: #fb923c;
+  --coral-soft: #3a2110;
+
+  --btn-primary-bg: #2dd4bf;
+  --btn-primary-ink: #042422;
+  --now-bg: #fb923c;
+  --now-ink: #1f0e02;
+
+  --warning-bg: #33220f;
+  --warning-ink: #fed7aa;
+  --warning-line: #7c4a19;
+  --danger: #fda29b;
+  --danger-soft: #3a1816;
+
+  --weekend-bg: rgba(45, 212, 191, 0.03);
+  --today-wash: rgba(251, 146, 60, 0.06);
+  --slot-hover: rgba(45, 212, 191, 0.055);
+
+  --ev-mint-bg: rgba(45, 212, 191, 0.16);
+  --ev-mint-ink: #a7f3e8;
+  --ev-mint-bar: #2dd4bf;
+
+  --ev-peach-bg: rgba(251, 146, 60, 0.18);
+  --ev-peach-ink: #fed7aa;
+  --ev-peach-bar: #fb923c;
+
+  --ev-lilac-bg: rgba(167, 139, 250, 0.18);
+  --ev-lilac-ink: #ddd6fe;
+  --ev-lilac-bar: #a78bfa;
+
+  --ev-blue-bg: rgba(56, 189, 248, 0.18);
+  --ev-blue-ink: #bae6fd;
+  --ev-blue-bar: #38bdf8;
+
+  --ev-rose-bg: rgba(251, 113, 133, 0.18);
+  --ev-rose-ink: #fecdd3;
+  --ev-rose-bar: #fb7185;
+
+  --ev-slate-bg: rgba(148, 190, 186, 0.16);
+  --ev-slate-ink: #d8ece9;
+  --ev-slate-bar: #7fb0aa;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   Suppress Ambient Orbs, Canvas Stages & Backdrop Blur (Strict Flat 2D)
+   ========================================================================== */
+
+body[data-style="q"] .ambient-backdrop,
+body[data-style="q"] .ambient-backdrop .orb,
+body[data-style="q"] .world-canvas,
+body[data-style="q"] .world-stage {
+  display: none;
+}
+
+body[data-style="q"] .modal-backdrop,
+body[data-style="q"] .drawer-backdrop,
+body[data-style="q"] .bottom-nav {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ==========================================================================
+   Typography — Bodoni Moda (Display) & Jost (Geometric Flat UI)
+   ========================================================================== */
+
+body[data-style="q"] h1,
+body[data-style="q"] h2,
+body[data-style="q"] .week-label strong,
+body[data-style="q"] .agenda-day-title h3,
+body[data-style="q"] .mini-month-title {
+  font-family: "Bodoni Moda", Georgia, "Times New Roman", serif;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+body[data-style="q"] .topbar h1 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+body[data-style="q"] .topbar .eyebrow {
+  font-family: "Jost", "Inter", sans-serif;
+  letter-spacing: 0.14em;
+  font-size: 9.5px;
+  color: var(--accent-ink);
+}
+
+body[data-style="q"] .week-label strong {
+  font-size: 17px;
+}
+
+body[data-style="q"] .chat-title-wrap strong {
+  font-family: "Jost", "Inter", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+body[data-style="q"] .time-axis-label,
+body[data-style="q"] .event .ev-time,
+body[data-style="q"] .day-head .day-num,
+body[data-style="q"] .strip-day-btn .s-num,
+body[data-style="q"] .kpi-pill strong,
+body[data-style="q"] .now-pill,
+body[data-style="q"] .drag-axis-pill,
+body[data-style="q"] .drag-time-badge,
+body[data-style="q"] .tz-corner {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Flat Primary Controls & High-Contrast Action States
+   ========================================================================== */
+
+body[data-style="q"] .primary-btn,
+body[data-style="q"] .avatar-btn,
+body[data-style="q"] .chat-send-btn,
+body[data-style="q"] .day-head.today .day-num,
+body[data-style="q"] .filter-pill.active,
+body[data-style="q"] .strip-day-btn.selected,
+body[data-style="q"] .day-pill-btn.active,
+body[data-style="q"] .style-original-btn.active,
+body[data-style="q"] .seg-btn.active,
+body[data-style="q"] .nav-item-cta,
+body[data-style="q"] .drag-axis-pill,
+body[data-style="q"] .drag-time-badge,
+body[data-style="q"] .chat-toggle-btn,
+body[data-style="q"] .mini-day-btn.is-today {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-ink);
+  box-shadow: none;
+}
+
+body[data-style="q"] .primary-btn:hover:not(:disabled),
+body[data-style="q"] .avatar-btn:hover,
+body[data-style="q"] .chat-send-btn:hover:not(:disabled),
+body[data-style="q"] .chat-toggle-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+body[data-style="q"] .filter-pill.active .cat-dot,
+body[data-style="q"] .strip-day-btn.selected.has-events .s-dot {
+  background: var(--btn-primary-ink) !important;
+}
+
+body[data-style="q"] .strip-day-btn.selected .s-name {
+  color: var(--btn-primary-ink);
+  opacity: 0.9;
+}
+
+body[data-style="q"] .now-pill {
+  background: var(--now-bg);
+  border: 1px solid var(--now-bg);
+  color: var(--now-ink);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  box-shadow: none;
+}
+
+body[data-style="q"] .toast {
+  background: #134e4a;
+  color: #f0fdfa;
+  border: 1px solid #0f766e;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .toast-undo {
+  color: #fed7aa;
+  font-weight: 700;
+}
+
+body.dark[data-style="q"] .toast {
+  background: #ecfdf9;
+  color: #081617;
+  border: 1px solid #2dd4bf;
+}
+
+body.dark[data-style="q"] .toast-undo {
+  color: #c2410c;
+  font-weight: 700;
+}
+
+body[data-style="q"] .danger-btn,
+body[data-style="q"] .chat-delete-confirm {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1.5px solid var(--danger);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+body[data-style="q"] .chat-user-bubble {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   Chrome, Navigation & Architectural Flat Borders
+   ========================================================================== */
+
+body[data-style="q"] .topbar {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .brand-mark {
+  width: 30px;
+  height: 30px;
+  padding: 6px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+}
+
+body[data-style="q"] .brand-mark span {
+  background: var(--accent);
+}
+
+body[data-style="q"] .brand-mark span:nth-child(2) {
+  background: var(--coral);
+}
+
+body[data-style="q"] .btn-pill,
+body[data-style="q"] .secondary-btn,
+body[data-style="q"] .week-nav-btn,
+body[data-style="q"] .icon-btn,
+body[data-style="q"] .filter-pill,
+body[data-style="q"] .kpi-pill,
+body[data-style="q"] .chat-clear-btn,
+body[data-style="q"] .style-original-btn,
+body[data-style="q"] .starter-chip,
+body[data-style="q"] .mini-nav-btn,
+body[data-style="q"] .topbar-style-select {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+body[data-style="q"] .btn-pill:hover,
+body[data-style="q"] .secondary-btn:hover,
+body[data-style="q"] .week-nav-btn:hover,
+body[data-style="q"] .icon-btn:hover,
+body[data-style="q"] .filter-pill:not(.active):hover,
+body[data-style="q"] .chat-clear-btn:hover,
+body[data-style="q"] .style-original-btn:not(.active):hover,
+body[data-style="q"] .mini-nav-btn:hover,
+body[data-style="q"] .mini-day-btn:not(.is-today):not(.in-week):hover,
+body[data-style="q"] .strip-day-btn:not(.selected):hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+}
+
+body[data-style="q"] .rail-cat-btn:not(.active):hover,
+body[data-style="q"] .seg-btn:not(.active):hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+body[data-style="q"] .day-pill-btn:not(.active):hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+body[data-style="q"] .btn-pill:focus-visible,
+body[data-style="q"] .icon-btn:focus-visible,
+body[data-style="q"] .filter-pill:focus-visible,
+body[data-style="q"] .topbar-style-select:focus-visible,
+body[data-style="q"] .primary-btn:focus-visible,
+body[data-style="q"] .secondary-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+body[data-style="q"] .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+
+body[data-style="q"] .avatar-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="q"] .view-toggle {
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 2px;
+}
+
+body[data-style="q"] .view-btn {
+  border-radius: var(--radius-sm);
+  padding: 4px 11px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+body[data-style="q"] .view-btn.active {
+  background: var(--surface);
+  color: var(--accent-ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+body[data-style="q"] .style-switcher-bar {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .style-active-badge {
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--line);
+}
+
+body[data-style="q"] .style-stop.active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+body[data-style="q"] .pulse-dot,
+body[data-style="q"] .chat-online-dot {
+  background: var(--coral);
+}
+
+body[data-style="q"] .rail-card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  padding: 12px;
+}
+
+body[data-style="q"] .rail-cat-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+body[data-style="q"] .mini-day-btn.in-week:not(.is-today) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* ==========================================================================
+   Calendar Grid & Flat Color-Bar Event Cards
+   ========================================================================== */
+
+body[data-style="q"] .schedule-card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .cal-header-row {
+  background: var(--surface-2);
+  border-bottom: 1.5px solid var(--line);
+}
+
+body[data-style="q"] .tz-corner,
+body[data-style="q"] .day-head,
+body[data-style="q"] .time-axis,
+body[data-style="q"] .day-column {
+  border-right-color: var(--line-subtle);
+}
+
+body[data-style="q"] .day-head {
+  padding: 9px 6px;
+}
+
+body[data-style="q"] .day-head.today .day-name {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+body[data-style="q"] .day-head .day-num {
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="q"] .hour-slot {
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+body[data-style="q"] .hour-slot::after {
+  border-bottom: 1px dashed var(--line-subtle);
+  opacity: 0.7;
+}
+
+body[data-style="q"] .current-line {
+  background: var(--coral);
+  height: 2px;
+}
+
+body[data-style="q"] .current-line::before {
+  background: var(--coral);
+  width: 8px;
+  height: 8px;
+  top: -3px;
+  left: -4px;
+  border-radius: 1px;
+  box-shadow: none;
+}
+
+body[data-style="q"] #scheduleView .event,
+body[data-style="q"] .day-column .event,
+body[data-style="q"] .ios-drag-floating {
+  border-radius: var(--radius-sm);
+  border-top: 1px solid var(--line-subtle);
+  border-right: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+  box-shadow: none;
+  transition:
+    left 160ms ease,
+    width 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+}
+
+body[data-style="q"] #scheduleView .event:not(.event-compact),
+body[data-style="q"] .day-column .event:not(.event-compact) {
+  padding: 5px 8px 6px;
+}
+
+body[data-style="q"] #scheduleView .event.mint,
+body[data-style="q"] .day-column .event.mint,
+body[data-style="q"] .agenda-event.mint,
+body[data-style="q"] .ios-drag-floating.mint { border-left-color: var(--ev-mint-bar); }
+body[data-style="q"] #scheduleView .event.peach,
+body[data-style="q"] .day-column .event.peach,
+body[data-style="q"] .agenda-event.peach,
+body[data-style="q"] .ios-drag-floating.peach { border-left-color: var(--ev-peach-bar); }
+body[data-style="q"] #scheduleView .event.lilac,
+body[data-style="q"] .day-column .event.lilac,
+body[data-style="q"] .agenda-event.lilac,
+body[data-style="q"] .ios-drag-floating.lilac { border-left-color: var(--ev-lilac-bar); }
+body[data-style="q"] #scheduleView .event.blue,
+body[data-style="q"] .day-column .event.blue,
+body[data-style="q"] .agenda-event.blue,
+body[data-style="q"] .ios-drag-floating.blue { border-left-color: var(--ev-blue-bar); }
+body[data-style="q"] #scheduleView .event.rose,
+body[data-style="q"] .day-column .event.rose,
+body[data-style="q"] .agenda-event.rose,
+body[data-style="q"] .ios-drag-floating.rose { border-left-color: var(--ev-rose-bar); }
+body[data-style="q"] #scheduleView .event.slate,
+body[data-style="q"] .day-column .event.slate,
+body[data-style="q"] .agenda-event.slate,
+body[data-style="q"] .ios-drag-floating.slate { border-left-color: var(--ev-slate-bar); }
+
+body[data-style="q"] #scheduleView .event:not(.is-resizing):not(.drag-origin):not(.event-ghost):hover,
+body[data-style="q"] .day-column .event:not(.is-resizing):not(.drag-origin):not(.event-ghost):hover {
+  transform: none;
+  box-shadow: none;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+  z-index: 15;
+}
+
+body[data-style="q"] #scheduleView .event.drag-origin,
+body[data-style="q"] .day-column .event.drag-origin {
+  opacity: 0.3;
+  border: 1.5px dashed var(--coral);
+  background: var(--coral-soft) !important;
+  color: transparent !important;
+  transform: none;
+  box-shadow: none;
+}
+
+body[data-style="q"] #scheduleView .event.just-dropped,
+body[data-style="q"] .day-column .event.just-dropped {
+  animation: worldQ_settle 160ms ease;
+}
+
+body[data-style="q"] .ios-drag-floating {
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+  box-shadow: none;
+}
+
+body[data-style="q"] .ios-snap-target {
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--coral);
+  background: var(--coral-soft);
+}
+
+body[data-style="q"] .event-ghost {
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--coral);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+}
+
+body[data-style="q"] #scheduleView .event.event-ghost,
+body[data-style="q"] .day-column .event.event-ghost {
+  border-radius: var(--radius-sm);
+  border-top: 1.5px dashed var(--coral);
+  border-right: 1.5px dashed var(--coral);
+  border-bottom: 1.5px dashed var(--coral);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+}
+
+body[data-style="q"] .agenda-day {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .agenda-event {
+  border-radius: var(--radius-sm);
+  border-top: 1px solid var(--line-subtle);
+  border-right: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
+  border-left-width: 3.5px;
+  border-left-style: solid;
+  box-shadow: none;
+}
+
+body[data-style="q"] .agenda-event:hover {
+  transform: none;
+  box-shadow: none;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ==========================================================================
+   AI Chat Panel, Modals & Drawers
+   ========================================================================== */
+
+body[data-style="q"] .ai-chat-panel {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-top: 3px solid var(--coral);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .chat-header {
+  background: var(--surface-2);
+  border-bottom: 1.5px solid var(--line);
+  padding: 11px 14px;
+}
+
+body[data-style="q"] .sparkle-badge {
+  background: var(--accent);
+  color: var(--btn-primary-ink);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+body[data-style="q"] .chat-ai-avatar {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="q"] .chat-ai-bubble {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+body[data-style="q"] .chat-event-card {
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+body[data-style="q"] .chat-event-card.settled {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+body[data-style="q"] .chat-composer {
+  background: var(--surface-2);
+  border-top: 1.5px solid var(--line);
+}
+
+body[data-style="q"] .composer-box {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+body[data-style="q"] .composer-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+body[data-style="q"] .chat-send-btn {
+  border-radius: var(--radius-sm);
+}
+
+body[data-style="q"] .modal,
+body[data-style="q"] .drawer {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-xl);
+  box-shadow: none;
+}
+
+body[data-style="q"] .settings-section {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+/* ==========================================================================
+   Framed Editorial Desktop Grid (>= 1060px / >= 1200px) & Mobile Safety
+   ========================================================================== */
+
+@media (min-width: 1060px) {
+  body[data-style="q"] .app-shell {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 14px 18px 20px;
+  }
+
+  body[data-style="q"] .topbar {
+    min-height: 56px;
+    margin-bottom: 12px;
+    padding: 8px 16px;
+  }
+
+  body[data-style="q"] .style-switcher-bar {
+    margin-bottom: 12px;
+  }
+
+  body[data-style="q"] .workspace-grid {
+    grid-template-columns: minmax(0, 1fr) 352px;
+    gap: 14px;
+    align-items: start;
+  }
+
+  body[data-style="q"] .calendar-pane {
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+  }
+
+  body[data-style="q"] .controls-bar {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+
+  body[data-style="q"] .ai-chat-panel {
+    position: sticky;
+    top: 14px;
+    height: calc(100vh - 120px);
+    min-height: 500px;
+    max-height: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  body[data-style="q"] .workspace-grid {
+    grid-template-columns: 224px minmax(0, 1fr) 352px;
+  }
+
+  body[data-style="q"] .editorial-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: sticky;
+    top: 14px;
+  }
+
+  body[data-style="q"] .controls-bar .filter-pills {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  body[data-style="q"] .topbar {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+
+  body[data-style="q"] .bottom-nav {
+    background: var(--surface);
+    border-top: 1.5px solid var(--line);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  body[data-style="q"] .nav-item.active {
+    color: var(--accent-ink);
+  }
+}
+
+@keyframes worldQ_settle {
+  0% { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="q"] #scheduleView .event,
+  body[data-style="q"] .day-column .event,
+  body[data-style="q"] .btn-pill,
+  body[data-style="q"] .primary-btn,
+  body[data-style="q"] .secondary-btn,
+  body[data-style="q"] .icon-btn,
+  body[data-style="q"] .filter-pill {
+    transition: none !important;
+  }
+
+  body[data-style="q"] #scheduleView .event.just-dropped,
+  body[data-style="q"] .day-column .event.just-dropped {
+    animation: none !important;
+  }
+}

@@ -10,8 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
-const NEW_WORLDS = ['m', 'n', 'o', 'p'];
-const ALL_SHOWCASE_WORLDS = ['m', 'n', 'o', 'p', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
+const NEW_WORLDS = ['m', 'n', 'o', 'p', 'q'];
+const ALL_SHOWCASE_WORLDS = ['m', 'n', 'o', 'p', 'q', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
 const EVENT_CATEGORIES = ['mint', 'peach', 'lilac', 'blue', 'rose', 'slate'];
 
 const BANNED_DISPLAY_FONTS = [
@@ -74,6 +74,13 @@ const EXPECTED_WORLD_META = {
     lightBg: '#f5f5f7',
     darkBg: '#1c1c1e',
     dragSpring: { stiffness: 720, damping: 46, liftScale: 1.02, maxTilt: 0, tiltFactor: 0, settleMs: 160 }
+  },
+  q: {
+    label: 'Q · Atelier Teal',
+    shortLabel: 'Q · Atelier',
+    lightBg: '#f0fdfa',
+    darkBg: '#081617',
+    dragSpring: { stiffness: 860, damping: 54, liftScale: 1.015, maxTilt: 0, tiltFactor: 0, settleMs: 150 }
   }
 };
 
@@ -716,7 +723,7 @@ test('app.js registers M–P, defaults to uiStyle "m" + collapsed bar, and repla
   const uiStylesMatch = /const\s+UI_STYLES\s*=\s*\[([\s\S]*?)\];/.exec(appCode);
   assert.ok(uiStylesMatch, 'app.js must define UI_STYLES');
   const styleKeysInOrder = [];
-  const itemRe = /resolveWorldStyleMeta\(\s*['"]([a-p])['"]\s*\)|key\s*:\s*['"]([a-p])['"]/g;
+  const itemRe = /resolveWorldStyleMeta\(\s*['"]([a-q])['"]\s*\)|key\s*:\s*['"]([a-q])['"]/g;
   let m;
   while ((m = itemRe.exec(uiStylesMatch[1])) !== null) {
     styleKeysInOrder.push(m[1] || m[2]);
@@ -724,7 +731,7 @@ test('app.js registers M–P, defaults to uiStyle "m" + collapsed bar, and repla
   assert.deepEqual(
     styleKeysInOrder,
     ALL_SHOWCASE_WORLDS,
-    'UI_STYLES in app.js must follow canonical 16-style order [m..p, a..l]'
+    'UI_STYLES in app.js must follow canonical 17-style order [m..q, a..l]'
   );
 
   // VALID_UI_STYLES check
@@ -744,28 +751,28 @@ test('app.js registers M–P, defaults to uiStyle "m" + collapsed bar, and repla
   }
 });
 
-test('index.html and sw.js maintain exact smart-planner-v26 / ?v=26 parity across all core and world e–p assets', () => {
+test('index.html and sw.js maintain exact smart-planner-v27 / ?v=27 parity across all core and world e–q assets', () => {
   const indexHtml = readWorkspaceFile('index.html');
   const swJs = readWorkspaceFile('sw.js');
 
-  assert.match(swJs, /const\s+CACHE_NAME\s*=\s*['"]smart-planner-v26['"]\s*;/, 'sw.js must define CACHE_NAME = "smart-planner-v26"');
+  assert.match(swJs, /const\s+CACHE_NAME\s*=\s*['"]smart-planner-v27['"]\s*;/, 'sw.js must define CACHE_NAME = "smart-planner-v27"');
 
-  for (const staleVer of ['15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25']) {
+  for (const staleVer of ['15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26']) {
     const staleRe = new RegExp(`\\?v=${staleVer}\\b`);
     assert.doesNotMatch(indexHtml, staleRe, `index.html must contain zero ?v=${staleVer} asset query strings`);
     assert.doesNotMatch(swJs, staleRe, `sw.js must contain zero ?v=${staleVer} asset query strings`);
   }
 
-  const allWorldsEtoP = ['e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', ...NEW_WORLDS];
+  const allWorldsEtoQ = ['e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', ...NEW_WORLDS];
   const expectedAssets = [
     'styles.css',
     'app.js',
     'worlds/registry.js',
-    ...allWorldsEtoP.flatMap((k) => [`worlds/world-${k}.css`, `worlds/world-${k}.js`])
+    ...allWorldsEtoQ.flatMap((k) => [`worlds/world-${k}.css`, `worlds/world-${k}.js`])
   ];
 
   for (const asset of expectedAssets) {
-    const versioned = `${asset}?v=26`;
+    const versioned = `${asset}?v=27`;
     assert.ok(indexHtml.includes(versioned), `index.html must reference ${versioned}`);
     assert.ok(swJs.includes(`./${versioned}`), `sw.js PRECACHE_URLS must include ./${versioned}`);
   }
@@ -778,24 +785,24 @@ test('index.html and sw.js maintain exact smart-planner-v26 / ?v=26 parity acros
     assert.ok(selectHtml.includes(`value="${k}"`), `#topbarStyleSelect must include option "${k}"`);
   }
 
-  // #styleSlider max="15" and 16 .style-stop buttons in canonical order
+  // #styleSlider max="16" and 17 .style-stop buttons in canonical order
   const sliderHtml = extractElementOuterHtmlById(indexHtml, 'styleSlider');
   assert.ok(sliderHtml, 'index.html must contain #styleSlider');
   assert.match(sliderHtml, /\bmin=["']0["']/, '#styleSlider must have min="0"');
-  assert.match(sliderHtml, /\bmax=["']15["']/, '#styleSlider must have max="15"');
+  assert.match(sliderHtml, /\bmax=["']16["']/, '#styleSlider must have max="16"');
 
   const stopMatches = [...indexHtml.matchAll(/<button\b[^>]*>/gi)]
     .map((m) => m[0])
     .filter((tag) => /\bclass=["'][^"']*\bstyle-stop\b/.test(tag))
     .map((tag) => {
-      const attr = /\bdata-style-stop=["']([a-p])["']/.exec(tag);
+      const attr = /\bdata-style-stop=["']([a-q])["']/.exec(tag);
       assert.ok(attr, `style-stop button missing data-style-stop: ${tag}`);
       return attr[1];
     });
   assert.deepEqual(
     stopMatches,
     ALL_SHOWCASE_WORLDS,
-    'index.html .style-stops must contain all 16 stops in canonical order [m..p, a..l]'
+    'index.html .style-stops must contain all 17 stops in canonical order [m..q, a..l]'
   );
 
   // Zero raw Unicode/emoji crutches in primary toolbar/nav buttons
@@ -920,8 +927,8 @@ test('.event-compact allows .ev-time to shrink/truncate so event titles remain v
   }
 });
 
-test('Worlds M and P preserve border-left-color: var(--ev-<cat>-bar) across calendar, floating drag, and agenda events without Light/Dark shorthand resets', () => {
-  for (const k of ['m', 'p']) {
+test('Worlds M, P, and Q preserve border-left-color: var(--ev-<cat>-bar) across calendar, floating drag, and agenda events without Light/Dark shorthand resets', () => {
+  for (const k of ['m', 'p', 'q']) {
     const relPath = `worlds/world-${k}.css`;
     const rules = parseCssRules(stripCssComments(readWorkspaceFile(relPath)));
 

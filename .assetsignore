@@ -2,6 +2,7 @@
 /*
 !/index.html
 !/app.js
+!/idb-store.mjs
 !/calendar-engine.mjs
 !/ics-codec.mjs
 !/parser.mjs

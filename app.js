@@ -19,6 +19,7 @@ import {
 } from './calendar-engine.mjs';
 import { parseIcsText, serializeIcsEvents } from './ics-codec.mjs';
 import { matchEventsForDeleteCommand, parseDeleteCommand, parsePlannerCommand } from './parser.mjs';
+import { createPlannerStorage } from './idb-store.mjs';
 
 /* ==========================================================================
    Smart Week Planner — 15-Min Drag/Resize & AI Chat Terminal
@@ -31,8 +32,10 @@ const STORAGE_NOTIFIED = 'smart-planner-notified';
 const STORAGE_GUEST = 'smart-planner-guest';
 const STORAGE_SYNC_USER = 'smart-planner-sync-user';
 const STORAGE_SYNC_VERSION = 'smart-planner-sync-version';
+const STORAGE_SYNC_DIRTY = 'smart-planner-sync-dirty';
 const STORAGE_GUEST_EDITS = 'smart-planner-guest-edits';
 const STORAGE_GUEST_BANNER_DISMISSED = 'smart-planner-guest-banner-dismissed';
+const plannerStorage = createPlannerStorage();
 const HOUR_HEIGHT = 56; // 14px per 15-minute increment
 let suppressCloudSync = false;
 let activeParseController = null;
@@ -309,6 +312,7 @@ function loadSettings() {
 
 function saveSettings() {
   localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
+  plannerStorage.writeKey('settings', state.settings).catch(() => {});
   if (!suppressCloudSync) scheduleCloudSync();
 }
 
@@ -367,6 +371,7 @@ function recordGuestEdit() {
 
 function saveTasks(tasks = state.tasks) {
   localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
+  plannerStorage.writeKey('tasks', tasks).catch(() => {});
   if (!suppressCloudSync) {
     recordGuestEdit();
     scheduleCloudSync();
@@ -375,6 +380,7 @@ function saveTasks(tasks = state.tasks) {
 
 function saveEvents(events = state.events) {
   localStorage.setItem(STORAGE_EVENTS, JSON.stringify(events));
+  plannerStorage.writeKey('events', events).catch(() => {});
   if (!suppressCloudSync) {
     recordGuestEdit();
     scheduleCloudSync();
@@ -6656,6 +6662,8 @@ function applyCloudSnapshot(snapshot, user) {
     state.auth.syncStatus = 'synced';
     state.auth.dirty = false;
     safeStorageSet(STORAGE_SYNC_VERSION, String(ver));
+    safeStorageRemove(STORAGE_SYNC_DIRTY);
+    plannerStorage.clearOutbox().catch(() => {});
   } finally {
     suppressCloudSync = false;
   }
@@ -6770,6 +6778,11 @@ function openSyncMigrationModal({ mode = 'migrate', cloudData, localEvents, loca
 function scheduleCloudSync() {
   if (!state.auth.user || !state.auth.dbConfigured) return;
   state.auth.dirty = true;
+  safeStorageSet(STORAGE_SYNC_DIRTY, state.auth.user.id);
+  plannerStorage.markOutboxDirty({
+    userId: state.auth.user.id,
+    baseVersion: state.auth.syncVersion
+  }).catch(() => {});
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     state.auth.syncStatus = 'offline';
     renderAccountUi();
@@ -6810,7 +6823,10 @@ async function pushCloudSync({ force = false } = {}) {
       body: JSON.stringify({
         events: state.events,
         tasks: state.tasks,
-        settings: state.settings,
+        settings: {
+          ...state.settings,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || state.settings.timezone || 'UTC'
+        },
         baseVersion: force ? null : state.auth.syncVersion,
         force
       })
@@ -6869,6 +6885,8 @@ async function pushCloudSync({ force = false } = {}) {
     state.auth.syncStatus = 'synced';
     safeStorageSet(STORAGE_SYNC_USER, user.id);
     safeStorageSet(STORAGE_SYNC_VERSION, String(state.auth.syncVersion));
+    safeStorageRemove(STORAGE_SYNC_DIRTY);
+    plannerStorage.clearOutbox().catch(() => {});
     renderAccountUi();
     return true;
   } catch {
@@ -6912,11 +6930,48 @@ function scheduleProfileSync() {
   }, 900);
 }
 
+async function hydrateDurableLocalStore() {
+  try {
+    const { events, tasks, settings, outbox } = await plannerStorage.readAll();
+    const dirtyMirror = safeStorageGet(STORAGE_SYNC_DIRTY);
+    if (outbox?.pending || dirtyMirror) {
+      suppressCloudSync = true;
+      try {
+        if (settings && typeof settings === 'object') {
+          state.settings = normalizeSyncedSettings(settings);
+        }
+        if (Array.isArray(events)) {
+          const refWeek = getStartOfWeek(state.weekStart || new Date(), state.settings.weekStart);
+          state.events = events.map((ev, i) => normalizeEventRecord(ev, i, refWeek, state.settings.weekStart));
+        }
+        if (Array.isArray(tasks)) {
+          state.tasks = normalizeSyncedTasks(tasks);
+        }
+      } finally {
+        suppressCloudSync = false;
+      }
+      state.auth.dirty = true;
+      state.auth.syncStatus = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'saving';
+      renderAll();
+    }
+  } catch {
+    // ignore IndexedDB errors
+  }
+}
+
 async function hydrateAccountAfterAuth(user, { isFreshSignIn = false, isNewUser = false } = {}) {
   state.auth.user = user;
   safeStorageRemove(STORAGE_GUEST);
   hideAuthGate();
   renderAccountUi();
+
+  const outbox = await plannerStorage.getOutbox().catch(() => ({ pending: false, userId: null }));
+  const dirtyUserId = safeStorageGet(STORAGE_SYNC_DIRTY) || outbox.userId;
+  if ((outbox.pending || Boolean(dirtyUserId)) && dirtyUserId === user.id) {
+    state.auth.dirty = true;
+    await pushCloudSync({ force: false });
+    return;
+  }
 
   const localHasCustom = isFreshSignIn && hasCustomLocalGuestData(user.id);
   const localEventsSnapshot = cloneEventsList(state.events);
@@ -7050,7 +7105,12 @@ function resetLocalWorkspaceForSignOut() {
     safeStorageRemove(STORAGE_SETTINGS);
     safeStorageRemove(STORAGE_SYNC_USER);
     safeStorageRemove(STORAGE_SYNC_VERSION);
+    safeStorageRemove(STORAGE_SYNC_DIRTY);
     safeStorageRemove(STORAGE_GUEST);
+    plannerStorage.clearOutbox().catch(() => {});
+    plannerStorage.deleteKey('events').catch(() => {});
+    plannerStorage.deleteKey('tasks').catch(() => {});
+    plannerStorage.deleteKey('settings').catch(() => {});
     state.settings = { ...DEFAULT_SETTINGS };
     state.events = createSampleEvents(getStartOfWeek(new Date(), DEFAULT_SETTINGS.weekStart), DEFAULT_SETTINGS.weekStart);
     state.tasks = [];
@@ -7350,6 +7410,20 @@ function bindAuthEvents() {
     }
   });
 
+  const flushPendingOutbox = () => {
+    if (state.auth.user && state.auth.dirty && navigator.onLine !== false) {
+      pushCloudSync({ force: false });
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      flushPendingOutbox();
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    flushPendingOutbox();
+  });
+
   window.addEventListener('offline', () => {
     if (state.auth.user) {
       state.auth.syncStatus = 'offline';
@@ -7561,7 +7635,9 @@ initWorldCanvas();
 renderChatMessages();
 renderAll();
 handleStartupDeepLinks();
-initAuth();
+hydrateDurableLocalStore().finally(() => {
+  initAuth();
+});
 initAiModels();
 checkUpcomingReminders();
 setInterval(checkUpcomingReminders, 20000);

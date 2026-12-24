@@ -478,13 +478,16 @@ test('full email/password lifecycle, optimistic sync, profile, CSRF, and deletio
   assert.notEqual(storedSessions[0].token_hash, rawToken);
   assert.equal(storedSessions[0].token_hash, await sha256Base64Url(rawToken));
 
-  // Duplicate email -> 409
+  // Duplicate email -> non-enumerating 400 registration_failed
   const dupRes = await worker.fetch(new Request(`${origin}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: origin },
     body: JSON.stringify({ email: 'alice@example.com', password: 'OtherPassword!' })
   }), env, ctx);
-  assert.equal(dupRes.status, 409);
+  assert.equal(dupRes.status, 400);
+  const dupJson = await dupRes.json();
+  assert.equal(dupJson.code, 'registration_failed');
+  assert.equal(/already exists/i.test(dupJson.error || ''), false);
 
   // GET /api/auth/me authenticated
   const meRes = await worker.fetch(new Request(`${origin}/api/auth/me`, {

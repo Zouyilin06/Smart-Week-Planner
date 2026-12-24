@@ -53,6 +53,7 @@ const BLOCKED_EXACT_FILES = new Set([
   'worker.mjs',
   'webcal.mjs',
   'push.mjs',
+  'email.mjs',
   '_headers'
 ]);
 

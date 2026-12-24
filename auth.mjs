@@ -10,6 +10,13 @@ import {
   sanitizeTimeZone,
   sendWebPushNotification
 } from './push.mjs';
+import {
+  buildExistingAccountNoticeEmail,
+  buildPasswordResetEmail,
+  buildVerificationEmail,
+  isEmailConfigured,
+  sendTransactionalEmail
+} from './email.mjs';
 
 export const SESSION_COOKIE_NAME = 'swp_session';
 export const OAUTH_STATE_COOKIE_NAME = 'swp_oauth_state';
@@ -796,6 +803,15 @@ export async function handleAuthAndAccountRequest(request, env = {}, ctx = null,
   }
 
   try {
+    // 0. GET /api/auth/config (capabilities without changing /api/auth/me shape)
+    if (pathname === '/api/auth/config') {
+      if (method !== 'GET') return jsonResponse({ error: 'Use GET.' }, 405, { Allow: 'GET' });
+      return jsonResponse({
+        emailConfigured: isEmailConfigured(env),
+        pushConfigured: isPushConfigured(env)
+      });
+    }
+
     // 1. GET /api/auth/me
     if (pathname === '/api/auth/me') {
       if (method !== 'GET') return jsonResponse({ error: 'Use GET.' }, 405, { Allow: 'GET' });
@@ -1039,7 +1055,19 @@ export async function handleAuthAndAccountRequest(request, env = {}, ctx = null,
 
       const existing = await store.findUserByEmail(email);
       if (existing) {
-        return jsonResponse({ error: 'An account with this email already exists.', code: 'email_exists' }, 409);
+        await burnDummyPasswordVerify(password);
+        if (isEmailConfigured(env)) {
+          const origin = getPublicOrigin(request, env);
+          const msg = buildExistingAccountNoticeEmail({
+            signInUrl: `${origin}/`,
+            resetUrl: `${origin}/?forgot=1`
+          });
+          runBackground(ctx, sendTransactionalEmail(env, { to: email, ...msg }, fetchFn));
+        }
+        return jsonResponse({
+          error: 'Unable to create an account with these details. Try signing in or resetting your password.',
+          code: 'registration_failed'
+        }, 400);
       }
 
       const name = sanitizeName(parsed.data.name, email);
@@ -1061,9 +1089,33 @@ export async function handleAuthAndAccountRequest(request, env = {}, ctx = null,
         });
       } catch (err) {
         if (isUniqueConstraintError(err)) {
-          return jsonResponse({ error: 'An account with this email already exists.', code: 'email_exists' }, 409);
+          await burnDummyPasswordVerify(password);
+          return jsonResponse({
+            error: 'Unable to create an account with these details. Try signing in or resetting your password.',
+            code: 'registration_failed'
+          }, 400);
         }
         throw err;
+      }
+
+      if (isEmailConfigured(env)) {
+        const rawVerify = randomToken(32);
+        const verifyHash = await sha256Base64Url(rawVerify);
+        const verifyExp = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await store.createAuthToken({
+          id: crypto.randomUUID(),
+          userId: user.id,
+          purpose: 'email_verify',
+          tokenHash: verifyHash,
+          expiresAt: verifyExp,
+          nowIso
+        });
+        const origin = getPublicOrigin(request, env);
+        const verifyMsg = buildVerificationEmail({
+          name: user.name,
+          verifyUrl: `${origin}/?verify_token=${encodeURIComponent(rawVerify)}`
+        });
+        runBackground(ctx, sendTransactionalEmail(env, { to: email, ...verifyMsg }, fetchFn));
       }
 
       const sessionCookie = await issueSessionCookie(store, user.id, request, secure);
@@ -1123,6 +1175,138 @@ export async function handleAuthAndAccountRequest(request, env = {}, ctx = null,
         await store.deleteSessionByTokenHash(tokenHash).catch(() => {});
       }
       return jsonResponse({ ok: true }, 200, { 'Set-Cookie': clearSessionCookie(secure) });
+    }
+
+    // 6b. POST /api/auth/forgot-password
+    if (pathname === '/api/auth/forgot-password') {
+      if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+      const parsed = await readBoundedJson(request, MAX_AUTH_BODY_BYTES);
+      if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+
+      const email = normalizeEmail(parsed.data.email);
+      if (!isValidEmail(email)) {
+        return jsonResponse({ error: 'Please enter a valid email address.', code: 'invalid_email' }, 400);
+      }
+
+      const emailConfigured = isEmailConfigured(env);
+      const user = await store.findUserByEmail(email);
+      if (user && emailConfigured) {
+        const nowIso = new Date().toISOString();
+        await store.invalidateUnusedAuthTokens(user.id, 'password_reset', nowIso);
+        const rawReset = randomToken(32);
+        const tokenHash = await sha256Base64Url(rawReset);
+        const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        await store.createAuthToken({
+          id: crypto.randomUUID(),
+          userId: user.id,
+          purpose: 'password_reset',
+          tokenHash,
+          expiresAt,
+          nowIso
+        });
+        const origin = getPublicOrigin(request, env);
+        const msg = buildPasswordResetEmail({
+          name: user.name,
+          resetUrl: `${origin}/?reset_token=${encodeURIComponent(rawReset)}`
+        });
+        await sendTransactionalEmail(env, { to: user.email, ...msg }, fetchFn).catch(() => {});
+      }
+
+      return jsonResponse({
+        ok: true,
+        emailConfigured,
+        message: 'If an account matches that email, a password reset link has been sent.'
+      });
+    }
+
+    // 6c. POST /api/auth/reset-password
+    if (pathname === '/api/auth/reset-password') {
+      if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+      const parsed = await readBoundedJson(request, MAX_AUTH_BODY_BYTES);
+      if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+
+      const rawToken = typeof parsed.data.token === 'string' ? parsed.data.token.trim() : '';
+      const newPassword = typeof parsed.data.newPassword === 'string' ? parsed.data.newPassword : '';
+      if (!rawToken || rawToken.length < 16) {
+        return jsonResponse({ error: 'Reset link is invalid or expired.', code: 'invalid_token' }, 400);
+      }
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return jsonResponse({ error: 'Password must be between 8 and 128 characters.', code: 'weak_password' }, 400);
+      }
+
+      const tokenHash = await sha256Base64Url(rawToken);
+      const tokenRow = await store.findAuthTokenByHash(tokenHash, 'password_reset');
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      if (!tokenRow || tokenRow.used_at || Date.parse(tokenRow.expires_at) <= nowMs) {
+        return jsonResponse({ error: 'Reset link is invalid or expired.', code: 'invalid_token' }, 400);
+      }
+
+      const passwordHash = await hashPassword(newPassword);
+      await store.markAuthTokenUsed(tokenRow.id, nowIso);
+      await store.updateUser(tokenRow.user_id, { passwordHash }, nowIso);
+      await store.deleteAllSessionsForUser(tokenRow.user_id);
+
+      return jsonResponse({ ok: true });
+    }
+
+    // 6d. POST /api/auth/verify-email
+    if (pathname === '/api/auth/verify-email') {
+      if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+      const parsed = await readBoundedJson(request, MAX_AUTH_BODY_BYTES);
+      if (parsed.error) return jsonResponse({ error: parsed.error }, parsed.status);
+
+      const rawToken = typeof parsed.data.token === 'string' ? parsed.data.token.trim() : '';
+      if (!rawToken || rawToken.length < 16) {
+        return jsonResponse({ error: 'Verification link is invalid or expired.', code: 'invalid_token' }, 400);
+      }
+
+      const tokenHash = await sha256Base64Url(rawToken);
+      const tokenRow = await store.findAuthTokenByHash(tokenHash, 'email_verify');
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      if (!tokenRow || tokenRow.used_at || Date.parse(tokenRow.expires_at) <= nowMs) {
+        return jsonResponse({ error: 'Verification link is invalid or expired.', code: 'invalid_token' }, 400);
+      }
+
+      await store.markAuthTokenUsed(tokenRow.id, nowIso);
+      await store.updateUser(tokenRow.user_id, { emailVerified: true }, nowIso);
+      return jsonResponse({ ok: true });
+    }
+
+    // 6e. POST /api/account/resend-verification
+    if (pathname === '/api/account/resend-verification') {
+      if (method !== 'POST') return jsonResponse({ error: 'Use POST.' }, 405, { Allow: 'POST' });
+      const resolved = await resolveAuthenticatedSession(request, store, ctx);
+      if (!resolved || !resolved.user) {
+        return jsonResponse({ error: 'Authentication required.', code: 'unauthorized' }, 401);
+      }
+      if (resolved.user.email_verified) {
+        return jsonResponse({ ok: true, alreadyVerified: true });
+      }
+      if (!isEmailConfigured(env)) {
+        return jsonResponse({ error: 'Email sending is not configured on the server yet.', code: 'email_unconfigured' }, 503);
+      }
+      const nowIso = new Date().toISOString();
+      await store.invalidateUnusedAuthTokens(resolved.user.id, 'email_verify', nowIso);
+      const rawVerify = randomToken(32);
+      const tokenHash = await sha256Base64Url(rawVerify);
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      await store.createAuthToken({
+        id: crypto.randomUUID(),
+        userId: resolved.user.id,
+        purpose: 'email_verify',
+        tokenHash,
+        expiresAt,
+        nowIso
+      });
+      const origin = getPublicOrigin(request, env);
+      const msg = buildVerificationEmail({
+        name: resolved.user.name,
+        verifyUrl: `${origin}/?verify_token=${encodeURIComponent(rawVerify)}`
+      });
+      const sent = await sendTransactionalEmail(env, { to: resolved.user.email, ...msg }, fetchFn);
+      return jsonResponse({ ok: Boolean(sent?.sent), sent: Boolean(sent?.sent) });
     }
 
     // 7. Authenticated /api/account/* routes

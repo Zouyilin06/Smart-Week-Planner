@@ -84,6 +84,6 @@ All 14 entries in `FREE_MODEL_CATALOG` (`ai-providers.mjs`) are verified 100% fr
 
 2. **Run Syntax Checks & Full Unit/Contract Test Suite**:
    ```powershell
-   foreach ($f in @('app.js','ai-providers.mjs','auth.mjs','local-db.mjs','server.mjs','parser.mjs','calendar-engine.mjs','ics-codec.mjs','schedule-solver.mjs','sw.js','worker.mjs','functions/api/parse.js','functions/api/models.js','api/parse.js','api/models.js')) { node --check $f; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
-   node --test tests/calendar-engine.test.mjs tests/ics-codec.test.mjs tests/parser-intents.test.mjs tests/parser-edge-cases.test.mjs tests/schedule-solver.test.mjs tests/ai-providers.test.mjs tests/ui-anti-slop.test.mjs tests/auth.test.mjs tests/milestone1.test.mjs
+   foreach ($f in @('app.js','idb-store.mjs','ai-providers.mjs','auth.mjs','local-db.mjs','webcal.mjs','push.mjs','email.mjs','server.mjs','parser.mjs','calendar-engine.mjs','ics-codec.mjs','schedule-solver.mjs','sw.js','worker.mjs','functions/api/parse.js','functions/api/models.js','api/parse.js','api/models.js')) { node --check $f; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+   node --test tests/calendar-engine.test.mjs tests/ics-codec.test.mjs tests/parser-intents.test.mjs tests/parser-edge-cases.test.mjs tests/schedule-solver.test.mjs tests/ai-providers.test.mjs tests/ui-anti-slop.test.mjs tests/auth.test.mjs tests/milestone1.test.mjs tests/milestone2-db.test.mjs tests/milestone2-webcal.test.mjs tests/milestone2-outbox.test.mjs tests/milestone2-push.test.mjs tests/milestone2-auth-email.test.mjs
    ```

@@ -4694,6 +4694,26 @@ body.auth-gate-open .app-shell {
   text-align: center;
 }
 
+.password-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-inline-link {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.auth-inline-link:hover {
+  color: var(--ink);
+}
+
 @media print {
   @page {
     size: landscape;

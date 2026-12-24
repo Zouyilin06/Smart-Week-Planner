@@ -6404,8 +6404,52 @@ function syncAuthFormAvailability() {
   }
 }
 
+let emailServiceConfigured = false;
+let pendingResetToken = null;
+
+function setAuthPanel(panel = 'auth') {
+  const authForm = document.getElementById('authForm');
+  const forgotForm = document.getElementById('authForgotForm');
+  const resetForm = document.getElementById('authResetForm');
+  const modeSeg = document.getElementById('authModeSeg');
+  const googleBtn = document.getElementById('authGoogleBtn');
+  const divider = document.querySelector('.auth-divider');
+  const titleEl = document.getElementById('authCardTitle');
+  const subEl = document.getElementById('authCardSub');
+
+  authForm?.classList.toggle('hidden', panel !== 'auth');
+  forgotForm?.classList.toggle('hidden', panel !== 'forgot');
+  resetForm?.classList.toggle('hidden', panel !== 'reset');
+  modeSeg?.classList.toggle('hidden', panel !== 'auth');
+  googleBtn?.classList.toggle('hidden', panel !== 'auth');
+  divider?.classList.toggle('hidden', panel !== 'auth');
+
+  if (panel === 'forgot') {
+    if (titleEl) titleEl.textContent = 'Reset your password';
+    if (subEl) subEl.textContent = 'Enter your email and we will send a reset link.';
+  } else if (panel === 'reset') {
+    if (titleEl) titleEl.textContent = 'Choose a new password';
+    if (subEl) subEl.textContent = 'This will sign out any other active sessions.';
+  } else {
+    setAuthMode(state.auth.mode || 'login');
+  }
+}
+
+async function loadAuthConfig() {
+  try {
+    const resp = await fetch('/api/auth/config', { credentials: 'same-origin', cache: 'no-store' });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    emailServiceConfigured = Boolean(data?.emailConfigured);
+    renderAccountUi();
+  } catch {
+    // ignore offline errors
+  }
+}
+
 function showAuthGate({ mode = null, canDismiss = false, message = '', tone = 'info' } = {}) {
   state.auth.canDismissGate = Boolean(canDismiss);
+  setAuthPanel('auth');
   if (mode) setAuthMode(mode);
   const gate = document.getElementById('authGate');
   const backBtn = document.getElementById('authBackBtn');
@@ -6509,6 +6553,15 @@ function renderAccountUi() {
   if (provEl) {
     const labels = (user.providers || []).map((p) => (p === 'google' ? 'Google' : p === 'password' ? 'Email' : p));
     provEl.textContent = labels.length ? labels.join(' + ') : 'Account';
+  }
+  const verifyBadge = document.getElementById('accountVerifyBadge');
+  const resendBtn = document.getElementById('accountResendVerifyBtn');
+  if (verifyBadge) {
+    verifyBadge.classList.remove('hidden');
+    verifyBadge.textContent = user.emailVerified ? 'Verified' : 'Unverified';
+  }
+  if (resendBtn) {
+    resendBtn.classList.toggle('hidden', Boolean(user.emailVerified || !emailServiceConfigured));
   }
   const syncMetaEl = document.getElementById('accountSyncMeta');
   if (syncMetaEl) {
@@ -7206,6 +7259,97 @@ function bindAuthEvents() {
   document.getElementById('webcalRevokeBtn')?.addEventListener('click', revokeWebCalFeed);
   document.getElementById('pushToggleBtn')?.addEventListener('click', togglePushSubscription);
   document.getElementById('pushTestBtn')?.addEventListener('click', sendTestPushNotification);
+
+  document.getElementById('authForgotBtn')?.addEventListener('click', () => {
+    setAuthBanner('');
+    const emailEl = document.getElementById('authEmail');
+    const forgotEmail = document.getElementById('authForgotEmail');
+    if (forgotEmail && emailEl?.value) forgotEmail.value = emailEl.value;
+    setAuthPanel('forgot');
+  });
+  document.getElementById('authForgotBackBtn')?.addEventListener('click', () => {
+    setAuthBanner('');
+    setAuthPanel('auth');
+  });
+  document.getElementById('authResetCancelBtn')?.addEventListener('click', () => {
+    pendingResetToken = null;
+    setAuthBanner('');
+    setAuthPanel('auth');
+  });
+  document.getElementById('authForgotForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('authForgotEmail')?.value?.trim() || '';
+    const btn = document.getElementById('authForgotSubmitBtn');
+    if (!email) { setAuthBanner('Please enter your email address.', 'error'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const resp = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setAuthBanner(data?.error || 'Could not request a password reset.', 'error');
+        return;
+      }
+      setAuthBanner(
+        data?.emailConfigured === false
+          ? 'Email delivery is not configured on this server yet. Contact the administrator or sign in with Google.'
+          : (data?.message || 'If an account matches that email, a password reset link has been sent.'),
+        'info'
+      );
+    } catch {
+      setAuthBanner('Network error. Please try again.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  document.getElementById('authResetForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const newPassword = document.getElementById('authResetPassword')?.value || '';
+    const btn = document.getElementById('authResetSubmitBtn');
+    if (!pendingResetToken) { setAuthBanner('Reset link is missing or expired.', 'error'); return; }
+    if (newPassword.length < 8) { setAuthBanner('Password must be at least 8 characters.', 'error'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const resp = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: pendingResetToken, newPassword })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setAuthBanner(data?.error || 'Reset link is invalid or expired.', 'error');
+        return;
+      }
+      pendingResetToken = null;
+      document.getElementById('authResetPassword').value = '';
+      setAuthPanel('auth');
+      setAuthMode('login');
+      setAuthBanner('Password updated. Please sign in with your new password.', 'info');
+    } catch {
+      setAuthBanner('Network error. Please try again.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  document.getElementById('accountResendVerifyBtn')?.addEventListener('click', async () => {
+    try {
+      const resp = await fetch('/api/account/resend-verification', {
+        method: 'POST',
+        credentials: 'same-origin'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        showToast(data?.error || 'Could not send verification email.');
+        return;
+      }
+      showToast(data?.alreadyVerified ? 'Email is already verified.' : 'Verification email sent.');
+    } catch {
+      showToast('Network error sending verification email.');
+    }
+  });
   document.getElementById('webcalCopyBtn')?.addEventListener('click', async () => {
     const urlInput = document.getElementById('webcalUrlInput');
     const urlVal = urlInput?.value?.trim() || '';
@@ -7739,13 +7883,53 @@ function handleStartupDeepLinks() {
   const params = new URLSearchParams(window.location.search);
   const templateParam = params.get('template');
   const quickParam = params.get('quick');
-  if (!templateParam && !quickParam) return;
+  const resetTokenParam = params.get('reset_token');
+  const verifyTokenParam = params.get('verify_token');
+  const forgotParam = params.get('forgot');
+  if (!templateParam && !quickParam && !resetTokenParam && !verifyTokenParam && !forgotParam) return;
 
   params.delete('template');
   params.delete('quick');
+  params.delete('reset_token');
+  params.delete('verify_token');
+  params.delete('forgot');
   const cleanQuery = params.toString();
   const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
   window.history.replaceState({}, '', cleanUrl);
+
+  if (resetTokenParam) {
+    pendingResetToken = resetTokenParam.trim();
+    showAuthGate({ mode: 'login', canDismiss: true });
+    setAuthPanel('reset');
+    return;
+  }
+
+  if (forgotParam) {
+    showAuthGate({ mode: 'login', canDismiss: true });
+    setAuthPanel('forgot');
+    return;
+  }
+
+  if (verifyTokenParam) {
+    fetch('/api/auth/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: verifyTokenParam.trim() })
+    })
+      .then(async (resp) => {
+        if (resp.ok) {
+          showToast('Email address verified.');
+          if (state.auth.user) {
+            state.auth.user.emailVerified = true;
+            renderAccountUi();
+          }
+        } else {
+          const data = await resp.json().catch(() => ({}));
+          showToast(data?.error || 'Verification link is invalid or expired.');
+        }
+      })
+      .catch(() => showToast('Could not verify email while offline.'));
+  }
 
   if (templateParam) {
     const tplEvents = createTemplateEvents(templateParam, state.weekStart, state.settings.weekStart);
@@ -7791,6 +7975,7 @@ renderAll();
 handleStartupDeepLinks();
 hydrateDurableLocalStore().finally(() => {
   initAuth();
+  loadAuthConfig();
 });
 initAiModels();
 checkUpcomingReminders();

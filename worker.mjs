@@ -56,10 +56,14 @@ export default {
     }
 
     if (isAuthOrAccountPath(url.pathname)) {
-      if (
-        request.method === 'POST' &&
-        (url.pathname === '/api/auth/login' || url.pathname === '/api/auth/register')
-      ) {
+      const rateLimitedAuthPaths = new Set([
+        '/api/auth/login',
+        '/api/auth/register',
+        '/api/auth/forgot-password',
+        '/api/auth/reset-password',
+        '/api/account/resend-verification'
+      ]);
+      if (request.method === 'POST' && rateLimitedAuthPaths.has(url.pathname)) {
         const ip = getClientIp(request);
         const allowed = await checkRateLimit(env?.AUTH_RATE_LIMITER, `auth:${url.pathname}:${ip}`);
         if (!allowed) {
